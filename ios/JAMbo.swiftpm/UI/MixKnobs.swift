@@ -141,7 +141,6 @@ struct TrackMenus: View {
                 run {
                     name = model.project.tracks[m.slot].name
                     model.renaming = m.slot
-                    focused = true
                 }
             },
         ]
@@ -175,7 +174,10 @@ struct TrackMenus: View {
             .framed(theme.bg, line: theme.text, radius: 6)
             .position(x: c.x, y: c.y + cell.height / 2 - 10)
             .onChange(of: name) { _, v in if v.count > 12 { name = String(v.prefix(12)) } }
-            .onAppear { focused = true }
+            .task(id: k) {
+                await Task.yield()
+                if !Task.isCancelled && model.renaming == k { focused = true }
+            }
             .onSubmit { finish(k) }
             .onChange(of: focused) { _, f in if !f { finish(k) } }
     }

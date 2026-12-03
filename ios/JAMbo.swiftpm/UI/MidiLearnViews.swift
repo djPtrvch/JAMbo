@@ -85,15 +85,15 @@ struct MidiTargetModifier: ViewModifier {
 }
 
 extension View {
-    func midiTarget(_ model: AppModel, _ name: String) -> some View {
-        return modifier(MidiTargetModifier(model: model, target: .button(name)))
+    func midiTarget(_ model: AppModel, _ name: String) -> AnyView {
+        return AnyView(modifier(MidiTargetModifier(model: model, target: .button(name))))
     }
 
     /// Метки на элементе, который сам перехватывает касания в LEARN (ручки, клавиши, шаги, ячейки).
-    func midiMarks(_ model: AppModel, _ targets: [MidiTarget]) -> some View {
-        return overlay {
+    func midiMarks(_ model: AppModel, _ targets: [MidiTarget]) -> AnyView {
+        return AnyView(overlay {
             if model.midiLearn.on { MidiMark(model: model, targets: targets).allowsHitTesting(false) }
-        }
+        })
     }
 }
 

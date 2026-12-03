@@ -45,7 +45,8 @@ struct ThemedRoot: View {
         // только свои данные и без этого оставались в цветах прежней темы (заливка ручек MIX).
         RootView(model: model)
             .id(scheme)
-            .statusBarHidden(true)
-            .persistentSystemOverlays(.hidden)
+            // Playgrounds может показывать системную строку поверх окна.
+            // Видимая строка резервирует верхнюю безопасную область для всей раскладки.
+            .statusBarHidden(false)
     }
 }
