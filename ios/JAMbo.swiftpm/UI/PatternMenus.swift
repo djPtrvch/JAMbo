@@ -208,6 +208,13 @@ struct MenuChoiceRow: View {
     }
 }
 
+private func menuChoiceItems(_ items: [MenuChoice]) -> some View {
+    ForEach(items.indices, id: \.self) { i in
+        let c: MenuChoice = items[i]
+        MenuItem(title: c.title, enabled: c.enabled, red: c.red, current: c.current, action: c.action)
+    }
+}
+
 /// Ряд кнопок MenuItem поровну — по списку вариантов (без подписи).
 struct MenuChoiceButtons: View {
     let items: [MenuChoice]
@@ -215,10 +222,7 @@ struct MenuChoiceButtons: View {
 
     var body: some View {
         HStack(spacing: spacing) {
-            ForEach(items.indices, id: \.self) { i in
-                let c: MenuChoice = items[i]
-                MenuItem(title: c.title, enabled: c.enabled, red: c.red, current: c.current, action: c.action)
-            }
+            menuChoiceItems(items)
         }
     }
 }
@@ -230,10 +234,7 @@ struct MenuChoiceColumn: View {
 
     var body: some View {
         VStack(spacing: spacing) {
-            ForEach(items.indices, id: \.self) { i in
-                let c: MenuChoice = items[i]
-                MenuItem(title: c.title, enabled: c.enabled, red: c.red, current: c.current, action: c.action)
-            }
+            menuChoiceItems(items)
         }
     }
 }
@@ -395,10 +396,10 @@ enum GridMenu {
 
     /// Два пункта: выбор левого — pick(true), правого — pick(false).
     private static func pair(_ a: String, _ aOn: Bool, _ b: String, _ bOn: Bool, pick: @escaping (Bool) -> Void) -> some View {
-        HStack(spacing: 6) {
-            MenuItem(title: a, current: aOn) { pick(true) }
-            MenuItem(title: b, current: bOn) { pick(false) }
-        }
+        MenuChoiceButtons(items: [
+            MenuChoice(title: a, current: aOn) { pick(true) },
+            MenuChoice(title: b, current: bOn) { pick(false) }
+        ], spacing: 6)
     }
 }
 
