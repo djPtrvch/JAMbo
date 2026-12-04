@@ -209,9 +209,14 @@ struct MixModeButton: View {
 }
 
 /// Две кнопки в ряд высотой 56.
-struct ButtonPair<L: View, R: View>: View {
-    let left: L
-    let right: R
+struct ButtonPair: View {
+    let left: AnyView
+    let right: AnyView
+
+    init<L: View, R: View>(left: L, right: R) {
+        self.left = AnyView(left)
+        self.right = AnyView(right)
+    }
 
     var body: some View {
         HStack(spacing: Layout.gap) {

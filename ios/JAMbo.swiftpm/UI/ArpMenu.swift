@@ -27,7 +27,7 @@ struct ArpGateSlider: View {
                 Text("\(pct)%").font(.system(size: 13, weight: .bold)).monospacedDigit().foregroundStyle(theme.text)
             }
             GeometryReader { geo in
-                bar(geo.size.width, n)
+                menuSliderBar(geo.size.width, n)
                     .contentShape(Rectangle())
                     .gesture(drag(geo.size.width))
                     // Двойной тап — значение по умолчанию (50 %).
@@ -37,18 +37,6 @@ struct ArpGateSlider: View {
         }
         .padding(.horizontal, 4)
         .padding(.vertical, 6)
-    }
-
-    private func bar(_ w: CGFloat, _ n: Double) -> some View {
-        let x: CGFloat = w * CGFloat(n)
-        return ZStack(alignment: .leading) {
-            Capsule().fill(theme.meterTrack).frame(height: 6)
-            Capsule().fill(theme.accent).frame(width: max(6, x), height: 6)
-            Circle().fill(Color.white).frame(width: 22, height: 22)
-                .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
-                .offset(x: min(max(0, x - 11), w - 22))
-        }
-        .frame(maxHeight: .infinity)
     }
 
     private func drag(_ w: CGFloat) -> some Gesture {

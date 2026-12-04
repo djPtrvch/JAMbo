@@ -126,7 +126,7 @@ struct MetronomeSlider: View {
                 Text("\(Int(v))%").font(.system(size: 13, weight: .bold)).monospacedDigit().foregroundStyle(theme.text)
             }
             GeometryReader { g in
-                bar(g.size.width, n)
+                menuSliderBar(g.size.width, n)
                     .contentShape(Rectangle())
                     .gesture(drag(g.size.width))
             }
@@ -134,18 +134,6 @@ struct MetronomeSlider: View {
         }
         .padding(.horizontal, 4)
         .padding(.vertical, 6)
-    }
-
-    private func bar(_ w: CGFloat, _ n: Double) -> some View {
-        let x: CGFloat = w * CGFloat(n)
-        return ZStack(alignment: .leading) {
-            Capsule().fill(theme.meterTrack).frame(height: 6)
-            Capsule().fill(theme.accent).frame(width: max(6, x), height: 6)
-            Circle().fill(Color.white).frame(width: 22, height: 22)
-                .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
-                .offset(x: min(max(0, x - 11), w - 22))
-        }
-        .frame(maxHeight: .infinity)
     }
 
     private func drag(_ w: CGFloat) -> some Gesture {

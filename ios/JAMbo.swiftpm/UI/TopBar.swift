@@ -108,10 +108,10 @@ struct TopFrames: Equatable {
 
 extension View {
     /// Запомнить рамку кнопки верхней панели (только при изменении).
-    func topFrame(_ model: AppModel, _ key: WritableKeyPath<TopFrames, CGRect>) -> some View {
-        onGeometryChange(for: CGRect.self) { $0.frame(in: .named("root")) } action: { r in
+    func topFrame(_ model: AppModel, _ key: WritableKeyPath<TopFrames, CGRect>) -> AnyView {
+        AnyView(onGeometryChange(for: CGRect.self) { $0.frame(in: .named("root")) } action: { r in
             if model.topFrames[keyPath: key] != r { model.topFrames[keyPath: key] = r }
-        }
+        })
     }
 }
 

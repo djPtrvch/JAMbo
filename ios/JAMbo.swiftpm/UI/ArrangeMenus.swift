@@ -252,8 +252,6 @@ struct ArrInsertMenu: View {
     }
 }
 
-/// Окно маркера: имя (до 12 знаков; клавиатура — по тапу в поле), цвет, DELETE, OK. Имя сохраняется
-/// и при закрытии тапом мимо.
 /// Окно секции (RENAME в меню линейки, новая секция): NAME, DELETE, OK.
 struct ArrMarkerWindow: View {
     static let width: CGFloat = 240
@@ -302,12 +300,6 @@ struct ArrMarkerWindow: View {
         model.arrDeleteMarker(index)
     }
 
-    /// Действие с маркером: сначала имя.
-    private func act(_ f: () -> Void) {
-        model.arrRenameMarker(index, name)
-        model.arrMenu = nil
-        f()
-    }
 }
 
 /// Выделение из сетки положили поверх блоков (решение пользователя): HERE — прямо здесь (перекрытое заменяется),
