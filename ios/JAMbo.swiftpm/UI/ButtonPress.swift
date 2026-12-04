@@ -4,6 +4,7 @@ import UIKit.UIGestureRecognizerSubclass
 
 /// Нажатие кнопки начинается при касании. Другой палец может в это время держать соседнюю кнопку или крутить ручку.
 struct ButtonPress: UIGestureRecognizerRepresentable {
+    let enabled: Bool
     let pressed: () -> Void
     let released: (_ cancelled: Bool) -> Void
 
@@ -13,11 +14,16 @@ struct ButtonPress: UIGestureRecognizerRepresentable {
 
     func makeUIGestureRecognizer(context: Context) -> PressRecognizer {
         let recognizer = PressRecognizer()
+        recognizer.isEnabled = enabled
         recognizer.delegate = context.coordinator
         recognizer.cancelsTouchesInView = false
         recognizer.delaysTouchesBegan = false
         recognizer.delaysTouchesEnded = false
         return recognizer
+    }
+
+    func updateUIGestureRecognizer(_ recognizer: PressRecognizer, context: Context) {
+        recognizer.isEnabled = enabled
     }
 
     func handleUIGestureRecognizerAction(_ recognizer: PressRecognizer, context: Context) {
