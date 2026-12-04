@@ -265,10 +265,10 @@ struct MorphButton: View {
             .contentShape(Rectangle())
             .gesture(
                 ButtonPress(
+                    enabled: !model.midiLearn.on,
                     pressed: { if !model.morphHeld { model.morphPress() } },
                     released: { model.morphRelease(cancelled: $0) }
-                ),
-                including: model.midiLearn.on ? .none : .all
+                )
             )
     }
 }
@@ -345,10 +345,10 @@ struct ShiftButton: View {
             .contentShape(Rectangle())
             .gesture(
                 ButtonPress(
+                    enabled: !model.midiLearn.on,
                     pressed: { if !model.shiftHeld { model.shiftPressed() } },
                     released: { _ in model.shiftReleased() }
-                ),
-                including: model.midiLearn.on ? .none : .all
+                )
             )
             .midiTarget(model, "SHIFT")
     }
