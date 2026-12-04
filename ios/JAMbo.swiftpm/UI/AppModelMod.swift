@@ -158,7 +158,7 @@ extension AppModel {
         if !morph { toggleMorph() }
     }
 
-    func morphRelease() {
+    func morphRelease(cancelled: Bool = false) {
         morphHeld = false
         if morphAllHeld {
             if !shiftHeld { endMorphAllHold() }
@@ -173,7 +173,7 @@ extension AppModel {
             if morph { toggleMorph() }
             return
         }
-        if !morphUsed { toggleMorph() }
+        if !cancelled && !morphUsed { toggleMorph() }
     }
 
     /// SHIFT для ручек (тап, удержание, шаг Pitch / Start / End, ручки не крутятся): пока держат SHIFT + MORPH,

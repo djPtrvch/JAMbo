@@ -291,6 +291,7 @@ struct ArrTimeline: View {
         .background(theme.panel)
         .clipShape(ArrTimeline.frameShape)
         .onAppear { model.ensureRefWave() }
+        .onDisappear { touches.cancelLift(model, lift: $lift) }
         .onChange(of: waveKey) { _, _ in model.ensureRefWave() }
     }
 

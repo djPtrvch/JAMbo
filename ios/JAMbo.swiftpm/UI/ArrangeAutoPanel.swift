@@ -287,20 +287,21 @@ final class ArrAutoTouches {
     private var mid: CGFloat = 0
     private var track: Int = -1
     private var param: String = ""
-    private var index: Int = -1
-    private var orig: [ArrAutoPoint] = []
+    private var hit: (block: Int, point: Int)? = nil
     private var moved: Bool = false
     private var lastTap: (at: Date, point: CGPoint)? = nil
     /// Рисование: значение в узле (ключ — номер узла: шаг сетки при SNAP TO GRID, иначе четверть шага), последний
     /// узел под пальцем, шаг узлов (в шагах транспорта).
     private var stroke: [Int: Double] = [:]
     private var quantum: Double = 1
-    /// Ластик: пройденный пальцем участок (шаги).
-    /// Сколько точек осталось после прошлого шага ластика (правка — только когда меньше).
+    private var drawFinger: SpatialEventCollection.Event.ID? = nil
     private var lastKey: Int? = nil
 
     func handle(_ events: SpatialEventCollection, port: inout ArrPort, _ m: ArrMetrics, _ model: AppModel) {
         for e in events {
+            if mode == .draw && e.id == drawFinger && (e.phase == .active || e.phase == .ended) {
+                draw(e.location, m, model)
+            }
             if e.phase == .active {
                 points[e.id] = e.location
                 continue
@@ -309,12 +310,17 @@ final class ArrAutoTouches {
                 finish(model, m, ended: e.phase == .ended)
             }
         }
-        if points.isEmpty { return }
+        if points.isEmpty || mode == .draw { return }
         let p: [CGPoint] = Array(points.values)
-        if p.count >= 2 && mode != .zoom && mode != .point && mode != .draw {
+        if p.count >= 2 && mode != .zoom && mode != .point {
             beginZoom(p[0], p[1], m)
-        } else if p.count == 1 && mode == .idle {
-            begin(p[0], m, model)
+        } else if p.count == 1 && mode == .idle, let finger = points.first {
+            begin(finger.value, m, model)
+            if mode == .draw {
+                drawFinger = finger.key
+                draw(finger.value, m, model)
+                return
+            }
         }
         move(p, &port, m, model)
     }
@@ -323,7 +329,7 @@ final class ArrAutoTouches {
         start = p
         base = ArrPort(stepW: m.stepW, x: m.x, y: model.arrPort.y, rowH: model.arrPort.rowH)
         moved = false
-        index = -1
+        hit = nil
         mode = .tap
         guard let t = model.arrAutoTrack, let pd = model.arrAutoParam(t) else {
             track = -1
@@ -331,15 +337,6 @@ final class ArrAutoTouches {
         }
         track = t
         param = pd.id
-        orig = model.project.tracks[t].autoPoints(pd.id)
-        var best: CGFloat = 24
-        for (i, pt) in orig.enumerated() {
-            let d: CGFloat = hypot(m.stepX(pt.x) - p.x, ArrAutoGeo.y(pt.y, m.size.height) - p.y)
-            if d < best {
-                best = d
-                index = i
-            }
-        }
         if model.arrDraw {
             mode = .draw
             stroke = [:]
@@ -348,10 +345,21 @@ final class ArrAutoTouches {
             let a: Arrangement = model.project.arrange
             quantum = a.snap ? Double(max(1, a.gridSteps)) : 0.25
             model.beginGesture()
-            draw(p, m, model)
             return
         }
-        if index >= 0 { mode = .point }
+        var best: CGFloat = 24
+        for (k, block) in model.project.tracks[t].blocks.enumerated() {
+            guard let lane = block.autos.first(where: { $0.param == pd.id }) else { continue }
+            for (i, pt) in lane.points.enumerated() where pt.x >= 0 && pt.x <= Double(block.length) {
+                let x: CGFloat = m.stepX(Double(block.start) + pt.x)
+                let d: CGFloat = hypot(x - p.x, ArrAutoGeo.y(pt.y, m.size.height) - p.y)
+                if d < best {
+                    best = d
+                    hit = (k, i)
+                }
+            }
+        }
+        if hit != nil { mode = .point }
     }
 
     /// Карандаш: значение под пальцем — в ближайший узел (быстрый мазок — узлы между прошлым и этим по прямой); точки
@@ -360,6 +368,7 @@ final class ArrAutoTouches {
         let q: Double = quantum
         let key: Int = max(0, Int((m.step(at: p.x) / q).rounded()))
         let v: Double = ArrAutoGeo.value(p.y, m.size.height)
+        if lastKey == key && stroke[key] == v { return }
         if let k0 = lastKey, let v0 = stroke[k0], abs(key - k0) > 1 {
             let n: Int = abs(key - k0)
             let dir: Int = key > k0 ? 1 : -1
@@ -372,13 +381,8 @@ final class ArrAutoTouches {
         }
         stroke[key] = v
         lastKey = key
-        guard let lo = stroke.keys.min(), let hi = stroke.keys.max() else { return }
         let drawn: [ArrAutoPoint] = stroke.keys.sorted().map { ArrAutoPoint(x: Double($0) * q, y: stroke[$0] ?? 0) }
-        let x0: Double = Double(lo) * q
-        let x1: Double = Double(hi) * q
-        var pts: [ArrAutoPoint] = orig.filter { $0.x < x0 || $0.x > x1 }
-        pts.append(contentsOf: ArrAutoLane.simplify(drawn, tol: 0.005))
-        model.arrAutoSet(track: track, param, pts)
+        model.arrAutoDraw(track: track, param, ArrAutoLane.simplify(drawn, tol: 0.005))
     }
 
     private func move(_ p: [CGPoint], _ port: inout ArrPort, _ m: ArrMetrics, _ model: AppModel) {
@@ -397,22 +401,16 @@ final class ArrAutoTouches {
             if moved { drag(p[0], m, model) }
         case .zoom:
             if p.count >= 2 { zoom(p[0], p[1], &port, m) }
-        case .draw:
-            draw(p[0], m, model)
-        case .idle:
+        case .draw, .idle:
             break
         }
     }
 
     /// Точка за пальцем: шаг — с привязкой (магнит — линии сетки), не дальше соседних точек.
     private func drag(_ p: CGPoint, _ m: ArrMetrics, _ model: AppModel) {
-        guard index >= 0 && index < orig.count else { return }
-        var x: Double = model.arrAutoSnap(m.step(at: p.x))
-        if index > 0 { x = max(x, orig[index - 1].x) }
-        if index + 1 < orig.count { x = min(x, orig[index + 1].x) }
-        var pts: [ArrAutoPoint] = orig
-        pts[index] = ArrAutoPoint(x: x, y: snapY(p.y, m, model))
-        model.arrAutoSet(track: track, param, pts)
+        guard let hit else { return }
+        let point = ArrAutoPoint(x: model.arrAutoSnap(m.step(at: p.x)), y: snapY(p.y, m, model))
+        model.arrAutoEditPoint(track: track, param, block: hit.block, index: hit.point, to: point)
     }
 
     private func finish(_ model: AppModel, _ m: ArrMetrics, ended: Bool) {
@@ -421,6 +419,7 @@ final class ArrAutoTouches {
         if was == .draw {
             model.endGesture()
             stroke = [:]
+            drawFinger = nil
             lastKey = nil
             return
         }
@@ -430,16 +429,13 @@ final class ArrAutoTouches {
         }
         switch was {
         case .tap:
-            var pts: [ArrAutoPoint] = orig
-            pts.append(ArrAutoPoint(x: model.arrAutoSnap(m.step(at: start.x)), y: snapY(start.y, m, model)))
-            model.arrAutoSet(track: track, param, pts)
+            let point = ArrAutoPoint(x: model.arrAutoSnap(m.step(at: start.x)), y: snapY(start.y, m, model))
+            model.arrAutoAddPoint(track: track, param, point)
         case .point:
             if moved {
                 model.endGesture()
-            } else if isDouble() {
-                var pts: [ArrAutoPoint] = orig
-                if index < pts.count { pts.remove(at: index) }
-                model.arrAutoSet(track: track, param, pts)
+            } else if isDouble(), let hit {
+                model.arrAutoEditPoint(track: track, param, block: hit.block, index: hit.point, to: nil)
             }
         default:
             break

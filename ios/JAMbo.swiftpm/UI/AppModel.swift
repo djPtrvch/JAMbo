@@ -139,6 +139,7 @@ final class AppModel {
     /// Конец таймлайна для прокрутки: аранжировка или место плейхеда при игре.
     var arrViewEnd: Int { return max(project.arrangeEnd, arrPlayEnd) }
     /// ARRANGE зажата (с тапом REC — запись аранжировки; отпустили без REC — обычный тап).
+    @ObservationIgnored var arrBlockDragging: Bool = false
     @ObservationIgnored var arrangeHeld: Bool = false
     @ObservationIgnored var arrangeHoldUsed: Bool = false
     /// Игра по таймлайну (PLAY в окне аранжировщика): сетка и аранжировщик разделены — клипы в сетке не запускаются.

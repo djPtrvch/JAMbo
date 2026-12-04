@@ -190,7 +190,7 @@ extension AppModel {
     }
 
     func arrFollowPlayhead() {
-        guard arrangeView && playing && settings.arrangeFollow, clipCarry == nil else { return }
+        guard arrangeView && playing && settings.arrangeFollow, clipCarry == nil, !arrBlockDragging else { return }
         let w: CGFloat = arrTimelineFrame.width
         if w <= 0 { return }
         let step: CGFloat = ArrMetrics.clampStep(arrPort.stepW ?? w / 256, width: w)

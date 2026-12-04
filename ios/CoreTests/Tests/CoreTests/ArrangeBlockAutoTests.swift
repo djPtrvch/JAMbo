@@ -20,6 +20,39 @@ final class ArrangeBlockAutoTests: XCTestCase {
         XCTAssertNil(t.autoValue("filter", at: 20), "между блоками — значение ручки")
     }
 
+    func testPencilKeepsStrokeAcrossAdjacentBlocksAndClipsAtGaps() {
+        var t = track()
+        t.placeBlock(ArrBlock(clip: 0, start: 16, length: 8))
+        t.setAuto("filter", [ArrAutoPoint(x: 2, y: 0.1), ArrAutoPoint(x: 12, y: 1), ArrAutoPoint(x: 46, y: 0.2)])
+        let stroke = [ArrAutoPoint(x: 8, y: 0), ArrAutoPoint(x: 40, y: 1)]
+        t.drawAuto("filter", [stroke[0]])
+        t.drawAuto("filter", stroke)
+        let groups = t.autoGroups("filter")
+        XCTAssertEqual(groups.map { $0.map { $0.x } }, [[2, 8, 16], [16, 24], [32, 40, 46]])
+        XCTAssertEqual(groups[0].map { $0.y }, [0.1, 0, 0.25])
+        XCTAssertEqual(groups[1].map { $0.y }, [0.25, 0.5])
+        XCTAssertEqual(groups[2].map { $0.y }, [0.75, 1, 0.2])
+        XCTAssertEqual(t.autoValue("filter", at: 20), 0.375)
+        XCTAssertNil(t.autoValue("filter", at: 28))
+    }
+
+    func testPointEditsPreservePencilStrokeAcrossBlockSeam() {
+        var t = track()
+        t.placeBlock(ArrBlock(clip: 0, start: 16, length: 16))
+        t.setAuto("filter", [])
+        t.drawAuto("filter", [ArrAutoPoint(x: 8, y: 0), ArrAutoPoint(x: 24, y: 1)])
+        t.addAutoPoint("filter", ArrAutoPoint(x: 20, y: 0.75))
+        t.editAutoPoint("filter", block: 0, point: 0, to: ArrAutoPoint(x: 9, y: 0.2))
+        XCTAssertEqual(t.autoGroups("filter").map { $0.map { $0.x } }, [[9, 16], [16, 20, 24]])
+        XCTAssertEqual(t.autoValue("filter", at: 18), 0.625)
+        t.editAutoPoint("filter", block: 0, point: 1, to: ArrAutoPoint(x: 17, y: 0.4))
+        let groups = t.autoGroups("filter")
+        XCTAssertEqual(groups[0].last, ArrAutoPoint(x: 16, y: 0.4))
+        XCTAssertEqual(groups[1].first, groups[0].last)
+        t.editAutoPoint("filter", block: 1, point: 1, to: nil)
+        XCTAssertEqual(t.autoGroups("filter").map { $0.map { $0.x } }, [[9, 16], [16, 24]])
+    }
+
     func testMoveDuplicateDeleteCarryCurve() {
         var t = track()
         t.setAuto("filter", [ArrAutoPoint(x: 2, y: 0.2), ArrAutoPoint(x: 10, y: 0.8)])

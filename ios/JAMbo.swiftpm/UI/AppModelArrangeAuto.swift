@@ -71,6 +71,21 @@ extension AppModel {
         edit { p in p.tracks[t].setAuto(id, points) }
     }
 
+    func arrAutoDraw(track t: Int, _ id: String, _ stroke: [ArrAutoPoint]) {
+        guard project.tracks.indices.contains(t) else { return }
+        edit { p in p.tracks[t].drawAuto(id, stroke) }
+    }
+
+    func arrAutoAddPoint(track t: Int, _ id: String, _ point: ArrAutoPoint) {
+        guard project.tracks.indices.contains(t) else { return }
+        edit { p in p.tracks[t].addAutoPoint(id, point) }
+    }
+
+    func arrAutoEditPoint(track t: Int, _ id: String, block: Int, index: Int, to point: ArrAutoPoint?) {
+        guard project.tracks.indices.contains(t) else { return }
+        edit { p in p.tracks[t].editAutoPoint(id, block: block, point: index, to: point) }
+    }
+
     /// Шаг точки: с магнитом — на ближайшей линии сетки таймлайна (1 BAR, 1/2, 1/4, 1 STEP), без — четверть шага.
     func arrAutoSnap(_ x: Double) -> Double {
         let a: Arrangement = project.arrange

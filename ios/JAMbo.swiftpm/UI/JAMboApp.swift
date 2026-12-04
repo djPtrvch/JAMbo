@@ -45,7 +45,5 @@ struct ThemedRoot: View {
         // только свои данные и без этого оставались в цветах прежней темы (заливка ручек MIX).
         RootView(model: model)
             .id(scheme)
-            .statusBarHidden(true)
-            .persistentSystemOverlays(.hidden)
     }
 }

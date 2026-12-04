@@ -259,9 +259,11 @@ struct MorphButton: View {
             )
             .contentShape(Rectangle())
             .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { _ in if !model.morphHeld { model.morphPress() } }
-                    .onEnded { _ in model.morphRelease() }
+                ButtonPress(
+                    pressed: { if !model.morphHeld { model.morphPress() } },
+                    released: { model.morphRelease(cancelled: $0) }
+                ),
+                including: model.midiLearn.on ? .none : .all
             )
     }
 }
@@ -337,9 +339,11 @@ struct ShiftButton: View {
         SideButton(title: "SHIFT", lit: model.shiftHeld)
             .contentShape(Rectangle())
             .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { _ in if !model.shiftHeld { model.shiftPressed() } }
-                    .onEnded { _ in model.shiftReleased() }
+                ButtonPress(
+                    pressed: { if !model.shiftHeld { model.shiftPressed() } },
+                    released: { _ in model.shiftReleased() }
+                ),
+                including: model.midiLearn.on ? .none : .all
             )
             .midiTarget(model, "SHIFT")
     }
