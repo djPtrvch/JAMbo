@@ -82,6 +82,7 @@ final class AppModel {
     @ObservationIgnored var usedSteps: Set<Int> = []
     /// Зажата SHIFT.
     @ObservationIgnored var _shiftHeld: Bool = false
+    var showTrigCondition = false
     /// Зажата FX: ручки — общие эффекты; MOD — LFO1–3 и ENV дорожки; из двух — нажатая последней.
     @ObservationIgnored var _fxHeld: Bool = false
     @ObservationIgnored var _modHeld: Bool = false
@@ -422,6 +423,7 @@ final class AppModel {
     /// MIX: меню дорожки у ручки громкости, переименование, скопированная дорожка.
     @ObservationIgnored var _trackMenu: TrackMenuState? = nil
     @ObservationIgnored var _renaming: Int? = nil
+    @ObservationIgnored var renameDraft = ""
     @ObservationIgnored var trackClipboard: Track? = nil
     @ObservationIgnored var _hasTrackClip: Bool = false
     @ObservationIgnored private var _audioStarted: Bool = false
@@ -889,6 +891,7 @@ final class AppModel {
         pageMenu = nil
         soundMenu = nil
         trackMenu = nil
+        renaming = nil
         cellMenu = nil
         rowMenu = nil
         gridSel = GridSelection()
@@ -1031,7 +1034,8 @@ final class AppModel {
     }
 
     func select(track i: Int) {
-        guard i < project.tracks.count else { return }
+        guard project.tracks.indices.contains(i) else { return }
+        finishTrackRename()
         selectedTrack = i
         channel = .track
         hideMasterPopups()
@@ -1040,6 +1044,7 @@ final class AppModel {
     }
 
     func select(channel c: Channel) {
+        if c != channel { finishTrackRename() }
         channel = c
         heldSteps.removeAll()
         viewPage = min(viewPage, seq.pages.count - 1)

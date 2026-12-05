@@ -67,6 +67,43 @@ final class ArrangePlayTests: XCTestCase {
         XCTAssertEqual(s[26], -1)
     }
 
+    func testTrigConditionRepeatsAndStepLockOverridesTrackDefault() {
+        var p = project()
+        var page = Track.emptyPage()
+        for i in 0..<4 { page[i].on = true }
+        let secondPass = Double(TrigCondition.labels.firstIndex(of: "2:3")!)
+        page[1].locks[TrigCondition.id] = 0
+        page[2].locks["prob"] = 0
+        p.tracks[0].clips[0] = Clip(pages: [page], length: 4)
+        p.tracks[0].params[TrigCondition.id] = secondPass
+        p.tracks[0].placeBlock(ArrBlock(clip: 0, start: 0, length: 16))
+        let out = run(start(p), steps: 16)
+        let fired = out.compactMap { event -> Int? in
+            if case .fired(0, let pos) = event { return pos }
+            return nil
+        }
+        XCTAssertEqual(fired, [1, 0, 1, 3, 1, 1])
+    }
+
+    func testTrigConditionUsesClipLengthAndResetsAtGridStart() {
+        var p = project()
+        var page = Track.emptyPage()
+        page[0].on = true
+        page[0].locks[TrigCondition.id] = Double(TrigCondition.labels.firstIndex(of: "2:2")!)
+        p.tracks[0].clips[0] = Clip(pages: [page], length: 4)
+        let core = AudioCore()
+        core.publish(p)
+        core.events.push(.play(true))
+        let out = run(core, steps: 18)
+        var tick = -1
+        var fired: [Int] = []
+        for e in out {
+            if case .step(0, _) = e { tick += 1 }
+            if case .fired(0, 0) = e { fired.append(tick) }
+        }
+        XCTAssertEqual(fired, [4, 12])
+    }
+
     func testStopsAtEndAndStartsFromCursor() {
         var p = project()
         p.tracks[0].placeBlock(ArrBlock(clip: 0, start: 0, length: 32))

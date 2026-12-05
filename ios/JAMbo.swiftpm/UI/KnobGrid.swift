@@ -137,6 +137,15 @@ struct KnobGrid: View {
             model.beginGesture()
             return
         }
+        // SHIFT + тап переключает ручку. Повторный тап не снимает p-lock дорожки.
+        if model.knobShift && model.isTrigConditionKnob(s) {
+            lastTap[s] = nil
+            model.knobShiftTap(s)
+            turn.consumed = true
+            turns[id] = turn
+            model.beginGesture()
+            return
+        }
         if let t = lastTap[s], Date().timeIntervalSince(t) < 0.35 {
             lastTap[s] = nil
             // SHIFT + двойной тап снимает p-lock: синхронизацию, переключённую первым тапом, — обратно.

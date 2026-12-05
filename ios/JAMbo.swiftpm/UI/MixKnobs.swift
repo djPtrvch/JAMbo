@@ -109,7 +109,6 @@ struct MixCell: View {
 struct TrackMenus: View {
     let model: AppModel
     let size: CGSize
-    @State private var name: String = ""
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -120,10 +119,12 @@ struct TrackMenus: View {
                     .onTapGesture { model.trackMenu = nil }
                 AnyView(menu(m).offset(menuOffset(m.slot)))
             }
-            if let k = model.renaming, k < model.project.tracks.count {
-                AnyView(renameField(k))
+            if model.channel == .mix, let id = model.renaming,
+               let k = model.project.tracks.firstIndex(where: { $0.id == id }) {
+                AnyView(renameField(k, id: id).id(id))
             }
         }
+        .onDisappear { model.finishTrackRename() }
     }
 
     private func menu(_ m: TrackMenuState) -> some View {
@@ -138,11 +139,7 @@ struct TrackMenus: View {
                 run { model.deleteTrack(m.slot) }
             },
             MenuChoice(title: "RENAME", current: false) {
-                run {
-                    name = model.project.tracks[m.slot].name
-                    model.renaming = m.slot
-                    focused = true
-                }
+                run { model.beginTrackRename(m.slot) }
             },
         ]
         return MenuChoiceColumn(items: items)
@@ -161,10 +158,11 @@ struct TrackMenus: View {
         return CGSize(width: x, height: y)
     }
 
-    private func renameField(_ k: Int) -> some View {
+    private func renameField(_ k: Int, id: Int) -> some View {
         let c = KnobGrid.center(k, size)
         let cell = MixLayout.cell(size)
-        return TextField("", text: $name)
+        let name = Binding(get: { model.renameDraft }, set: { model.renameDraft = String($0.prefix(12)) })
+        return TextField("", text: name)
             .font(.system(size: 13))
             .multilineTextAlignment(.center)
             .focused($focused)
@@ -174,16 +172,14 @@ struct TrackMenus: View {
             .frame(width: cell.width - 20, height: 26)
             .framed(theme.bg, line: theme.text, radius: 6)
             .position(x: c.x, y: c.y + cell.height / 2 - 10)
-            .onChange(of: name) { _, v in if v.count > 12 { name = String(v.prefix(12)) } }
-            .onAppear { focused = true }
-            .onSubmit { finish(k) }
-            .onChange(of: focused) { _, f in if !f { finish(k) } }
-    }
-
-    private func finish(_ k: Int) {
-        guard model.renaming == k else { return }
-        model.renaming = nil
-        model.renameTrack(k, name)
+            .task(id: id) {
+                await Task.yield()
+                if !Task.isCancelled && model.renaming == id { focused = true }
+            }
+            .onSubmit { if model.renaming == id { model.finishTrackRename() } }
+            .onChange(of: focused) { _, f in
+                if !f && model.renaming == id { model.finishTrackRename() }
+            }
     }
 
     private func run(_ f: () -> Void) {
