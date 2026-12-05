@@ -168,7 +168,8 @@ struct KnobGrid: View {
         // С зажатой SHIFT ручки не крутятся; Pitch, Start и End сэмпла — крутятся с шагом (AppModel.setKnob).
         if model.knobShift && !model.shiftTurns(s) { turn.consumed = true }
         // Удерживаемый LFO/ENV (без зажатого шага) — степень назначения −1…+1.
-        if model.heldSteps.isEmpty && model.canAssign, let src = model.heldSource {
+        if model.heldSteps.isEmpty && model.canAssign, let src = model.heldSource,
+           model.param(s)?.id != TrigCondition.id {
             turn.lfo = src
             let a = model.assign(s)
             turn.acc = a?.lfo == src ? a!.amount : 0

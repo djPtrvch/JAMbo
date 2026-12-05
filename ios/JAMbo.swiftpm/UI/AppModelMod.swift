@@ -226,7 +226,7 @@ extension AppModel {
 
     /// Степень источника lfo на ручке slot (−1…+1): назначение — на всю ручку, источник один.
     func setAssign(_ slot: Int, lfo: Int, amount: Double) {
-        guard canAssign, let p = param(slot) else { return }
+        guard canAssign, let p = param(slot), p.id != TrigCondition.id else { return }
         let a = Swift.min(1, Swift.max(-1, amount))
         if fxMode {
             let t = selectedTrack

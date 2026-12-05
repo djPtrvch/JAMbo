@@ -141,7 +141,7 @@ extension AppModel {
         }
         let am: ModAssign? = assign(slot)
         var st = KnobState(param: p, value: v, norm: p.toNorm(v), baseNorm: p.toNorm(base), locked: locked,
-                           assign: am, heldSource: canAssign ? heldSource : nil, autoNorm: autoN,
+                           assign: am, heldSource: canAssign && p.id != TrigCondition.id ? heldSource : nil, autoNorm: autoN,
                            col4: slot / 4 == 3)
         if let a = am {
             let r: (lo: Double, hi: Double) = sourceRange(a)

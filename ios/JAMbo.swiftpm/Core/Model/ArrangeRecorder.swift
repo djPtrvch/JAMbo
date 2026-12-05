@@ -261,6 +261,7 @@ extension Project {
         let chunk: Int = Swift.min(pass, maxLen)
         let n16: Int = Params.stepsPerPage
         let trackProb: Double = tracks[t].params["prob"] ?? Params.byId["prob"]?.def ?? 100
+        let trackCondition = TrigCondition.code(tracks[t].params[TrigCondition.id] ?? 0) != 0
         var x: Int = s.start
         while x < s.end {
             let ph: Int = (s.offset + x - s.start) % pass
@@ -277,6 +278,7 @@ extension Project {
                         if fired.contains(at) {
                             // Прозвучал — дальше звучит всегда.
                             if st.locks["prob"] != nil || trackProb < 100 { st.locks["prob"] = 100 }
+                            if st.locks[TrigCondition.id] != nil || trackCondition { st.locks[TrigCondition.id] = 0 }
                         } else {
                             // Не прозвучал — пустой шаг: без p-lock, нот и своего звука (решение пользователя 2.11).
                             st = Step()
@@ -287,7 +289,8 @@ extension Project {
                 }
                 i += 1
             }
-            if Project.addLive(&c, live, from: x, count: n, level: tracks[t].params["level"] ?? 127) { any = true }
+            if Project.addLive(&c, live, from: x, count: n, level: tracks[t].params["level"] ?? 127,
+                               trackCondition: trackCondition) { any = true }
             // Блок без прозвучавших тригов (заглушённая дорожка, Chance не прошёл) — не пишется (решение пользователя).
             if any { tracks[t].placeBlock(ArrBlock(clip: s.slot, start: x, length: n, pattern: c)) }
             x += n
@@ -298,12 +301,14 @@ extension Project {
     private mutating func placeLive(_ t: Int, _ s: ArrRecorder.Seg, _ live: [ArrRecorder.LiveNote]) {
         let bar: Int = ArrGrid.stepsPerBar
         let n16: Int = Params.stepsPerPage
+        let trackCondition = TrigCondition.code(tracks[t].params[TrigCondition.id] ?? 0) != 0
         var x: Int = s.start
         while x < s.end {
             let n: Int = Swift.min(s.end - x, bar - ((x % bar) + bar) % bar)
             let pages: Int = (n + n16 - 1) / n16
             var c = Clip(pages: [[Step]](repeating: Track.emptyPage(), count: pages), length: n, playFrom: 0, playTo: pages - 1)
-            if Project.addLive(&c, live, from: x, count: n, level: tracks[t].params["level"] ?? 127) {
+            if Project.addLive(&c, live, from: x, count: n, level: tracks[t].params["level"] ?? 127,
+                               trackCondition: trackCondition) {
                 let k: Int = Swift.max(0, Swift.min(Params.patternSlots - 1, tracks[t].slot))
                 tracks[t].placeBlock(ArrBlock(clip: k, start: x, length: n, pattern: c))
             }
@@ -313,7 +318,8 @@ extension Project {
 
     /// Живые ноты с шагов [from, from + count) — в копию клипа c (к нотам шага; длина — не дальше конца копии; сила —
     /// Level ноты = Level дорожки × сила, как запись с REC). true — что-то легло.
-    static func addLive(_ c: inout Clip, _ live: [ArrRecorder.LiveNote], from: Int, count: Int, level: Double) -> Bool {
+    static func addLive(_ c: inout Clip, _ live: [ArrRecorder.LiveNote], from: Int, count: Int, level: Double,
+                        trackCondition: Bool) -> Bool {
         var any: Bool = false
         let n16: Int = Params.stepsPerPage
         for ln in live where ln.at >= from && ln.at < from + count {
@@ -326,6 +332,7 @@ extension Project {
             }
             st.setNotes(had ? Array(Set(st.notes + ln.notes)).sorted() : ln.notes)
             st.on = true
+            if trackCondition || st.locks[TrigCondition.id] != nil { st.locks[TrigCondition.id] = 0 }
             st.setAllLen(Swift.max(had ? st.len : 1, Swift.min(ln.len, count - i)))
             if let v = ln.velocity {
                 let lv: Double = (level * v).rounded()

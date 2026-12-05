@@ -21,6 +21,7 @@ enum TrigCondition {
         return codes[Int(value)]
     }
 
+    @inline(__always)
     static func allows(_ code: UInt8, elapsed: Int, patternTicks: Int) -> Bool {
         if code == 0 { return true }
         let pass = max(0, elapsed) / patternTicks
