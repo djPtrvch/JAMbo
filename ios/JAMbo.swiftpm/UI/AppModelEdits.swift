@@ -91,7 +91,7 @@ extension AppModel {
             if modMode { return modParam(slot) }
             if fxMode { return fxParam(slot) }
             let p: ParamDef = Params.grid(sound: track.sample)[slot]
-            if p.id == "prob" && showTrigCondition { return Params.trigCondition }
+            if p.id == "prob" && track.showsTrigCondition { return Params.trigCondition }
             if p.id == "rate" && rateStretch { return Params.rateTstr }
             if let k = pitchKeyDef(p) { return k }
             if stepByTap(p.id) && stepToggled(p.id) { return AppModel.stepDef(p.id) }

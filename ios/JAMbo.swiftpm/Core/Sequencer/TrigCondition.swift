@@ -28,3 +28,11 @@ enum TrigCondition {
         return pass % Int(code >> 4) == Int(code & 15)
     }
 }
+
+extension Track {
+    /// Режим отображения ручки хранится вместе с дорожкой, независимо от значения условия.
+    var showsTrigCondition: Bool {
+        get { return params["trigConditionMode"] == 1 }
+        set { params["trigConditionMode"] = newValue ? 1 : nil }
+    }
+}

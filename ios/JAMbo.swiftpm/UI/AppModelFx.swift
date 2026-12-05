@@ -127,7 +127,7 @@ extension AppModel {
     func knobShiftTap(_ slot: Int, undo: Bool = false) -> Bool {
         guard channel == .track else { return false }
         if isTrigConditionKnob(slot) {
-            showTrigCondition.toggle()
+            editTrack { $0.showsTrigCondition.toggle() }
             return true
         }
         if !modMode && !fxMode && SynthKey.engine(track.sample) == Jambo.analog, let id = param(slot)?.id,

@@ -104,6 +104,36 @@ final class ArrangePlayTests: XCTestCase {
         XCTAssertEqual(fired, [4, 12])
     }
 
+    func testTrigConditionAndKnobModeAreIndependentPerTrack() throws {
+        var p = project()
+        var page = Track.emptyPage()
+        page[0].on = true
+        let a = Double(TrigCondition.labels.firstIndex(of: "2:2")!)
+        let b = Double(TrigCondition.labels.firstIndex(of: "1:3")!)
+        p.tracks[0].clips[0] = Clip(pages: [page], length: 4)
+        p.tracks[1].clips[0] = Clip(pages: [page], length: 3)
+        p.tracks[0].params[TrigCondition.id] = a
+        p.tracks[1].params[TrigCondition.id] = b
+        p.tracks[0].showsTrigCondition = true
+
+        let restored = try JSONDecoder().decode(Project.self, from: JSONEncoder().encode(p))
+        XCTAssertTrue(restored.tracks[0].showsTrigCondition)
+        XCTAssertFalse(restored.tracks[1].showsTrigCondition)
+        XCTAssertEqual(restored.tracks[0].params[TrigCondition.id], a)
+        XCTAssertEqual(restored.tracks[1].params[TrigCondition.id], b)
+
+        let core = AudioCore()
+        core.publish(restored)
+        core.events.push(.play(true))
+        var tick = -1
+        var fired: [[Int]] = [[], []]
+        for event in run(core, steps: 20) {
+            if case .step(0, _) = event { tick += 1 }
+            if case .fired(let track, 0) = event, fired.indices.contains(track) { fired[track].append(tick) }
+        }
+        XCTAssertEqual(fired, [[4, 12], [0, 9, 18]])
+    }
+
     func testStopsAtEndAndStartsFromCursor() {
         var p = project()
         p.tracks[0].placeBlock(ArrBlock(clip: 0, start: 0, length: 32))
