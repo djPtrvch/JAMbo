@@ -223,7 +223,7 @@ struct ArrCarryLayer: View {
                 RoundedRectangle(cornerRadius: 4)
                     .fill(color.opacity(d.insert ? 0.5 : 0.85))
                     .overlay(RoundedRectangle(cornerRadius: 4).stroke(theme.text, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
-                    .frame(width: r.width, height: r.height)
+                    .fixedFrame(width: r.width, height: r.height)
                     .shadow(color: Color.black.opacity(0.5), radius: 8, y: 4)
                     .offset(x: r.minX, y: r.minY)
                 if d.insert { junction(r) }
@@ -243,7 +243,7 @@ struct ArrCarryLayer: View {
                 RoundedRectangle(cornerRadius: 4)
                     .fill(color.opacity(0.85))
                     .overlay(RoundedRectangle(cornerRadius: 4).stroke(theme.text, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
-                    .frame(width: r.width, height: r.height)
+                    .fixedFrame(width: r.width, height: r.height)
                     .offset(x: r.minX, y: r.minY)
             }
         }
@@ -254,11 +254,11 @@ struct ArrCarryLayer: View {
     /// Стык: жёлтая черта на высоту строки и значок ⟷ над ней.
     private func junction(_ r: CGRect) -> some View {
         layerStack(alignment: .topLeading) {
-            Rectangle().fill(theme.accent).frame(width: 2, height: r.height + 4).offset(x: r.minX - 1, y: r.minY - 2)
+            Rectangle().fill(theme.accent).fixedFrame(width: 2, height: r.height + 4).offset(x: r.minX - 1, y: r.minY - 2)
             Image(systemName: "arrow.left.and.right")
                 .font(.system(size: 11, weight: .heavy))
                 .foregroundStyle(theme.onAccent)
-                .frame(width: 24, height: 18)
+                .fixedFrame(width: 24, height: 18)
                 .background(theme.accent, in: Capsule())
                 .offset(x: r.minX - 12, y: r.minY + r.height / 2 - 9)
         }

@@ -18,7 +18,7 @@ struct EqPresetsMenu: View {
             Color.black.opacity(0.001).ignoresSafeArea().onTapGesture { model.eqPresetMenu = nil }
             content
                 .menuPanel()
-                .frame(width: EqPresetsMenu.width)
+                .fixedFrame(width: EqPresetsMenu.width)
                 .offset(x: x, y: state.anchor.maxY + 6)
         }
     }
@@ -54,7 +54,7 @@ struct EqPresetsMenu: View {
             } else {
                 MenuScroll { rows(list) }
                     .scrollDisabled(reorder.active)
-                    .frame(height: listHeight(list.count))
+                    .fixedFrame(height: listHeight(list.count))
             }
         }
     }

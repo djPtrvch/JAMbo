@@ -118,7 +118,7 @@ struct WarpBar: View {
         Text(bpmText).font(.system(size: 13)).lineLimit(1).minimumScaleFactor(0.7)
             .foregroundStyle(has ? theme.text : theme.off)
             .tile(dragStart != nil ? theme.panel : theme.panel2, radius: 8)
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .gesture(DragGesture(minimumDistance: 0)
                 .onChanged { g in
                     guard has, let d = data else { return }

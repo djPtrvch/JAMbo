@@ -103,7 +103,7 @@ struct LoudHistoryView: View {
         }
         .background(theme.panel, in: RoundedRectangle(cornerRadius: Layout.radius))
         .clipShape(RoundedRectangle(cornerRadius: Layout.radius))
-        .contentShape(Rectangle())
+        .rectangularHitArea()
         .onTapGesture { model.resetLoudHistory() }
     }
 

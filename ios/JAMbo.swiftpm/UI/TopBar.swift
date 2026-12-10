@@ -12,38 +12,38 @@ struct TopBar: View {
             middle
             rightGroup
         }
-        .frame(height: Layout.topHeight)
+        .fixedFrame(height: Layout.topHeight)
     }
 
     private var leftGroup: some View {
         horizontalStack(spacing: Layout.gap) {
-            BurgerButton { menuOpen.toggle() }.frame(width: 52)
+            BurgerButton { menuOpen.toggle() }.fixedFrame(width: 52)
             BpmField(model: model).midiTarget(model, MidiButtons.bpm)
-            MetronomeButton(model: model).frame(width: 52).midiTarget(model, "METRONOME")
+            MetronomeButton(model: model).fixedFrame(width: 52).midiTarget(model, "METRONOME")
         }
-        .frame(width: Layout.leftColumn)
+        .fixedFrame(width: Layout.leftColumn)
     }
 
     private var middle: some View {
         let half: CGFloat = (Layout.topButton - Layout.gap) / 2
         return horizontalStack(spacing: Layout.gap) {
-            ScaleField(model: model).frame(width: Layout.topButton)
+            ScaleField(model: model).fixedFrame(width: Layout.topButton)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("root")) } action: { model.sampleRec.scaleFrame = $0 }
                 .topFrame(model, \.scale)
             RootField(model: model).topFrame(model, \.root)
             HistoryButton(symbol: "arrow.turn.up.left", enabled: model.undoEnabled || model.morphHeld) { model.undoTapped() }
-                .frame(width: Layout.topButton)
+                .fixedFrame(width: Layout.topButton)
                 .topFrame(model, \.undo)
                 .midiTarget(model, "UNDO")
-            PlayButton(model: model).frame(width: half).topFrame(model, \.play)
+            PlayButton(model: model).fixedFrame(width: half).topFrame(model, \.play)
                 .midiTarget(model, "PLAY")
-            RecButton(model: model).frame(width: half).topFrame(model, \.rec).midiTarget(model, "REC")
+            RecButton(model: model).fixedFrame(width: half).topFrame(model, \.rec).midiTarget(model, "REC")
             HistoryButton(symbol: "arrow.turn.up.right", enabled: model.redoEnabled) { model.redo() }
-                .frame(width: Layout.topButton)
+                .fixedFrame(width: Layout.topButton)
                 .topFrame(model, \.redo)
                 .midiTarget(model, "REDO")
             RollButton(model: model).midiTarget(model, "ROLL")
-            ViewButton(title: "EQ", on: model.eqView) { model.toggleEqView() }.frame(width: Layout.topButton)
+            ViewButton(title: "EQ", on: model.eqView) { model.toggleEqView() }.fixedFrame(width: Layout.topButton)
                 .topFrame(model, \.eq)
                 .midiTarget(model, "EQ")
         }
@@ -51,7 +51,7 @@ struct TopBar: View {
 
     private var rightGroup: some View {
         horizontalStack(spacing: Layout.gap) {
-            PatternsButton(model: model).frame(width: Layout.topButton).topFrame(model, \.patterns)
+            PatternsButton(model: model).fixedFrame(width: Layout.topButton).topFrame(model, \.patterns)
                 .midiTarget(model, "PATTERNS")
             // Запись аранжировки (решение пользователя 2.11): включена — тонкий красный контур, идёт — толстый.
             ViewButton(title: "ARRANGE", on: model.arrangeView, ring: model.arrRecArm,
@@ -71,7 +71,7 @@ struct TopBar: View {
                     }
                 }
                 .onEnded { _ in model.arrangeHeld = false })
-            .frame(width: Layout.topButton)
+            .fixedFrame(width: Layout.topButton)
             // Клип из сетки, принесённый на ARRANGE, открывает аранжировщик (AppModelCarry).
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("root")) } action: { model.arrangeButtonFrame = $0 }
             .topFrame(model, \.arrange)
@@ -81,7 +81,7 @@ struct TopBar: View {
                 CPUIndicator(meter: model.audio.core.cpu)
                 PhonesBadge(model: model)
             }
-            .frame(width: Layout.meterWidth, height: Layout.topHeight, alignment: .top)
+            .fixedFrame(width: Layout.meterWidth, height: Layout.topHeight, alignment: .top)
         }
     }
 }
@@ -127,7 +127,7 @@ struct PlayButton: View {
             .foregroundStyle(on ? theme.onAccent : theme.accent)
             .tile(on ? theme.accent : theme.panel2)
             .overlay(RoundedRectangle(cornerRadius: Layout.radius).stroke(theme.accent, lineWidth: 1))
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .gesture(touchDown)
     }
 
@@ -155,7 +155,7 @@ struct MetronomeButton: View {
             .foregroundStyle(on ? theme.text : theme.dim)
             .tile(bg)
             .overlay(RoundedRectangle(cornerRadius: Layout.radius).stroke(on ? theme.text : Color.clear, lineWidth: 1))
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .onTapGesture { model.toggleMetronome() }
     }
 }
@@ -172,7 +172,7 @@ struct HistoryButton: View {
             .font(.system(size: 18, weight: .semibold))
             .foregroundStyle(enabled ? theme.text : theme.off)
             .tile(theme.panel2)
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .onTapGesture { action() }
     }
 }
@@ -229,7 +229,7 @@ struct RecButton: View {
         }
         .tile(on ? theme.rec : theme.panel2)
         .overlay(RoundedRectangle(cornerRadius: Layout.radius).stroke(theme.rec, lineWidth: 1))
-        .contentShape(Rectangle())
+        .rectangularHitArea()
         .onTapGesture {
             if model.arrangeHeld {
                 // ARRANGE + REC — запись аранжировки (решение пользователя 2.11).
@@ -262,7 +262,7 @@ struct MasterRecDot: View {
     }
 
     private var dot: some View {
-        Circle().fill(color).frame(width: 20, height: 20)
+        Circle().fill(color).fixedFrame(width: 20, height: 20)
     }
 }
 
@@ -290,7 +290,7 @@ struct ViewButton: View {
             .foregroundStyle(on ? theme.bg : theme.text)
             .tile(on ? theme.text : theme.panel2)
             .overlay(RoundedRectangle(cornerRadius: Layout.radius).strokeBorder(ring ? theme.rec : Color.clear, lineWidth: ringWidth))
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .onTapGesture { action() }
     }
 }

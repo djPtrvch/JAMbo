@@ -310,7 +310,7 @@ struct LevelPlot: View {
                 let c: TeleHistory.Columns = hist.columns(tele, cols: cols, now: now)
                 draw(ctx, size, c)
             }
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .gesture(drag(geo.size.height))
             .modifier(GestureCancelGuard {
                 if lineStart != nil {

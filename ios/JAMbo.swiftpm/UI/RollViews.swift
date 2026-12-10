@@ -25,7 +25,7 @@ struct RollGrid: View {
                 drawNames(ctx, m, root)
                 drawNotes(ctx, m, notes, levels, pct)
             }
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .gesture(touch(geo.size, rows, clip.playLen, root))
         }
         .background(theme.panel)
@@ -144,14 +144,14 @@ struct RollBar: View {
             Spacer(minLength: 0)
             // Значок сетки, как в аранжировщике (решение пользователя); тап — меню, повторный — закрыть.
             ArrBarButton(on: model.rollMenuOpen, enabled: true, action: { model.rollMenuOpen.toggle() }) { c in GridIcon(color: c) }
-                .frame(width: w)
+                .fixedFrame(width: w)
             ArrBarText(title: "VEL", on: model.rollVel, enabled: true) { model.rollVel.toggle() }
-                .frame(width: w)
+                .fixedFrame(width: w)
             ArrBarButton(on: sound, enabled: true, action: { model.setRollSound(!sound) }) { c in
                 Image(systemName: sound ? "speaker.wave.2.fill" : "speaker.slash.fill")
                     .font(.system(size: 18, weight: .semibold)).foregroundStyle(c)
             }
-            .frame(width: w)
+            .fixedFrame(width: w)
             Spacer(minLength: 0)
         }
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("root")).maxX } action: { barMaxX = $0 }
@@ -174,7 +174,7 @@ enum RollMenu {
                 }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .flexibleFrame(maxWidth: .infinity, alignment: .leading)
         .menuPanel()
     }
 }
@@ -189,7 +189,7 @@ struct RollButton: View {
             .font(.system(size: 18, weight: .semibold))
             .foregroundStyle(on ? theme.bg : theme.text)
             .tile(on ? theme.text : theme.panel2)
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .onTapGesture { model.toggleRoll() }
     }
 }

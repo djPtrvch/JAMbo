@@ -117,7 +117,7 @@ struct BandStereoView: View {
         }
         .background(theme.panel, in: RoundedRectangle(cornerRadius: Layout.radius))
         .clipShape(RoundedRectangle(cornerRadius: Layout.radius))
-        .contentShape(Rectangle())
+        .rectangularHitArea()
         .onTapGesture { model.bandStereo.reset() }
     }
 

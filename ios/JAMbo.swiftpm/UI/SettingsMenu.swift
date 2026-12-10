@@ -21,7 +21,7 @@ struct SettingsPage: View {
                 .padding(.trailing, 6)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .flexibleFrame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     /// Вкладки по 3 в ряд — обычные строки, не LazyVGrid: ленивая сетка в ScrollView после прокрутки вниз и обратно
@@ -127,10 +127,10 @@ struct MetronomeSlider: View {
             }
             GeometryReader { g in
                 menuSliderBar(g.size.width, n)
-                    .contentShape(Rectangle())
+                    .rectangularHitArea()
                     .gesture(drag(g.size.width))
             }
-            .frame(height: 24)
+            .fixedFrame(height: 24)
         }
         .padding(.horizontal, 4)
         .padding(.vertical, 6)
@@ -217,7 +217,7 @@ enum OutputSettings {
             FieldLabel(title: "OUTPUT")
             horizontalStack(spacing: 8) {
                 RoutePicker(tint: theme.text, active: theme.accent)
-                    .frame(width: 48, height: 48)
+                    .fixedFrame(width: 48, height: 48)
                     .background(theme.panel, in: RoundedRectangle(cornerRadius: 8))
                 TimelineView(.periodic(from: .now, by: 0.5)) { _ in
                     Text(OutputSettings.current()).font(.system(size: 13, weight: .bold)).lineLimit(2)
@@ -410,7 +410,7 @@ struct MenuBackHeader: View {
         horizontalStack(spacing: 4) {
             Button(action: back) {
                 Image(systemName: "chevron.left").font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(theme.text).frame(width: 40, height: 40).contentShape(Rectangle())
+                    .foregroundStyle(theme.text).fixedFrame(width: 40, height: 40).rectangularHitArea()
             }
             .buttonStyle(.plain)
             Text(caps ? title.uppercased() : title).font(.system(size: 15, weight: .bold))

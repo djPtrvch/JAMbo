@@ -17,12 +17,12 @@ struct ChordMenu: View {
             Color.black.opacity(0.001).ignoresSafeArea().onTapGesture { model.chordMenuOpen = false }
             content(m, arp)
                 .padding(ChordMenuMetrics.pad)
-                .frame(width: width, height: m.height, alignment: .topLeading)
+                .fixedFrame(width: width, height: m.height, alignment: .topLeading)
                 .menuBox()
                 .padding(.leading, m.x)
                 .padding(.bottom, m.bottom)
         }
-        .frame(width: screen.width, height: screen.height, alignment: .bottomLeading)
+        .fixedFrame(width: screen.width, height: screen.height, alignment: .bottomLeading)
     }
 
     private func content(_ m: ChordMenuMetrics, _ arp: Bool) -> AnyView {
@@ -35,7 +35,7 @@ struct ChordMenu: View {
         }
         let title: String = model.styleTrack ? "STYLE" : "CHORD"
         let chords = verticalStack(alignment: .leading, spacing: ChordMenuMetrics.gap) {
-            FieldLabel(title: title).frame(height: ChordMenuMetrics.head, alignment: .bottomLeading)
+            FieldLabel(title: title).fixedFrame(height: ChordMenuMetrics.head, alignment: .bottomLeading)
             types(m.rowH)
         }
         if !model.partColumnShown { return AnyView(chords) }
@@ -50,10 +50,10 @@ struct ChordMenu: View {
         let cur: Int = MelodyRhythm.partIndex(model.melodyRole) ?? -1
         let names: [String] = MelodyRhythm.partNames
         return verticalStack(alignment: .leading, spacing: ChordMenuMetrics.gap) {
-            FieldLabel(title: "PART").frame(height: ChordMenuMetrics.head, alignment: .bottomLeading)
+            FieldLabel(title: "PART").fixedFrame(height: ChordMenuMetrics.head, alignment: .bottomLeading)
             ForEach(0..<names.count, id: \.self) { k in
                 InkButton(title: names[k], active: k == cur, height: rowH) { model.choosePartType(k) }
-                    .frame(width: rowH)
+                    .fixedFrame(width: rowH)
             }
         }
     }
@@ -130,7 +130,7 @@ struct ArpWindowColumn: View {
         let grid: [GridItem] = Array(repeating: GridItem(.fixed(m.colW), spacing: ChordMenuMetrics.gap), count: cols)
         let w: CGFloat = CGFloat(cols) * m.colW + CGFloat(cols - 1) * ChordMenuMetrics.gap
         return verticalStack(alignment: .leading, spacing: ChordMenuMetrics.gap) {
-            FieldLabel(title: title).frame(height: ChordMenuMetrics.head, alignment: .bottomLeading)
+            FieldLabel(title: title).fixedFrame(height: ChordMenuMetrics.head, alignment: .bottomLeading)
             LazyVGrid(columns: grid, alignment: .leading, spacing: ChordMenuMetrics.gap) {
                 ForEach(0..<names.count, id: \.self) { i in
                     button(names, i, cur)
@@ -139,7 +139,7 @@ struct ArpWindowColumn: View {
                 if kind == 1 { LatchButton(model: model, side: m.rowH) }
             }
         }
-        .frame(width: w, alignment: .topLeading)
+        .fixedFrame(width: w, alignment: .topLeading)
     }
 
     private func button(_ names: [String], _ i: Int, _ cur: Int) -> AnyView {
@@ -178,7 +178,7 @@ struct LatchButton: View {
             Text("LATCH")
                 .font(.system(size: 13))
                 .foregroundStyle(on ? theme.bg : theme.text)
-                .frame(maxWidth: .infinity, minHeight: side)
+                .flexibleFrame(maxWidth: .infinity, minHeight: side)
                 .background(on ? theme.text : theme.panel, in: RoundedRectangle(cornerRadius: 10))
         }
         .buttonStyle(.plain)

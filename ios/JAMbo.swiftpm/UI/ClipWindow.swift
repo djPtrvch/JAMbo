@@ -19,10 +19,10 @@ struct ClipDisplay: View {
                     ZStack(alignment: .leading) {
                         LevelPlot(model: model, tele: model.audio.core.master.clipTele, hist: hist, line: ceilingParam,
                                   now: now) { ctx, size, c in drawLevel(ctx, size, c, now) }
-                        ClipTransfer(model: model, hist: hist, now: now).frame(width: w)
+                        ClipTransfer(model: model, hist: hist, now: now).fixedFrame(width: w)
                     }
                     DynBlock(model: model, module: MasterScope.clip, now: now)
-                        .frame(width: 96)
+                        .fixedFrame(width: 96)
                 }
             }
         }
@@ -67,7 +67,7 @@ struct ClipTransfer: View {
     var body: some View {
         GeometryReader { geo in
             Canvas { ctx, size in draw(ctx, size) }
-                .contentShape(Rectangle())
+                .rectangularHitArea()
                 .gesture(drag(geo.size))
                 .modifier(GestureCancelGuard {
                     if dragging == 1 { model.endGesture() }
@@ -79,7 +79,7 @@ struct ClipTransfer: View {
         // Окно поверх LEVEL (решение пользователя, как в Pro-C 2): тёмная полупрозрачная подложка — волна видна сквозь
         // неё; скруглены только левые углы, справа — граница линией.
         .background(theme.bg.opacity(0.5))
-        .overlay(alignment: .trailing) { Rectangle().fill(theme.line).frame(width: 1) }
+        .overlay(alignment: .trailing) { Rectangle().fill(theme.line).fixedFrame(width: 1) }
         .clipShape(UnevenRoundedRectangle(topLeadingRadius: Layout.radius, bottomLeadingRadius: Layout.radius))
     }
 

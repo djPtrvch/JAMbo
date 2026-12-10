@@ -18,11 +18,11 @@ struct BpmField: View {
                 Text(bpmText).font(.system(size: 19)).monospacedDigit().foregroundStyle(theme.text)
             }
             .padding(.horizontal, 12)
-            .frame(maxHeight: .infinity)
+            .flexibleFrame(maxHeight: .infinity)
             PhaseBar(beat: model.live.beat, sync: model.settings.sync).padding(.horizontal, 12).padding(.bottom, 7)
         }
         .background(start != nil ? theme.panel2 : theme.panel, in: RoundedRectangle(cornerRadius: Layout.radius))
-        .contentShape(Rectangle())
+        .rectangularHitArea()
         .gesture(drag)
         .inputAlert("BPM", shown: $input, text: $text, keyboard: .decimalPad) { enter() }
     }
@@ -87,7 +87,7 @@ struct PhaseBar: View {
             ForEach(0..<n, id: \.self) { i in
                 Rectangle()
                     .fill(i < lit ? theme.accent : theme.meterTrack)
-                    .frame(height: 1)
+                    .fixedFrame(height: 1)
             }
         }
     }

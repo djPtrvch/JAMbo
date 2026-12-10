@@ -14,14 +14,14 @@ struct LearnBar: View {
                 .foregroundStyle(theme.accentText)
                 .lineLimit(1)
                 .truncationMode(.tail)
-            MenuItem(title: "TURN", current: !model.midiLearn.press) { model.midiLearn.press = false }.frame(width: 64)
-            MenuItem(title: "PRESS", current: model.midiLearn.press) { model.midiLearn.press = true }.frame(width: 64)
-            MenuItem(title: "UNMAP", enabled: unmapEnabled) { model.learnUnmap() }.frame(width: 72)
-            MenuItem(title: "DONE") { model.setLearn(false) }.frame(width: 64)
+            MenuItem(title: "TURN", current: !model.midiLearn.press) { model.midiLearn.press = false }.fixedFrame(width: 64)
+            MenuItem(title: "PRESS", current: model.midiLearn.press) { model.midiLearn.press = true }.fixedFrame(width: 64)
+            MenuItem(title: "UNMAP", enabled: unmapEnabled) { model.learnUnmap() }.fixedFrame(width: 72)
+            MenuItem(title: "DONE") { model.setLearn(false) }.fixedFrame(width: 64)
         }
         .padding(.leading, 14)
         .padding(6)
-        .frame(height: 48)
+        .fixedFrame(height: 48)
         .framed(theme.panel, line: theme.accent, width: 2)
     }
 
@@ -77,7 +77,7 @@ struct MidiTargetModifier: ViewModifier {
         content.overlay {
             if model.midiLearn.on {
                 MidiMark(model: model, targets: [target])
-                    .contentShape(Rectangle())
+                    .rectangularHitArea()
                     .onTapGesture { model.learnTap(target) }
             }
         }
@@ -120,7 +120,7 @@ struct MidiSmallMark: View {
             RoundedRectangle(cornerRadius: 5)
                 .fill(m == nil ? Color.clear : theme.accent.opacity(0.3))
                 .overlay(RoundedRectangle(cornerRadius: 5).stroke(picked ? theme.accent : Color.clear, lineWidth: 2))
-                .frame(width: frame.width, height: frame.height)
+                .fixedFrame(width: frame.width, height: frame.height)
                 .offset(x: frame.minX, y: frame.minY)
             if let m = m {
                 Text(MidiMark.short(m))

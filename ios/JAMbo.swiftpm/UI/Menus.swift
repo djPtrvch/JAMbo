@@ -22,7 +22,7 @@ struct DragField: View {
         }
         .padding(.horizontal, 10)
         .tile(start != nil ? theme.panel2 : theme.panel, alignment: .leading)
-        .contentShape(Rectangle())
+        .rectangularHitArea()
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("root")) } action: { frame = $0 }
         .gesture(drag)
     }
@@ -66,7 +66,7 @@ struct ChoiceMenu: View {
             Color.black.opacity(0.001).ignoresSafeArea().onTapGesture { model.choice = nil }
             grid
                 .padding(6)
-                .frame(width: width)
+                .fixedFrame(width: width)
                 .menuBox()
                 .offset(x: x, y: y)
         }
@@ -113,14 +113,14 @@ struct PianoMenu: View {
                     if abs(contentH - v) > 0.5 { contentH = v }
                 }
             }
-                .frame(height: h)
+                .fixedFrame(height: h)
                 .padding(10)
-                .frame(width: width)
+                .fixedFrame(width: width)
                 .menuBox()
                 .padding(.leading, x)
                 .padding(.bottom, bottom)
         }
-        .frame(width: screen.width, height: screen.height, alignment: .bottomLeading)
+        .fixedFrame(width: screen.width, height: screen.height, alignment: .bottomLeading)
     }
 
     private var content: some View {
@@ -177,7 +177,7 @@ struct ToggleRow: View {
         }
         .disabled(unavailable != nil)
         .tint(theme.accent)
-        .frame(minHeight: 48)
+        .flexibleFrame(minHeight: 48)
         .padding(.horizontal, 4)
     }
 }
@@ -198,10 +198,10 @@ struct SwingSlider: View {
             }
             GeometryReader { g in
                 menuSliderBar(g.size.width, p.toNorm(v))
-                    .contentShape(Rectangle())
+                    .rectangularHitArea()
                     .gesture(drag(g.size.width))
             }
-            .frame(height: 24)
+            .fixedFrame(height: 24)
         }
         .padding(.horizontal, 4)
         .padding(.vertical, 6)
@@ -227,11 +227,11 @@ struct SwingSlider: View {
 func menuSliderBar(_ w: CGFloat, _ n: Double) -> some View {
     let x: CGFloat = w * CGFloat(n)
     return layerStack(alignment: .leading) {
-        Capsule().fill(theme.meterTrack).frame(height: 6)
-        Capsule().fill(theme.accent).frame(width: max(6, x), height: 6)
-        Circle().fill(Color.white).frame(width: 22, height: 22)
+        Capsule().fill(theme.meterTrack).fixedFrame(height: 6)
+        Capsule().fill(theme.accent).fixedFrame(width: max(6, x), height: 6)
+        Circle().fill(Color.white).fixedFrame(width: 22, height: 22)
             .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
             .offset(x: min(max(0, x - 11), w - 22))
     }
-    .frame(maxHeight: .infinity)
+    .flexibleFrame(maxHeight: .infinity)
 }

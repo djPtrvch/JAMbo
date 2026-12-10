@@ -14,7 +14,7 @@ struct MasterWindowView: View {
         // Содержимое — AnyView: цепочка модификаторов ниже оборачивает маленький тип (S14, память сборки).
         AnyView(verticalStack(spacing: Layout.barGap) {
             MasterStrip(model: model, module: module, bounds: frame, input: { t in openInput(t) })
-                .frame(height: model.barH)
+                .fixedFrame(height: model.barH)
             display
         })
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("root")) } action: { frame = $0 }
@@ -122,11 +122,11 @@ struct MasterStrip: View {
                 // Тонкая черта — ровно над правым краем TRANSFER (у COMP — перед RATIO, у CLIP — после CEILING,
                 // у SAT — после TYPE; решение пользователя); у LIM черты нет.
                 if i == lead.count && lead.count > 0 && module != MasterScope.lim {
-                    Rectangle().fill(theme.line).frame(width: 1).padding(.vertical, 8)
+                    Rectangle().fill(theme.line).fixedFrame(width: 1).padding(.vertical, 8)
                 }
                 MasterField(model: model, param: p, gray: bypass && grays(p), tap: tapAction(p),
                             input: { input(.param(p.id)) })
-                    .frame(width: i < lead.count ? lead.width : nil)
+                    .fixedFrame(width: i < lead.count ? lead.width : nil)
             }
             if module == MasterScope.clip || module == MasterScope.lim {
                 // UNITY (17.11) — в виде поля, как поля слева: подпись и ON / OFF, тап переключает.
@@ -137,10 +137,10 @@ struct MasterStrip: View {
             EqTool(title: "PRESETS", enabled: true, active: model.masterMenu?.kind == .presets) {
                 model.masterMenu = MasterMenuState(kind: .presets, anchor: presetsFrame, bounds: bounds)
             }
-            .frame(width: Layout.topButton)
+            .fixedFrame(width: Layout.topButton)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("root")) } action: { presetsFrame = $0 }
             EqTool(title: "BYPASS", enabled: true, active: bypass) { model.toggleMasterBypass(module) }
-                .frame(width: Layout.topButton)
+                .fixedFrame(width: Layout.topButton)
         }
     }
 
@@ -193,9 +193,9 @@ struct MasterTitle: View {
             .minimumScaleFactor(0.7)
             .foregroundStyle(theme.dim)
             // Под бутербродом, как имя в строке EQ: первое поле — с левого края поля BPM.
-            .frame(width: EqBar.nameWidth)
-            .frame(maxHeight: .infinity)
-            .contentShape(Rectangle())
+            .fixedFrame(width: EqBar.nameWidth)
+            .flexibleFrame(maxHeight: .infinity)
+            .rectangularHitArea()
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("root")) } action: { frame = $0 }
             .onTapGesture { model.masterMenu = MasterMenuState(kind: .modules, anchor: frame, bounds: bounds) }
     }
@@ -218,7 +218,7 @@ struct MasterToggleField: View {
         }
         .padding(.horizontal, 12)
         .tile(theme.panel, alignment: .leading)
-        .contentShape(Rectangle())
+        .rectangularHitArea()
         .onTapGesture { action() }
     }
 }
@@ -248,7 +248,7 @@ struct MasterField: View {
         }
         .padding(.horizontal, 12)
         .tile(start != nil ? theme.panel2 : theme.panel, alignment: .leading)
-        .contentShape(Rectangle())
+        .rectangularHitArea()
         .gesture(drag)
         .modifier(GestureCancelGuard {
             if start != nil {

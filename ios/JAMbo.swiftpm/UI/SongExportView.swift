@@ -20,7 +20,7 @@ struct SongExportPage: View {
                 .padding(.trailing, 6)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .flexibleFrame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .fileMover(isPresented: fileShown, file: model.songExport.file) { _ in model.songExport.file = nil }
     }
 
@@ -88,11 +88,11 @@ struct SongExportPage: View {
             GeometryReader { g in
                 layerStack(alignment: .leading) {
                     RoundedRectangle(cornerRadius: 3).fill(theme.meterTrack)
-                    RoundedRectangle(cornerRadius: 3).fill(theme.accent).frame(width: g.size.width * CGFloat(st.progress))
+                    RoundedRectangle(cornerRadius: 3).fill(theme.accent).fixedFrame(width: g.size.width * CGFloat(st.progress))
                 }
             }
-            .frame(height: 9)
-            MenuItem(title: "CANCEL") { model.cancelSong() }.frame(width: 110)
+            .fixedFrame(height: 9)
+            MenuItem(title: "CANCEL") { model.cancelSong() }.fixedFrame(width: 110)
         }
     }
 

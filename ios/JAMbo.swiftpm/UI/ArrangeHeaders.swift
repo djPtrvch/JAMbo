@@ -18,23 +18,23 @@ struct ArrHeaders: View {
                     verticalStack(spacing: ArrMetrics.gap) {
                         ForEach(0..<p.tracks.count, id: \.self) { t in
                             ArrHeaderRow(model: model, index: t, rowH: m.rowH)
-                                .frame(width: geo.size.width, height: m.rowH)
+                                .fixedFrame(width: geo.size.width, height: m.rowH)
                                 .allowsHitTesting(m.tappable(m.rowY(t)))
                         }
                     }
                     .offset(x: 0, y: m.rowY(0))
                     .transaction { $0.animation = nil }
                 }
-                .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+                .fixedFrame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
                 // Строки — только под линейкой таймлайна (и строкой REF) и в пределах окна.
                 .mask(verticalStack(spacing: 0) {
-                    Color.clear.frame(height: m.body)
+                    Color.clear.fixedFrame(height: m.body)
                     Color.black
                 })
                 // Строка REF (S15g) — над дорожками, не прокручивается.
                 if m.refRow {
                     ArrRefHeader(model: model, rowH: m.rowH)
-                        .frame(width: geo.size.width, height: m.rowH)
+                        .fixedFrame(width: geo.size.width, height: m.rowH)
                         .offset(x: 0, y: ArrMetrics.top)
                 }
             }
@@ -84,7 +84,7 @@ struct ArrHeaderRow: View {
                     .font(.system(size: 12, weight: selected ? .heavy : .semibold))
                     .lineLimit(1)
                     .foregroundStyle(fg)
-                    .frame(maxWidth: .infinity, alignment: .bottomLeading)
+                    .flexibleFrame(maxWidth: .infinity, alignment: .bottomLeading)
                 horizontalStack(spacing: 4) {
                     ArrToggle(title: "M", on: t.mute, color: theme.rec, side: side) { model.toggleMute(index) }
                     ArrToggle(title: "S", on: t.solo, color: theme.accent, side: side) { model.toggleSolo(index) }
@@ -93,13 +93,13 @@ struct ArrHeaderRow: View {
         }
         .padding(pad)
         // Заголовок — ровно на высоту строки дорожки (как блоки): между строками — зазор.
-        .frame(height: rowH)
+        .fixedFrame(height: rowH)
         .background(bg, in: UnevenRoundedRectangle(topLeadingRadius: 6, bottomLeadingRadius: 6, bottomTrailingRadius: 0,
                                                     topTrailingRadius: 0))
         // Выбранная — две жёлтые линии сверху и снизу (продолжаются по всей строке таймлайна).
-        .overlay(alignment: .top) { Rectangle().fill(selected ? theme.accent : Color.clear).frame(height: 1) }
-        .overlay(alignment: .bottom) { Rectangle().fill(selected ? theme.accent : Color.clear).frame(height: 1) }
-        .contentShape(Rectangle())
+        .overlay(alignment: .top) { Rectangle().fill(selected ? theme.accent : Color.clear).fixedFrame(height: 1) }
+        .overlay(alignment: .bottom) { Rectangle().fill(selected ? theme.accent : Color.clear).fixedFrame(height: 1) }
+        .rectangularHitArea()
         .gesture(touch)
     }
 
@@ -167,10 +167,10 @@ struct ArrRefHeader: View {
             }
         }
         .padding(pad)
-        .frame(height: rowH)
+        .fixedFrame(height: rowH)
         .background(theme.trackBg, in: UnevenRoundedRectangle(topLeadingRadius: 6, bottomLeadingRadius: 6,
                                                               bottomTrailingRadius: 0, topTrailingRadius: 0))
-        .contentShape(Rectangle())
+        .rectangularHitArea()
         .onTapGesture(count: 2) { model.arrMenu = .ref }
     }
 }
@@ -187,9 +187,9 @@ struct ArrToggle: View {
         Text(title)
             .font(.system(size: max(7, side / 2), weight: .bold))
             .foregroundStyle(on ? (title == "M" ? Color.white : theme.onAccent) : color)
-            .frame(width: side + 2, height: side)
+            .fixedFrame(width: side + 2, height: side)
             .framed(on ? color : Color.clear, line: color, radius: 4)
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .onTapGesture { action() }
     }
 }
@@ -226,21 +226,21 @@ struct ArrVolume: View {
                     RoundedRectangle(cornerRadius: 3)
                         .fill(theme.text)
                         .overlay(RoundedRectangle(cornerRadius: 3).stroke(theme.bg, lineWidth: 1.5))
-                        .frame(width: ArrVolume.thumbW, height: ArrVolume.height)
+                        .fixedFrame(width: ArrVolume.thumbW, height: ArrVolume.height)
                         .shadow(color: Color.black.opacity(0.4), radius: 2, y: 1)
                         .position(x: f * w, y: ArrVolume.height / 2)
                         .allowsHitTesting(false)
                 }
-                .frame(width: w, height: ArrVolume.height)
-                .contentShape(Rectangle())
+                .fixedFrame(width: w, height: ArrVolume.height)
+                .rectangularHitArea()
                 .gesture(drag(w))
             }
             Text(MeterColumn.fmtVol(v))
                 .font(.system(size: 9)).monospacedDigit()
                 .foregroundStyle(theme.dim)
-                .frame(width: ArrVolume.label, alignment: .trailing)
+                .fixedFrame(width: ArrVolume.label, alignment: .trailing)
         }
-        .frame(height: ArrVolume.height)
+        .fixedFrame(height: ArrVolume.height)
     }
 
     /// Направление — по первому сдвигу больше 8 pt (как у прокрутки таймлайна): до него громкость не меняется.

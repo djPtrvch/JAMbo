@@ -38,7 +38,7 @@ struct SampleEditor: View {
         let _ = model.samplesVersion
         return VStack(spacing: Layout.barGap) {
             EditorBar(model: model, key: key, data: data, sel: sel)
-                .frame(height: model.barH)
+                .fixedFrame(height: model.barH)
             measuredView { geo in
                 plot(key, data, geo.size)
             }
@@ -110,12 +110,12 @@ struct SampleEditor: View {
                         .allowsHitTesting(false)
                 }
             }
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .gesture(fingers(d, size)))
         } else {
             AnyView(Text(model.channel != .track ? "Select a track to edit its sample." : "No sample on this track — LOAD a file or REC.")
                 .font(.system(size: 13)).foregroundStyle(theme.dim)
-                .frame(maxWidth: .infinity, maxHeight: .infinity))
+                .flexibleFrame(maxWidth: .infinity, maxHeight: .infinity))
         }
     }
 

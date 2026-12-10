@@ -42,7 +42,7 @@ struct MasterButton: View {
             .foregroundStyle(theme.text)
             .tile(theme.panel2)
             .overlay(RoundedRectangle(cornerRadius: Layout.radius).stroke(bypass ? Color.clear : colors[module], lineWidth: 1))
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .onTapGesture {
                 // Без SHIFT — окно модуля.
                 if model.shiftHeld { model.toggleMasterBypass(module) } else { model.openMasterWindow(module) }

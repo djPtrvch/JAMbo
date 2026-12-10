@@ -15,10 +15,10 @@ struct SampleRecButton: View {
         return Button { model.tapRec(frame) } label: {
             horizontalStack(spacing: 6) {
                 if on {
-                    RoundedRectangle(cornerRadius: 2).fill(Color.white).frame(width: 9, height: 9)
+                    RoundedRectangle(cornerRadius: 2).fill(Color.white).fixedFrame(width: 9, height: 9)
                     Text(Capture.time(Double(rec.seconds))).monospacedDigit()
                 } else {
-                    Circle().fill(fg).frame(width: 10, height: 10)
+                    Circle().fill(fg).fixedFrame(width: 10, height: 10)
                     Text("REC")
                 }
             }
@@ -49,10 +49,10 @@ struct RecSourceMenu: View {
             Color.black.opacity(0.001).ignoresSafeArea().onTapGesture { model.sampleRec.menu = nil }
             verticalStack(alignment: .leading, spacing: 6) {
                 MenuHead(title: "RECORD FROM")
-                MenuScroll { items }.frame(height: min(room, need))
+                MenuScroll { items }.fixedFrame(height: min(room, need))
             }
             .padding(8)
-            .frame(width: RecSourceMenu.width)
+            .fixedFrame(width: RecSourceMenu.width)
             .menuBox()
             .offset(x: left, y: top)
         }

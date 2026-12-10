@@ -33,10 +33,10 @@ struct MidiMapOptions: View {
             Text(o.label).font(.system(size: 13, weight: .semibold)).foregroundStyle(o.current ? theme.accentText : theme.text)
             Spacer(minLength: 8)
             Text(o.hint).font(.system(size: 11)).foregroundStyle(theme.dim).lineLimit(1)
-            Text(o.current ? "✓" : "").font(.system(size: 13, weight: .bold)).foregroundStyle(theme.accentText).frame(width: 16)
+            Text(o.current ? "✓" : "").font(.system(size: 13, weight: .bold)).foregroundStyle(theme.accentText).fixedFrame(width: 16)
         }
-        .frame(height: 40)
-        .contentShape(Rectangle())
+        .fixedFrame(height: 40)
+        .rectangularHitArea()
         .onTapGesture { choose(o) }
     }
 
@@ -168,10 +168,10 @@ struct MidiRangeEditor: View {
         verticalStack(alignment: .leading, spacing: 8) {
             GeometryReader { geo in
                 Canvas { ctx, size in draw(ctx, size) }
-                    .contentShape(Rectangle())
+                    .rectangularHitArea()
                     .gesture(drag(geo.size))
             }
-            .frame(height: 150)
+            .fixedFrame(height: 150)
             Text("Min \(pct(m.min))% · Max \(pct(m.max))%" + (m.min > m.max ? " · inverted" : ""))
                 .font(.system(size: 12)).foregroundStyle(theme.dim)
             horizontalStack(spacing: 4) {

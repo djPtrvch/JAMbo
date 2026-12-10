@@ -65,7 +65,7 @@ struct MidiMenuPage: View {
                 FormRows(rows: rows).padding(.trailing, 6)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .flexibleFrame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     /// Само меню MIDI: DEVICES, MIDI LEARN, KNOB PRESS, Bluetooth MIDI. Вход и выход нот — только у дорожек (8.11).
@@ -210,9 +210,9 @@ struct MidiMapRow: View {
                 Text(detail).font(.system(size: 11)).foregroundStyle(theme.dim).lineLimit(1)
             }
             Spacer(minLength: 0)
-            MenuItem(title: "✕", red: true, action: remove).frame(width: 40)
+            MenuItem(title: "✕", red: true, action: remove).fixedFrame(width: 40)
         }
-        .contentShape(Rectangle())
+        .rectangularHitArea()
         .onTapGesture { open() }
     }
 

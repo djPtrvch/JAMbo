@@ -95,8 +95,8 @@ struct MasterIndicator: View {
                 MasterIndicator.draw(ctx, size, s, bypass: bypass, grMax: grMax, mark: mark, now: now, theme: theme)
             }
         }
-        .frame(maxWidth: .infinity)
-        .contentShape(Rectangle())
+        .flexibleFrame(maxWidth: .infinity)
+        .rectangularHitArea()
     }
 
     static let barW: CGFloat = 9

@@ -18,7 +18,7 @@ struct CPUIndicator: View {
             Text("\(percent)%").font(.system(size: 9)).monospacedDigit()
         }
         .foregroundStyle(high ? theme.rec : theme.dim)
-        .frame(width: 48, height: 48)
+        .fixedFrame(width: 48, height: 48)
         // По центру между низом значка наушников (~12 pt от верха панели) и надписью LUFS (верх панели + её высота
         // 44 + зазор 6 = 50 pt): центр подписей — на 31 pt (блок 48 от верха панели, его середина 24, + 7).
         .offset(y: 7)
@@ -36,8 +36,8 @@ struct PhonesBadge: View {
             Image(systemName: "headphones")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(theme.accent)
-                .frame(width: 28, height: 13, alignment: .top)
-                .contentShape(Rectangle())
+                .fixedFrame(width: 28, height: 13, alignment: .top)
+                .rectangularHitArea()
                 .onTapGesture { model.openPhones() }
         }
     }

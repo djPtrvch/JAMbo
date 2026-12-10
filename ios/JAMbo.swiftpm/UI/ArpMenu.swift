@@ -28,12 +28,12 @@ struct ArpGateSlider: View {
             }
             GeometryReader { geo in
                 menuSliderBar(geo.size.width, n)
-                    .contentShape(Rectangle())
+                    .rectangularHitArea()
                     .gesture(drag(geo.size.width))
                     // Двойной тап — значение по умолчанию (50 %).
                     .simultaneousGesture(TapGesture(count: 2).onEnded { model.setArpGate(TrackArp().gate) })
             }
-            .frame(height: 24)
+            .fixedFrame(height: 24)
         }
         .padding(.horizontal, 4)
         .padding(.vertical, 6)

@@ -26,11 +26,11 @@ struct MonitorBar: View {
         let slots: [EqSlot] = MonitorBar.slots(width: width, barX: barX, top: m.topFrames)
         return layerStack(alignment: .topLeading) {
             ForEach(items.indices, id: \.self) { i in
-                items[i].frame(width: slots[i].w, height: m.barH).offset(x: slots[i].x)
+                items[i].fixedFrame(width: slots[i].w, height: m.barH).offset(x: slots[i].x)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-        .frame(height: m.barH)
+        .flexibleFrame(maxWidth: .infinity, alignment: .topLeading)
+        .fixedFrame(height: m.barH)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("root")) } action: { r in
             width = r.width
             barX = r.minX
@@ -81,7 +81,7 @@ struct HeadButton: View {
             .lineLimit(1).minimumScaleFactor(0.5)
             .foregroundStyle(fg)
         .tile(lit ? theme.accent : theme.panel2)
-        .contentShape(Rectangle())
+        .rectangularHitArea()
         .onTapGesture { m.headTap() }
     }
 }
@@ -96,7 +96,7 @@ struct MonitorBypass: View {
         let m: AppModel = model
         return verticalStack(spacing: 0) {
             half("BYPASS\nPHONES", m.bypassCorrShown, true)
-            Rectangle().fill(theme.line).frame(height: 1)
+            Rectangle().fill(theme.line).fixedFrame(height: 1)
             half("BYPASS\nSPACE", m.bypassSpaceShown, false)
         }
         .background(theme.panel2)
@@ -108,9 +108,9 @@ struct MonitorBypass: View {
         return Text(t).font(.system(size: 12, weight: .bold)).tracking(0.8).multilineTextAlignment(.center)
             .lineLimit(2).minimumScaleFactor(0.6)
             .foregroundStyle(on ? theme.onAccent : theme.text)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .flexibleFrame(maxWidth: .infinity, maxHeight: .infinity)
             .background(on ? theme.accent : Color.clear)
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .onTapGesture { m.toggleMonitorBypass(top: top) }
     }
 }
@@ -133,9 +133,9 @@ struct SpaceItem: View {
         let title: String = saved ? "SAVED" : (has ? n.uppercased() + " •" : n.uppercased())
         return Text(title).font(.system(size: 13, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
         .foregroundStyle(fg)
-        .frame(maxWidth: .infinity, minHeight: 40)
+        .flexibleFrame(maxWidth: .infinity, minHeight: 40)
         .background(current || saved ? theme.accent : theme.panel, in: RoundedRectangle(cornerRadius: 8))
-        .contentShape(Rectangle())
+        .rectangularHitArea()
         .onTapGesture {
             if hd { m.setHead(n) } else { m.setTranslation(n) }
             m.translationMenu = nil
@@ -156,7 +156,7 @@ struct MonitorLevel: View {
             Text(t).font(.system(size: 16)).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(theme.text)
         }
         .padding(.horizontal, 12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .flexibleFrame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 }
 
@@ -169,7 +169,7 @@ struct CurveSwitch: View {
         let c: Bool = model.monitor.editCorrect
         return horizontalStack(spacing: 0) {
             half("PHONE\nCURVE", !c, false)
-            Rectangle().fill(theme.line).frame(width: 1)
+            Rectangle().fill(theme.line).fixedFrame(width: 1)
             half("CORRECT\nCURVE", c, true)
         }
         .background(theme.panel2)
@@ -181,9 +181,9 @@ struct CurveSwitch: View {
         return Text(t).font(.system(size: 11, weight: .bold)).tracking(0.6).multilineTextAlignment(.center)
             .lineLimit(2).minimumScaleFactor(0.7)
             .foregroundStyle(on ? theme.onAccent : theme.text)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .flexibleFrame(maxWidth: .infinity, maxHeight: .infinity)
             .background(on ? theme.accent : Color.clear)
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .onTapGesture { m.setEditCorrect(correct) }
     }
 }
@@ -211,13 +211,13 @@ struct TranslationMenu: View {
                 Text(hd ? "SWIPE IMPORTED LEFT TO DELETE" : "HOLD TO SAVE").font(.system(size: 9)).foregroundStyle(theme.dim)
                 // Много голов (пакеты) — список прокручивается, низ меню — над кнопками дорожек.
                 if names.count > 5 {
-                    MenuScroll { items(m, names, cur, hd) }.frame(height: TranslationMenu.scrollHeight)
+                    MenuScroll { items(m, names, cur, hd) }.fixedFrame(height: TranslationMenu.scrollHeight)
                 } else {
                     items(m, names, cur, hd)
                 }
             }
             .padding(8)
-            .frame(width: TranslationMenu.width)
+            .fixedFrame(width: TranslationMenu.width)
             .menuBox()
             .offset(x: anchor.minX, y: anchor.maxY + 4)
         }
@@ -240,9 +240,9 @@ struct TranslationMenu: View {
             }
             if hd {
                 Text("IMPORT…").font(.system(size: 13, weight: .bold)).foregroundStyle(theme.text)
-                    .frame(maxWidth: .infinity, minHeight: 40)
+                    .flexibleFrame(maxWidth: .infinity, minHeight: 40)
                     .background(theme.panel2, in: RoundedRectangle(cornerRadius: 8))
-                    .contentShape(Rectangle())
+                    .rectangularHitArea()
                     .onTapGesture { m.chooseHeadFiles() }
             }
         }

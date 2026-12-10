@@ -192,13 +192,13 @@ struct EqCompareMenu: View {
                         cell(2 * r - 1)
                         cell(2 * r)
                     }
-                    .frame(height: fits ? EqCompareMenu.rowH : nil)
-                    .frame(maxHeight: fits ? nil : .infinity)
+                    .fixedFrame(height: fits ? EqCompareMenu.rowH : nil)
+                    .flexibleFrame(maxHeight: fits ? nil : .infinity)
                 }
             }
         }
         .padding(8)
-        .frame(width: width, height: fits ? nil : height, alignment: .top)
+        .fixedFrame(width: width, height: fits ? nil : height, alignment: .top)
         .menuBox(shadow: false)
     }
 
@@ -209,7 +209,7 @@ struct EqCompareMenu: View {
         } else if i < model.project.tracks.count {
             return AnyView(item(model.project.tracks[i].name, i, enabled: i != model.selectedTrack))
         } else {
-            return AnyView(Color.clear.frame(maxWidth: .infinity))
+            return AnyView(Color.clear.flexibleFrame(maxWidth: .infinity))
         }
     }
 
@@ -220,7 +220,7 @@ struct EqCompareMenu: View {
             .font(.system(size: 13, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
             .foregroundStyle(fg)
             .tile(cur ? theme.accent : theme.panel, radius: 8)
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .onTapGesture { if enabled { model.setEqCompare(t) } }
     }
 }

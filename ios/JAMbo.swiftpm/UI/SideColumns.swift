@@ -50,9 +50,9 @@ struct LeftTop: View {
         let channel: Channel = model.channel
         return verticalStack(spacing: Layout.barGap) {
             if channel == .track {
-                AnyView(FolderArrows(model: model).frame(height: bar))
+                AnyView(FolderArrows(model: model).fixedFrame(height: bar))
             } else if channel == .mix {
-                AnyView(MasterRecButton(model: model).frame(height: bar).midiTarget(model, "ARM MST"))
+                AnyView(MasterRecButton(model: model).fixedFrame(height: bar).midiTarget(model, "ARM MST"))
             }
             SampleWindow(model: model)
         }
@@ -73,7 +73,7 @@ struct RightTop: View {
                 AnyView(MasterScopeView(model: model, taps: false))
             } else {
                 AnyView(verticalStack(spacing: Layout.barGap) {
-                    PageArrows(model: model).frame(height: bar)
+                    PageArrows(model: model).fixedFrame(height: bar)
                     PagesColumn(model: model)
                 })
             }
@@ -88,13 +88,13 @@ struct FolderArrows: View {
     var body: some View {
         let total: Int = model.track.folder.items.count
         return horizontalStack(spacing: Layout.gap) {
-            SideButton(title: "◀", enabled: total > 0).frame(width: 56)
-                .contentShape(Rectangle())
+            SideButton(title: "◀", enabled: total > 0).fixedFrame(width: 56)
+                .rectangularHitArea()
                 .onTapGesture { model.folderArrow(-1) }
                 .midiTarget(model, "SOUND ◀")
-            Text(model.folderLabel).font(.system(size: 11)).monospacedDigit().foregroundStyle(theme.dim).frame(maxWidth: .infinity)
-            SideButton(title: "▶", enabled: total > 0).frame(width: 56)
-                .contentShape(Rectangle())
+            Text(model.folderLabel).font(.system(size: 11)).monospacedDigit().foregroundStyle(theme.dim).flexibleFrame(maxWidth: .infinity)
+            SideButton(title: "▶", enabled: total > 0).fixedFrame(width: 56)
+                .rectangularHitArea()
                 .onTapGesture { model.folderArrow(1) }
                 .midiTarget(model, "SOUND ▶")
         }
@@ -118,7 +118,7 @@ struct PageArrows: View {
 
     private func arrow(_ title: String, _ action: AppModel.PageAction) -> some View {
         SideButton(title: title)
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .onTapGesture { tap(action) }
             .midiTarget(model, "PAGE " + title)
     }
@@ -148,13 +148,13 @@ struct MasterRecButton: View {
     var body: some View {
         let on: Bool = model.stemLit(StemRing.master)
         return horizontalStack(spacing: 8) {
-            Circle().fill(on ? Color.white : theme.rec).frame(width: 10, height: 10)
+            Circle().fill(on ? Color.white : theme.rec).fixedFrame(width: 10, height: 10)
             Text("MASTER").font(.system(size: 13, weight: .semibold)).tracking(1)
                 .foregroundStyle(on ? Color.white : theme.rec)
         }
         .tile(on ? theme.rec : theme.panel2)
         .overlay(RoundedRectangle(cornerRadius: Layout.radius).stroke(theme.rec, lineWidth: 1))
-        .contentShape(Rectangle())
+        .rectangularHitArea()
         .onTapGesture { model.stemTap(StemRing.master) }
     }
 }
@@ -203,7 +203,7 @@ struct MixModeButton: View {
 
     var body: some View {
         SideButton(title: title, lit: model.mixMode == mode)
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .onTapGesture { model.mixMode = mode }
     }
 }
@@ -223,7 +223,7 @@ struct ButtonPair: View {
             left
             right
         }
-        .frame(height: Layout.pairHeight)
+        .fixedFrame(height: Layout.pairHeight)
     }
 }
 
@@ -262,7 +262,7 @@ struct MorphButton: View {
                     .inset(by: 3)
                     .stroke(line ? Color.black : Color.clear, lineWidth: 1)
             )
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { _ in if !model.morphHeld { model.morphPress() } }
@@ -287,7 +287,7 @@ struct PageButton: View {
                     .inset(by: 3)
                     .stroke(latch ? Color.black : Color.clear, lineWidth: 1)
             )
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { _ in
@@ -325,7 +325,7 @@ struct HoldButton: View {
 
     var body: some View {
         SideButton(title: title, lit: held)
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { _ in if !held { set(true) } }
@@ -340,7 +340,7 @@ struct ShiftButton: View {
 
     var body: some View {
         SideButton(title: "SHIFT", lit: model.shiftHeld)
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { _ in if !model.shiftHeld { model.shiftPressed() } }

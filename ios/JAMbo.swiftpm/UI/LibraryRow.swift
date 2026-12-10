@@ -34,7 +34,7 @@ struct LibRow: View {
             }
             .padding(.trailing, max(0, -offset))
         }
-        .frame(height: LibRow.height)
+        .fixedFrame(height: LibRow.height)
         .clipShape(RoundedRectangle(cornerRadius: 8))
         .onChange(of: model.libPicked == nil) { _, none in if none { held = false } }
         .onChange(of: confirm) { _, c in if c && open { withAnimation(.easeOut(duration: 0.2)) { offset = -reveal } } }
@@ -46,8 +46,8 @@ struct LibRow: View {
     private var playButton: some View {
         Button { model.libPreview(node) } label: {
             Text("▶").font(.system(size: 14)).foregroundStyle(theme.text)
-                .frame(width: 40, height: LibRow.height)
-                .contentShape(Rectangle())
+                .fixedFrame(width: 40, height: LibRow.height)
+                .rectangularHitArea()
         }
         .buttonStyle(.plain)
     }
@@ -56,11 +56,11 @@ struct LibRow: View {
         let fg: Color = current ? theme.onAccent : theme.text
         return horizontalStack(spacing: 8) {
             if node.id == Library.recordings {
-                Circle().fill(theme.rec).frame(width: 7, height: 7).frame(width: 22)
+                Circle().fill(theme.rec).fixedFrame(width: 7, height: 7).fixedFrame(width: 22)
                 Text(node.name).font(.system(size: 13, weight: .bold)).lineLimit(1)
             } else {
                 Image(systemName: LibRow.icon(node)).font(.system(size: 14, weight: .semibold))
-                    .frame(width: 22)
+                    .fixedFrame(width: 22)
                 Text(node.name).font(.system(size: 13, weight: .bold)).lineLimit(1)
             }
             Spacer(minLength: 0)
@@ -73,7 +73,7 @@ struct LibRow: View {
         .padding(.horizontal, 12)
         .tile(current ? theme.accent : theme.panel, radius: 8, alignment: .leading)
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(theme.accent, lineWidth: picked ? 1 : 0))
-        .contentShape(Rectangle())
+        .rectangularHitArea()
     }
 
     /// Значок по типу (SF Symbols): папка, таблица, сэмпл, пресет синта.
@@ -124,7 +124,7 @@ struct LibRow: View {
             Image(systemName: name)
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(Color.white)
-                .frame(width: width, height: LibRow.height)
+                .fixedFrame(width: width, height: LibRow.height)
                 .background(bg, in: RoundedRectangle(cornerRadius: 8))
         }
         .buttonStyle(.plain)
@@ -133,7 +133,7 @@ struct LibRow: View {
     private func textButton(_ t: String, _ act: @escaping () -> Void) -> some View {
         Button(action: act) {
             Text(t).font(.system(size: 12)).foregroundStyle(Color.white)
-                .frame(width: LibRow.button + 40, height: LibRow.height)
+                .fixedFrame(width: LibRow.button + 40, height: LibRow.height)
                 .background(theme.rec, in: RoundedRectangle(cornerRadius: 8))
         }
         .buttonStyle(.plain)

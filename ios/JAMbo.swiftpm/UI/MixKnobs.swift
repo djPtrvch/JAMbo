@@ -67,7 +67,7 @@ struct MixCell: View {
             MixMeter(bars: model.meters.bars(t, stereo: stereo), duckDb: model.meters.duckDb(t), muted: muted,
                      now: tl.date)
         }
-        .frame(width: MixLayout.meterW, height: h)
+        .fixedFrame(width: MixLayout.meterW, height: h)
         .offset(x: 2, y: (size.height - MixLayout.label - h) / 2)
         .allowsHitTesting(false)
     }
@@ -90,15 +90,15 @@ struct MixCell: View {
         Text(title)
             .font(.system(size: 11, weight: .bold))
             .foregroundStyle(on ? theme.onAccent : color)
-            .frame(width: r.width, height: r.height)
+            .fixedFrame(width: r.width, height: r.height)
             .framed(on ? color : Color.clear, line: color, radius: 5)
             .offset(x: r.minX, y: r.minY)
     }
 
     /// ● — запись стема (S11d): горит красным, пока дорожка готова к записи или пишется.
     private func dot(_ r: CGRect, on: Bool) -> some View {
-        Circle().fill(on ? Color.white : theme.rec).frame(width: 8, height: 8)
-            .frame(width: r.width, height: r.height)
+        Circle().fill(on ? Color.white : theme.rec).fixedFrame(width: 8, height: 8)
+            .fixedFrame(width: r.width, height: r.height)
             .framed(on ? theme.rec : Color.clear, line: theme.rec, radius: 5)
             .offset(x: r.minX, y: r.minY)
     }
@@ -116,7 +116,7 @@ struct TrackMenus: View {
         layerStack(alignment: .topLeading) {
             if let m = model.trackMenu {
                 Color.black.opacity(0.001)
-                    .frame(width: size.width, height: size.height)
+                    .fixedFrame(width: size.width, height: size.height)
                     .onTapGesture { model.trackMenu = nil }
                 AnyView(menu(m).offset(menuOffset(m.slot)))
             }
@@ -129,7 +129,7 @@ struct TrackMenus: View {
     private func menu(_ m: TrackMenuState) -> some View {
         if m.add {
             let add: [MenuChoice] = [MenuChoice(title: "ADD TRACK", current: false) { run { model.addTrack() } }]
-            return MenuChoiceColumn(items: add).frame(width: 180).menuPanel()
+            return MenuChoiceColumn(items: add).fixedFrame(width: 180).menuPanel()
         }
         let items: [MenuChoice] = [
             MenuChoice(title: "COPY", current: false) { run { model.copyTrack(m.slot) } },
@@ -145,7 +145,7 @@ struct TrackMenus: View {
             },
         ]
         return MenuChoiceColumn(items: items)
-        .frame(width: 180)
+        .fixedFrame(width: 180)
         .menuPanel()
     }
 
@@ -170,7 +170,7 @@ struct TrackMenus: View {
             .submitLabel(.done)
             .tint(theme.text)
             .padding(.horizontal, 6)
-            .frame(width: cell.width - 20, height: 26)
+            .fixedFrame(width: cell.width - 20, height: 26)
             .framed(theme.bg, line: theme.text, radius: 6)
             .position(x: c.x, y: c.y + cell.height / 2 - 10)
             .onChange(of: name) { _, v in if v.count > 12 { name = String(v.prefix(12)) } }

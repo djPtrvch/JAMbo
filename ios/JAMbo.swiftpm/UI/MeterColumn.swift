@@ -31,7 +31,7 @@ struct MeterColumn: View {
             }
             .onTapGesture { model.resetMeterPeak() }
         }
-        .frame(width: Layout.meterWidth)
+        .fixedFrame(width: Layout.meterWidth)
     }
 
     /// LUFS и метка клиппинга.
@@ -40,7 +40,7 @@ struct MeterColumn: View {
         let clip: Bool = model.meters.clip(ch, now: now)
         return verticalStack(spacing: 4) {
             label("LUFS\n" + MeterColumn.fmtLufs(lufs)).onTapGesture { model.resetLoudness() }
-            RoundedRectangle(cornerRadius: 2).fill(clip ? theme.rec : theme.off).frame(width: 21, height: 4)
+            RoundedRectangle(cornerRadius: 2).fill(clip ? theme.rec : theme.off).fixedFrame(width: 21, height: 4)
         }
     }
 
@@ -50,8 +50,8 @@ struct MeterColumn: View {
             .multilineTextAlignment(.center)
             .lineSpacing(0)
             .foregroundStyle(theme.dim)
-            .frame(width: Layout.meterWidth)
-            .contentShape(Rectangle())
+            .fixedFrame(width: Layout.meterWidth)
+            .rectangularHitArea()
     }
 
     private func bottomText(_ ch: Int) -> String {
@@ -82,10 +82,10 @@ struct MeterColumn: View {
                 FrameTimeline(fps: 60, paused: still) { _ in
                     MeterBarsView(bars: meters.bars(ch, stereo: stereo), muted: muted, height: geo.size.height)
                 }
-                .frame(width: geo.size.width, height: geo.size.height)
+                .fixedFrame(width: geo.size.width, height: geo.size.height)
                 thumb(vol, geo.size)
             }
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .gesture(drag(ch))
         }
         .midiTarget(model, MidiButtons.level)
@@ -96,7 +96,7 @@ struct MeterColumn: View {
         return RoundedRectangle(cornerRadius: 3)
             .fill(theme.text)
             .overlay(RoundedRectangle(cornerRadius: 3).stroke(theme.bg, lineWidth: 1.5))
-            .frame(width: 30, height: 8)
+            .fixedFrame(width: 30, height: 8)
             .shadow(color: Color.black.opacity(0.4), radius: 2, y: 1)
             .position(x: size.width / 2, y: size.height * (1 - f))
             .allowsHitTesting(false)

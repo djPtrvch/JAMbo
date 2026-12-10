@@ -12,14 +12,14 @@ struct ArrangeWindow: View {
             layerStack(alignment: .topLeading) {
                 // Заголовки вплотную к таймлайну (решение пользователя: без зазора).
                 horizontalStack(spacing: 0) {
-                    ArrHeaders(model: model).frame(width: ArrMetrics.headerW)
+                    ArrHeaders(model: model).fixedFrame(width: ArrMetrics.headerW)
                     ArrTimeline(model: model, lift: $lift)
                     // Измеритель справа с регулятором — выбранной дорожки: на месте измерителя окна дорожки (RootView);
                     // пока его рамка неизвестна — здесь.
                     if model.meterFrame == .zero {
                         MeterColumn(model: model).padding(.leading, Layout.gap)
                     } else {
-                        Color.clear.frame(width: Layout.meterWidth).padding(.leading, Layout.gap)
+                        Color.clear.fixedFrame(width: Layout.meterWidth).padding(.leading, Layout.gap)
                     }
                 }
                 // Слева от линейки: время; при строке REF — A/B (S15g).
@@ -27,7 +27,7 @@ struct ArrangeWindow: View {
                     ArrTotalTime(model: model)
                     if model.arrRefShown { ArrABSwitch(model: model).padding(.vertical, 5).padding(.trailing, 6) }
                 }
-                .frame(width: ArrMetrics.headerW, height: ArrMetrics.top)
+                .fixedFrame(width: ArrMetrics.headerW, height: ArrMetrics.top)
                 ArrMenus(model: model, size: geo.size)
             }
         }
@@ -54,7 +54,7 @@ struct ArrTotalTime: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .padding(.leading, 10)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .flexibleFrame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
         .allowsHitTesting(false)
     }
@@ -84,9 +84,9 @@ struct ArrABSwitch: View {
                     }
                 }
         }
-        .frame(width: 60)
+        .fixedFrame(width: 60)
         .background(theme.panel2, in: RoundedRectangle(cornerRadius: 5))
-        .contentShape(Rectangle())
+        .rectangularHitArea()
         .onTapGesture { model.toggleArrRefB() }
     }
 
@@ -284,7 +284,7 @@ struct ArrTimeline: View {
                 if let l = lift { AnyView(liftedView(l, m, p)) }
                 if let c = model.clipCarry, c.overArrange { AnyView(ArrCarryLayer(model: model, carry: c, m: m)) }
             }
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .gesture(touch(geo.size))
         })
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("root")) } action: { model.arrTimelineFrame = $0 }
@@ -307,7 +307,7 @@ struct ArrTimeline: View {
         return RoundedRectangle(cornerRadius: 4)
             .fill(color)
             .overlay(RoundedRectangle(cornerRadius: 4).stroke(theme.text, lineWidth: 1))
-            .frame(width: w, height: h)
+            .fixedFrame(width: w, height: h)
             .shadow(color: Color.black.opacity(0.5), radius: 8, y: 4)
             .position(x: cx, y: cy)
             .allowsHitTesting(false)

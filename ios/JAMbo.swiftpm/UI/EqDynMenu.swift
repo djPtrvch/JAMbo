@@ -21,10 +21,10 @@ struct EqDynMenu: View {
             verticalStack(alignment: .leading, spacing: 6) {
                 head
                 list
-                fields.frame(height: 52)
+                fields.fixedFrame(height: 52)
             }
             .padding(8)
-            .frame(width: EqDynMenu.width)
+            .fixedFrame(width: EqDynMenu.width)
             .menuBox()
             .offset(x: anchor.minX + dx, y: anchor.maxY + 4 + dy)
         }
@@ -37,12 +37,12 @@ struct EqDynMenu: View {
             Spacer(minLength: 8)
             verticalStack(spacing: 3) {
                 ForEach(0..<3, id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: 1).fill(theme.dim).frame(width: 18, height: 2)
+                    RoundedRectangle(cornerRadius: 1).fill(theme.dim).fixedFrame(width: 18, height: 2)
                 }
             }
         }
-        .frame(height: 28)
-        .contentShape(Rectangle())
+        .fixedFrame(height: 28)
+        .rectangularHitArea()
         .gesture(move)
     }
 
@@ -76,11 +76,11 @@ struct EqDynMenu: View {
                 ForEach(0..<all.count, id: \.self) { i in
                     let v: Int = all[i].1
                     MenuItem(title: all[i].0, current: EqDynMenu.current(b, v)) { model.setEqDyn(k, v) }
-                        .frame(height: EqDynMenu.rowH)
+                        .fixedFrame(height: EqDynMenu.rowH)
                 }
             }
         }
-        .frame(height: min(EqDynMenu.listMax, need))
+        .fixedFrame(height: min(EqDynMenu.listMax, need))
     }
 
     /// Пункт выбран: источник полосы (OFF — и когда полоса не динамическая).

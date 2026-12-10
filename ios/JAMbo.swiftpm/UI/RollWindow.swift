@@ -12,7 +12,7 @@ struct RollWindow: View {
         measuredView { geo in
             ZStack(alignment: .topLeading) {
                 VStack(spacing: Layout.barGap) {
-                    RollBar(model: model).frame(height: model.barH)
+                    RollBar(model: model).fixedFrame(height: model.barH)
                     RollGrid(model: model, port: $port)
                 }
                 if model.rollMenuOpen {
@@ -34,10 +34,10 @@ struct RollWindow: View {
         let w: CGFloat = min(size.width, 3 * layout.step + 2 * Layout.gap)
         let top: CGFloat = model.barH + Layout.barGap
         Color.black.opacity(0.001)
-            .frame(width: size.width, height: size.height)
+            .fixedFrame(width: size.width, height: size.height)
             .onTapGesture { model.rollMenuOpen = false }
         RollMenu.view(model)
-            .frame(width: w)
+            .fixedFrame(width: w)
             .fixedSize(horizontal: false, vertical: true)
             .offset(x: (size.width - w) / 2, y: top)
     }

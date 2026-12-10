@@ -18,7 +18,7 @@ struct MidiMapWindow: View {
             Divider().overlay(theme.line)
             MenuScroll { MidiMapBody.view(model).padding(12) }
         }
-        .frame(width: MidiMapWindow.width, height: max(160, min(520, screen.height - p.y - 16)))
+        .fixedFrame(width: MidiMapWindow.width, height: max(160, min(520, screen.height - p.y - 16)))
         .framed(theme.panel, line: theme.line)
         .shadow(color: Color.black.opacity(0.35), radius: 12, y: 4)
         .offset(x: p.x, y: p.y)
@@ -38,20 +38,20 @@ struct MidiMapWindow: View {
         let title: String = page == .main ? (model.midiLearn.mapTarget?.label ?? "") : page.title
         return horizontalStack(spacing: 6) {
             if page == .main {
-                MenuItem(title: "Unmap", enabled: model.mapMapped, red: model.mapMapped) { model.mapUnmap() }.frame(width: 76)
+                MenuItem(title: "Unmap", enabled: model.mapMapped, red: model.mapMapped) { model.mapUnmap() }.fixedFrame(width: 76)
             } else {
-                MenuItem(title: "‹") { model.midiLearn.mapPage = .main }.frame(width: 44)
+                MenuItem(title: "‹") { model.midiLearn.mapPage = .main }.fixedFrame(width: 44)
             }
             Text(title)
                 .font(.system(size: 13, weight: .bold))
                 .foregroundStyle(theme.text)
                 .lineLimit(1)
-                .frame(maxWidth: .infinity)
-            MenuItem(title: "✕") { model.closeMap() }.frame(width: 44)
+                .flexibleFrame(maxWidth: .infinity)
+            MenuItem(title: "✕") { model.closeMap() }.fixedFrame(width: 44)
         }
         .padding(6)
-        .frame(height: 50)
-        .contentShape(Rectangle())
+        .fixedFrame(height: 50)
+        .rectangularHitArea()
         .gesture(dragHeader)
     }
 
@@ -93,8 +93,8 @@ struct MidiMapLine: View {
             Text(value).font(.system(size: 13)).foregroundStyle(theme.dim).lineLimit(1)
             if go != nil { Text("›").font(.system(size: 16, weight: .semibold)).foregroundStyle(theme.dim) }
         }
-        .frame(height: 40)
-        .contentShape(Rectangle())
+        .fixedFrame(height: 40)
+        .rectangularHitArea()
         .onTapGesture { go?() }
     }
 }
@@ -147,8 +147,8 @@ struct MidiMapMain: View {
             Text("Apply to all pages")
                 .font(.system(size: 13, weight: .bold))
                 .foregroundStyle(theme.accentText)
-                .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-                .contentShape(Rectangle())
+                .flexibleFrame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                .rectangularHitArea()
                 .onTapGesture { model.mapApplyAllPages() }
             SettingsNote(text: "All 16 knobs mapped on this page get the same controls on TRACK, FX, MOD, MIX and MST; on each page they set that page's parameters.")
         }
@@ -204,7 +204,7 @@ struct MidiNumberLine: View {
                 .keyboardType(.numberPad)
                 .multilineTextAlignment(.trailing)
                 .font(.system(size: 13).monospacedDigit())
-                .frame(width: 48)
+                .fixedFrame(width: 48)
                 .focused($focused)
                 .tint(theme.text)
                 .onSubmit { commit() }
@@ -214,7 +214,7 @@ struct MidiNumberLine: View {
                     focused = true
                 }
         }
-        .frame(height: 40)
+        .fixedFrame(height: 40)
         .onAppear { text = "\(m.src.num)" }
         .onChange(of: m.src.num) { _, n in if !focused { text = "\(n)" } }
         .onChange(of: focused) { _, f in if !f { commit() } }

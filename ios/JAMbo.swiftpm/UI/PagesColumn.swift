@@ -27,7 +27,7 @@ struct PagesColumn: View {
                         let lifted: Bool = dragged || landing?.row == r
                         // Поднятая идёт за пальцем без анимации (иначе отстаёт и прыгает на смене места);
                         // плавно сдвигаются только соседи.
-                        row(r).frame(height: rowH)
+                        row(r).fixedFrame(height: rowH)
                             .midiMarks(model, [.button("PAGE \(r + 1)")])
                             .offset(y: pageOffset(r, step: rowH + 4))
                             .scaleEffect(lifted ? 1.06 : 1)
@@ -38,7 +38,7 @@ struct PagesColumn: View {
                 }
                 outline(rowH: rowH)
             }
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .gesture(drag(rowH: rowH + 4))
             .onAppear {
                 rowStep = rowH + 4
@@ -67,7 +67,7 @@ struct PagesColumn: View {
         let h: CGFloat = CGFloat(t.playTo - t.playFrom + 1) * (rowH + 4) - 4 + 6
         return RoundedRectangle(cornerRadius: 8)
             .stroke(theme.text, lineWidth: 1)
-            .frame(height: h)
+            .fixedFrame(height: h)
             .padding(.horizontal, -3)
             .offset(y: top)
             .allowsHitTesting(false)
@@ -362,7 +362,7 @@ struct PlusThumb: View {
         Text("+")
             .font(.system(size: 20))
             .foregroundStyle(theme.dim)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .flexibleFrame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(theme.line, style: StrokeStyle(lineWidth: 2, dash: [5, 4])))
     }
 }
@@ -392,7 +392,7 @@ struct PageMenu: View {
             if model.channel == .track { speed }
         }
         .padding(8)
-        .frame(width: PageMenu.width)
+        .fixedFrame(width: PageMenu.width)
         .menuBox(radius: PageMenu.radius)
     }
 
@@ -401,7 +401,7 @@ struct PageMenu: View {
         let cur: Int = model.seq.openClip.speed
         return verticalStack(spacing: 6) {
             Text("SPEED").font(.system(size: 9)).foregroundStyle(theme.dim)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .flexibleFrame(maxWidth: .infinity, alignment: .leading)
             ForEach(0..<2, id: \.self) { row in
                 horizontalStack(spacing: 6) {
                     ForEach(0..<3, id: \.self) { col in
@@ -424,7 +424,7 @@ struct PageMenu: View {
             Text(title.uppercased())
                 .font(.system(size: 13, weight: .bold))
                 .foregroundStyle(color)
-                .frame(maxWidth: .infinity, minHeight: PageMenu.rowHeight)
+                .flexibleFrame(maxWidth: .infinity, minHeight: PageMenu.rowHeight)
                 .background(theme.panel, in: RoundedRectangle(cornerRadius: 8))
         }
         .buttonStyle(.plain)

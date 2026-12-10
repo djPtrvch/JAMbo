@@ -188,7 +188,7 @@ struct MeterBarsView: View {
                 bar(bars[k])
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .flexibleFrame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func bar(_ b: (level: Float, hold: Float)) -> some View {
@@ -203,10 +203,10 @@ struct MeterBarsView: View {
             // Масштаб 0 — вырожденное преобразование: не меньше 0,001, пустая — прозрачная.
             Rectangle().fill(fill).scaleEffect(x: 1, y: max(0.001, f), anchor: .bottom).opacity(f > 0 ? 1 : 0)
             if hf > 0.01 {
-                Rectangle().fill(theme.text).frame(height: 2).offset(y: -lift)
+                Rectangle().fill(theme.text).fixedFrame(height: 2).offset(y: -lift)
             }
         }
-        .frame(width: MeterBars.width, height: h)
+        .fixedFrame(width: MeterBars.width, height: h)
         .clipShape(RoundedRectangle(cornerRadius: 3))
     }
 }

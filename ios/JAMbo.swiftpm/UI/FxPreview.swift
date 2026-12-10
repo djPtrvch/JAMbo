@@ -23,13 +23,13 @@ struct FxPreview: View {
                     if col < 3 { FxCutPic(cut: cut(col)).equatable() }
                 }
                 .aspectRatio(1, contentMode: .fit)
-                .frame(maxWidth: .infinity, maxHeight: 144)
+                .flexibleFrame(maxWidth: .infinity, maxHeight: 144)
                 .offset(y: 3)
                 rows(col)
                     .padding(.top, 14)
             }
             .padding(.horizontal, 6)
-            .frame(maxHeight: .infinity)
+            .flexibleFrame(maxHeight: .infinity)
         }
         .padding(8)
         .tile(theme.panel)

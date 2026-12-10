@@ -21,7 +21,7 @@ struct KnobGrid: View {
         measuredView { geo in
             layerStack(alignment: .topLeading) {
                 cells(geo.size)
-                    .contentShape(Rectangle())
+                    .rectangularHitArea()
                     .gesture(touches(size: geo.size))
                 TrackMenus(model: model, size: geo.size)
             }
@@ -348,7 +348,7 @@ struct KnobView: View, Equatable {
                 .lineLimit(1)
         }
         .padding(.vertical, 2)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .flexibleFrame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var valueText: some View {

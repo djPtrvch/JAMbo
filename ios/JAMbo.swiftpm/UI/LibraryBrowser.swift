@@ -49,13 +49,13 @@ struct LibraryBrowser: View {
     private var libMain: some View {
         verticalStack(spacing: Layout.gap) {
             verticalStack(spacing: Layout.barGap) {
-                header.frame(height: model.barH)
+                header.fixedFrame(height: model.barH)
                 list
             }
-            if model.saveMode { saveBar.frame(height: model.barH) }
-            if model.libPicked != nil { pickBar.frame(height: model.barH) }
+            if model.saveMode { saveBar.fixedFrame(height: model.barH) }
+            if model.libPicked != nil { pickBar.fixedFrame(height: model.barH) }
             Text(note).font(.system(size: 12)).foregroundStyle(theme.dim).lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 6)
+                .flexibleFrame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 6)
         }
     }
 
@@ -74,8 +74,8 @@ struct LibraryBrowser: View {
             Text(model.libPath).font(.system(size: 13, weight: .bold)).foregroundStyle(theme.text)
                 .lineLimit(1).truncationMode(.head)
                 .padding(.horizontal, 6)
-                .frame(width: top.ready ? pathW : nil, alignment: .leading)
-                .frame(maxWidth: top.ready ? nil : .infinity, alignment: .leading)
+                .fixedFrame(width: top.ready ? pathW : nil, alignment: .leading)
+                .flexibleFrame(maxWidth: top.ready ? nil : .infinity, alignment: .leading)
             ToolButton(title: "NEW FOLDER", width: top.ready ? nil : 120) { ask(.newFolder, "New folder") }
             ToolButton(title: "IMPORT", width: w) { model.chooseLibraryFiles() }
             ToolButton(title: "EXPORT", enabled: model.libFolder != LibraryBuiltins.folderId, width: w) { export() }
@@ -90,7 +90,7 @@ struct LibraryBrowser: View {
         verticalStack(spacing: 0) {
             if items.isEmpty {
                 Text(emptyText).font(.system(size: 12)).foregroundStyle(theme.dim)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(10)
+                    .flexibleFrame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(10)
             } else {
                 MenuScroll { rows(items) }.scrollDisabled(reorder.active).padding(6)
             }
@@ -127,7 +127,7 @@ struct LibraryBrowser: View {
             TextField("Name", text: $name)
                 .font(.system(size: 14, weight: .semibold)).foregroundStyle(theme.text)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
-                .padding(.horizontal, 10).frame(maxHeight: .infinity)
+                .padding(.horizontal, 10).flexibleFrame(maxHeight: .infinity)
                 .background(theme.panel, in: RoundedRectangle(cornerRadius: 8))
                 .onSubmit { save() }
                 .onChange(of: name) { old, new in
@@ -142,7 +142,7 @@ struct LibraryBrowser: View {
         horizontalStack(spacing: Layout.gap) {
             Text("\(model.libPicked?.count ?? 0) selected · tap " + (model.tableMode ? "tables" : "samples and presets") + " to add or remove")
                 .font(.system(size: 12)).foregroundStyle(theme.text).lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 6)
+                .flexibleFrame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 6)
             // По ширине PATTERNS и ARRANGE верхней панели, жирным; SELECT ALL (14.11) — все сэмплы и пресеты папки
             // (в LOAD TABLE — таблицы).
             ToolButton(title: "SELECT ALL", width: buttonW(model.topFrames.patterns, 110), bold: true) { model.libPickAll() }

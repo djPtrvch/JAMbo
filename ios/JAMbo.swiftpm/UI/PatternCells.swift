@@ -61,7 +61,7 @@ struct DropPlus: View {
             .foregroundStyle(theme.accent)
             .scaleEffect(shown ? (pulse ? 1.15 : 1) : 0.3)
             .opacity(shown ? 1 : 0)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .flexibleFrame(maxWidth: .infinity, maxHeight: .infinity)
             .allowsHitTesting(false)
             .onAppear {
                 withAnimation(.spring(response: 0.25, dampingFraction: 0.55)) { shown = true }
@@ -93,8 +93,8 @@ struct ProgressBar: View {
 
     var body: some View {
         GeometryReader { geo in
-            Rectangle().fill(theme.accent).frame(width: geo.size.width * min(1, max(0, fraction)), height: 3)
-                .frame(maxHeight: .infinity, alignment: .bottom)
+            Rectangle().fill(theme.accent).fixedFrame(width: geo.size.width * min(1, max(0, fraction)), height: 3)
+                .flexibleFrame(maxHeight: .infinity, alignment: .bottom)
         }
     }
 }
@@ -155,7 +155,7 @@ struct SceneCellView: View {
                     .foregroundStyle(filled ? theme.text : theme.off)
                 Text(badge).font(.system(size: 10)).monospacedDigit().foregroundStyle(theme.dim)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .flexibleFrame(maxWidth: .infinity, maxHeight: .infinity)
             if playing { ProgressBar(fraction: pass.frac) }
         }
         .framed(filled ? theme.panel2 : theme.panel, line: selected ? theme.text : Color.clear, radius: 6)
@@ -177,7 +177,7 @@ struct PlusCell: View {
 
     var body: some View {
         Text("+").font(.system(size: 20)).foregroundStyle(theme.dim)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .flexibleFrame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(theme.line, lineWidth: 1))
     }
 }

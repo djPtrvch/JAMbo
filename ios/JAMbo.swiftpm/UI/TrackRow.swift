@@ -7,13 +7,13 @@ struct TrackRow: View {
 
     var body: some View {
         horizontalStack(spacing: Layout.gap) {
-            ChannelCell(model: model, title: "MIX", channel: .mix).frame(width: layout.step).midiTarget(model, "MIX")
+            ChannelCell(model: model, title: "MIX", channel: .mix).fixedFrame(width: layout.step).midiTarget(model, "MIX")
             ForEach(0..<model.project.tracks.count, id: \.self) { i in
                 TrackCell(model: model, index: i).midiTarget(model, "T\(i + 1)")
             }
-            ChannelCell(model: model, title: "MST", channel: .master).frame(width: layout.step).midiTarget(model, "MST")
+            ChannelCell(model: model, title: "MST", channel: .master).fixedFrame(width: layout.step).midiTarget(model, "MST")
         }
-        .frame(height: Layout.trackHeight)
+        .fixedFrame(height: Layout.trackHeight)
         .onGeometryChange(for: CGRect.self) { g in g.frame(in: .named("root")) } action: { r in
             if model.tracksFrame != r { model.tracksFrame = r }
         }
@@ -32,12 +32,12 @@ struct ChannelCell: View {
             .font(.system(size: 12, weight: selected ? .heavy : .semibold))
             .tracking(0.7)
             .foregroundStyle(theme.text)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .flexibleFrame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .topLeading) {
                 if channel == .master { StemRecDot(model: model, channel: StemRing.master) }
             }
             .framed(theme.trackBg, line: selected ? theme.accent : Color.clear)
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .onTapGesture { tap() }
     }
 
@@ -85,7 +85,7 @@ struct TrackCell: View {
         let face = TrackFace(name: t.name, number: index + 1, selected: selected, mute: t.mute, solo: t.solo, flash: flash)
         return face.equatable()
             .overlay(alignment: .topLeading) { morphDot(t) }
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .gesture(touch)
     }
 
@@ -94,7 +94,7 @@ struct TrackCell: View {
         horizontalStack(spacing: 4) {
             StemRecDot(model: model, channel: index)
             if t.morphEdited {
-                Circle().fill(theme.accent).frame(width: 6, height: 6).padding(.leading, 7).padding(.top, 6)
+                Circle().fill(theme.accent).fixedFrame(width: 6, height: 6).padding(.leading, 7).padding(.top, 6)
             }
         }
     }
@@ -146,7 +146,7 @@ struct TrackFace: View, Equatable {
                 .tracking(selected ? 0 : 0.7)
                 .lineLimit(1)
                 .foregroundStyle(theme.text)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .flexibleFrame(maxWidth: .infinity, maxHeight: .infinity)
             stateLetter
         }
         .overlay(alignment: .bottomLeading) {
@@ -189,7 +189,7 @@ struct StemRecDot: View {
                 let dot = model.stemDot(channel)
                 let period: Double = dot.ending ? 0.3 : 1
                 let phase: Double = tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period)
-                Circle().fill(theme.rec).frame(width: 6, height: 6)
+                Circle().fill(theme.rec).fixedFrame(width: 6, height: 6)
                     .opacity(phase < period / 2 ? 1 : 0)
                     .padding(.leading, 7).padding(.top, 6)
             }

@@ -55,7 +55,7 @@ struct ProjectsPage: View {
             MenuHead(title: "PROJECTS")
             list
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .flexibleFrame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .overlay { openPanel }
     }
 
@@ -272,7 +272,7 @@ struct OpenProjectPanel: View {
             Text("LOAD replaces the current project now. MIX keeps the playing patterns in the bottom row (PREV) and blends tempo and settings with the crossfader. IMPORT adds the project’s rows with their sounds to free rows of this grid.")
                 .font(.system(size: 12)).foregroundStyle(theme.dim)
         }
-        .frame(width: 300)
+        .fixedFrame(width: 300)
         .menuPanel()
     }
 }

@@ -19,12 +19,12 @@ struct MasterMenuView: View {
         case .modules:
             return AnyView(MasterModulesMenu.view(model)
                 .menuPanel()
-                .frame(width: 150)
+                .fixedFrame(width: 150)
                 .offset(x: state.anchor.minX, y: state.anchor.maxY + 6))
         case .presets:
             return AnyView(MasterPresetsMenu(model: model, maxHeight: menuHeight)
                 .menuPanel()
-                .frame(width: MasterPresetsMenu.width)
+                .fixedFrame(width: MasterPresetsMenu.width)
                 .offset(x: left(MasterPresetsMenu.width), y: state.anchor.maxY + 6))
         }
     }
@@ -82,7 +82,7 @@ struct MasterPresetsMenu: View {
             } else {
                 MenuScroll { rows(m, list) }
                     .scrollDisabled(reorder.active)
-                    .frame(height: listHeight(list.count))
+                    .fixedFrame(height: listHeight(list.count))
             }
         }
     }

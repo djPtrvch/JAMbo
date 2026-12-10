@@ -21,7 +21,7 @@ struct SyncMenuPage: View {
                 .padding(.trailing, 6)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .flexibleFrame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private var general: some View {
@@ -94,9 +94,9 @@ struct SyncOffsetRow: View {
                 RepeatArrow(title: "◀") { step(-1) }
                 Text((value > 0 ? "+" : "") + "\(value) ms")
                     .font(.system(size: 13, weight: .bold)).monospacedDigit().foregroundStyle(theme.text)
-                    .frame(width: 100, height: 44)
+                    .fixedFrame(width: 100, height: 44)
                     .background(applied != nil ? theme.panel2 : theme.panel, in: RoundedRectangle(cornerRadius: 8))
-                    .contentShape(Rectangle())
+                    .rectangularHitArea()
                     .gesture(swipe)
                 RepeatArrow(title: "▶") { step(1) }
             }
@@ -124,11 +124,11 @@ struct RepeatArrow: View {
     var body: some View {
         Text(title)
             .font(.system(size: 13, weight: .bold)).foregroundStyle(theme.text)
-            .frame(width: 48, height: 36)
+            .fixedFrame(width: 48, height: 36)
             .background(task != nil ? theme.panel2 : theme.panel, in: RoundedRectangle(cornerRadius: Layout.radius))
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .overlay {
-                Button(action: {}) { Color.clear.contentShape(Rectangle()) }
+                Button(action: {}) { Color.clear.rectangularHitArea() }
                     .buttonStyle(PressStyle { down in
                         if down {
                             if task == nil { begin() }

@@ -19,7 +19,7 @@ struct LimiterDisplay: View {
                     ctx, size, c in draw(ctx, size, c)
                 }
                 DynBlock(model: model, module: MasterScope.lim, now: now)
-                    .frame(width: 96)
+                    .fixedFrame(width: 96)
             }
         }
     }

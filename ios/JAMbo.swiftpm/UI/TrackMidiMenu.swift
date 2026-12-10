@@ -37,7 +37,7 @@ struct TrackMidiPage: View {
                 .padding(.trailing, 6)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .flexibleFrame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     /// ALL INPUTS, устройства, NONE; выбранное, но отключённое — серым.

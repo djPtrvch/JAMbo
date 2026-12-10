@@ -41,7 +41,7 @@ struct ModPreview: View {
                 }
             }
         }
-        .frame(maxHeight: .infinity)
+        .flexibleFrame(maxHeight: .infinity)
     }
 
     private func lfoTitle(_ p: [String: Double], _ n: Int) -> String {

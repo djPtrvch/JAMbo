@@ -16,7 +16,7 @@ struct ArrMenus: View {
         if let m = model.arrMenu {
             layerStack(alignment: .topLeading) {
                 Color.black.opacity(0.001)
-                    .frame(width: size.width, height: size.height)
+                    .fixedFrame(width: size.width, height: size.height)
                     .onTapGesture { model.arrMenu = nil }
                 menu(m)
             }
@@ -53,14 +53,14 @@ struct ArrMenus: View {
         let n: Int = model.arrClips(t).count
         let h: CGFloat = ArrLaneMenu.height(n, free)
         let o: CGSize = place(a, w: ArrLaneMenu.width, h: h)
-        return ArrLaneMenu(model: model, track: t, at: x).frame(height: h).offset(o)
+        return ArrLaneMenu(model: model, track: t, at: x).fixedFrame(height: h).offset(o)
     }
 
     private func insertMenu(_ t: Int, _ x: Int, _ a: CGPoint) -> some View {
         let n: Int = model.arrClips(t).count
         let h: CGFloat = ArrLaneMenu.height(max(0, n - 1), free)
         let o: CGSize = place(a, w: ArrLaneMenu.width, h: h)
-        return ArrInsertMenu(model: model, track: t, at: x).frame(height: h).offset(o)
+        return ArrInsertMenu(model: model, track: t, at: x).fixedFrame(height: h).offset(o)
     }
 
     /// Точка таймлайна → окно: меню под пальцем (не помещается — над ним), в пределах окна.
@@ -99,7 +99,7 @@ struct ArrRefMenu: View {
             MenuChoice(title: "LOAD", current: false) { m.arrMenu = nil; m.openBrowser(.ref) },
             MenuChoice(title: "DELETE", red: true, current: false) { m.arrMenu = nil; m.arrDeleteRef() },
         ])
-        .frame(width: ArrRefMenu.width)
+        .fixedFrame(width: ArrRefMenu.width)
         .menuPanel()
     }
 }
@@ -128,7 +128,7 @@ struct ArrBlockMenu: View {
                 if group { m.arrDeleteGroup() } else { m.arrDeleteBlock(b) }
             },
         ])
-        .frame(width: ArrBlockMenu.width)
+        .fixedFrame(width: ArrBlockMenu.width)
         .menuPanel()
     }
 }
@@ -166,7 +166,7 @@ struct ArrLaneMenu: View {
         return MenuScroll {
             MenuChoiceColumn(items: items)
         }
-        .frame(width: ArrLaneMenu.width)
+        .fixedFrame(width: ArrLaneMenu.width)
         .menuPanel()
     }
 }
@@ -191,7 +191,7 @@ struct ArrTrackMenu: View {
             ])
             ArrPaletteGrid(current: cur, none: true) { c in m.arrSetTrackColor(t, c) }
         }
-        .frame(width: ArrTrackMenu.width)
+        .fixedFrame(width: ArrTrackMenu.width)
         .menuPanel()
     }
 }
@@ -212,7 +212,7 @@ struct ArrPaletteGrid: View {
                 swatch(k)
                     .aspectRatio(1, contentMode: .fit)
                     .overlay(RoundedRectangle(cornerRadius: 4).stroke(k == current ? theme.text : Color.clear, lineWidth: 2))
-                    .contentShape(Rectangle())
+                    .rectangularHitArea()
                     .onTapGesture { pick(k) }
             }
         }
@@ -247,7 +247,7 @@ struct ArrInsertMenu: View {
                 }
             }
         }
-        .frame(width: ArrLaneMenu.width)
+        .fixedFrame(width: ArrLaneMenu.width)
         .menuPanel()
     }
 }
@@ -270,14 +270,14 @@ struct ArrMarkerWindow: View {
                 .font(.system(size: 16))
                 .focused($focused)
                 .padding(.horizontal, 10)
-                .frame(height: 44)
+                .fixedFrame(height: 44)
                 .background(theme.panel, in: RoundedRectangle(cornerRadius: 6))
                 .onChange(of: name) { _, v in if v.count > 12 { name = String(v.prefix(12)) } }
                 .onSubmit { done() }
             MenuItem(title: "DELETE", red: true) { delete() }
             MenuItem(title: "OK") { done() }
         }
-        .frame(width: ArrMarkerWindow.width)
+        .fixedFrame(width: ArrMarkerWindow.width)
         .menuPanel()
         .onAppear { load() }
         .onDisappear { if !deleted { model.arrRenameMarker(index, name) } }
@@ -317,7 +317,7 @@ struct ArrDropMenu: View {
             MenuChoice(title: "INSERT", current: false) { model.arrDrop(.insert) },
             MenuChoice(title: "TO END", current: false) { model.arrDrop(.end) },
         ])
-        .frame(width: ArrDropMenu.width)
+        .fixedFrame(width: ArrDropMenu.width)
         .menuPanel()
     }
 }
@@ -337,7 +337,7 @@ struct ArrGridMenu: View {
             })
             ToggleRow(title: "SNAP TO GRID", isOn: a.snap) { v in if v != a.snap { model.toggleArrSnap() } }
         }
-        .frame(width: ArrGridMenu.width)
+        .fixedFrame(width: ArrGridMenu.width)
         .menuPanel()
     }
 }
@@ -371,7 +371,7 @@ struct ArrRulerMenu: View {
             items = [MenuChoice(title: "ADD SECTION", current: false) { m.arrSectionHere(anchor: a) }]
         }
         return MenuChoiceColumn(items: items)
-        .frame(width: ArrRulerMenu.width)
+        .fixedFrame(width: ArrRulerMenu.width)
         .menuPanel()
     }
 }

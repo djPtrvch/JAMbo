@@ -23,7 +23,7 @@ struct SoundMenu: View {
             }
         }
         .padding(6)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .flexibleFrame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .menuBox()
     }
 
@@ -34,7 +34,7 @@ struct SoundMenu: View {
                 Text("STEP " + state.steps.map { String($0 + 1) }.joined(separator: ", "))
                     .font(.system(size: 10, weight: .bold)).tracking(0.4).foregroundStyle(theme.dim)
                     .lineLimit(1).minimumScaleFactor(0.7)
-                    .frame(maxWidth: .infinity)
+                    .flexibleFrame(maxWidth: .infinity)
             }
             horizontalStack(alignment: .top, spacing: 4) {
                 column("DRUMS", SynthEngines.drums, sampler: true, steps: steps)
@@ -52,7 +52,7 @@ struct SoundMenu: View {
         Text(s).font(.system(size: 10, weight: .bold)).tracking(0.4).foregroundStyle(theme.dim)
             .lineLimit(1)
             .fixedSize()
-            .frame(maxWidth: .infinity)
+            .flexibleFrame(maxWidth: .infinity)
     }
 
     /// ids — номера движков колонки (имена — из таблицы движков).
@@ -75,7 +75,7 @@ struct SoundMenu: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity)
+        .flexibleFrame(maxWidth: .infinity)
     }
 
     private func cell(_ label: String, enabled: Bool, current: Bool = false, _ action: @escaping () -> Void) -> some View {
@@ -83,7 +83,7 @@ struct SoundMenu: View {
         return Button(action: action) {
             Text(label).font(.system(size: 13, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6)
                 .foregroundStyle(fg)
-                .frame(maxWidth: .infinity, minHeight: 40)
+                .flexibleFrame(maxWidth: .infinity, minHeight: 40)
                 .background(current ? theme.accent : theme.panel, in: RoundedRectangle(cornerRadius: 8))
         }
         .buttonStyle(.plain)

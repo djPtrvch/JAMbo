@@ -14,7 +14,7 @@ struct SatDisplay: View {
                 // TRANSFER и SPECTRUM — слитно, как TRANSFER и LEVEL у COMP и CLIP (решение пользователя): без зазора,
                 // скруглены внешние углы, между ними — линия у правого края TRANSFER.
                 HStack(spacing: 0) {
-                    SatTransfer(model: model, now: now).frame(width: w)
+                    SatTransfer(model: model, now: now).fixedFrame(width: w)
                     SatSpectrum(model: model, spec: spec, now: now)
                 }
             }
@@ -40,7 +40,7 @@ struct SatTransfer: View {
     var body: some View {
         GeometryReader { _ in
             Canvas { ctx, size in draw(ctx, size) }
-                .contentShape(Rectangle())
+                .rectangularHitArea()
                 .gesture(drag)
                 .modifier(GestureCancelGuard {
                     if start != nil {
@@ -52,7 +52,7 @@ struct SatTransfer: View {
         // Как окно TRANSFER у COMP и CLIP: тёмная подложка поверх панели, справа — граница линией.
         .background(theme.bg.opacity(0.5))
         .background(theme.panel)
-        .overlay(alignment: .trailing) { Rectangle().fill(theme.line).frame(width: 1) }
+        .overlay(alignment: .trailing) { Rectangle().fill(theme.line).fixedFrame(width: 1) }
         .clipShape(UnevenRoundedRectangle(topLeadingRadius: Layout.radius, bottomLeadingRadius: Layout.radius))
     }
 
@@ -241,7 +241,7 @@ struct SatSpectrum: View {
     var body: some View {
         GeometryReader { geo in
             Canvas { ctx, size in draw(ctx, size) }
-                .contentShape(Rectangle())
+                .rectangularHitArea()
                 .gesture(drag(geo.size))
                 .modifier(GestureCancelGuard {
                     if focusStart != nil {

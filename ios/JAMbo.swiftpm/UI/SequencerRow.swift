@@ -24,10 +24,10 @@ struct SequencerRow: View {
                     }
                 }
             }
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .gesture(touches(width: geo.size.width, look: look, first: pages.lowerBound))
         }
-        .frame(height: Layout.seqHeight)
+        .fixedFrame(height: Layout.seqHeight)
     }
 
     private func touches(width: CGFloat, look: SeqLook, first: Int) -> some Gesture {
@@ -209,12 +209,12 @@ struct StepFace: View, Equatable {
                 .fill(info.fill(theme))
                 .overlay(noteLabel(info))
                 .padding(look.inset)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .flexibleFrame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(col % 4 == 0 ? theme.panel2 : theme.panel, in: RoundedRectangle(cornerRadius: look.pages > 2 ? 3 : 6))
                 .overlay(RoundedRectangle(cornerRadius: look.pages > 2 ? 3 : 6).stroke(info.outline(theme), lineWidth: 1))
                 .overlay(alignment: .topLeading) { lockDot(info) }
             if info.last {
-                Rectangle().fill(theme.accent).frame(width: 2).padding(.vertical, 6).offset(x: look.gap / 2 + 1)
+                Rectangle().fill(theme.accent).fixedFrame(width: 2).padding(.vertical, 6).offset(x: look.gap / 2 + 1)
             }
         }
         .opacity(info.outside ? 0.3 : 1)
@@ -236,8 +236,8 @@ struct StepFace: View, Equatable {
         // Остальные p-lock — жёлтая точка, 4-го столбца (Pan, Chance, Ratchet, Velocity; Duck, ENV) — оранжевая рядом.
         if info.manualLock || info.col4Lock {
             horizontalStack(spacing: look.dot * 0.5) {
-                if info.manualLock { Circle().fill(theme.accent).frame(width: look.dot, height: look.dot) }
-                if info.col4Lock { Circle().fill(theme.gr).frame(width: look.dot, height: look.dot) }
+                if info.manualLock { Circle().fill(theme.accent).fixedFrame(width: look.dot, height: look.dot) }
+                if info.col4Lock { Circle().fill(theme.gr).fixedFrame(width: look.dot, height: look.dot) }
             }
             .padding(look.dotPad)
         }

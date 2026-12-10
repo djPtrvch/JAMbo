@@ -14,12 +14,12 @@ struct PatternMenus: View {
             }
             if let k = model.rowMenu {
                 dismiss { model.rowMenu = nil }
-                RowMenu(model: model, row: k).frame(width: menuWidth).offset(rowOffset(k))
+                RowMenu(model: model, row: k).fixedFrame(width: menuWidth).offset(rowOffset(k))
             }
             if model.gridMenuOpen {
                 dismiss { model.gridMenuOpen = false }
                 GridMenu.view(model)
-                    .frame(width: gridMenuWidth, height: geometry.size.height)
+                    .fixedFrame(width: gridMenuWidth, height: geometry.size.height)
                     .offset(x: gridMenuX, y: 0)
             }
         }
@@ -27,7 +27,7 @@ struct PatternMenus: View {
 
     private func dismiss(_ close: @escaping () -> Void) -> some View {
         Color.black.opacity(0.001)
-            .frame(width: geometry.size.width, height: geometry.size.height)
+            .fixedFrame(width: geometry.size.width, height: geometry.size.height)
             .onTapGesture { close() }
     }
 
@@ -138,7 +138,7 @@ struct Tile: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
+            .flexibleFrame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
             .background(fill, in: RoundedRectangle(cornerRadius: radius))
     }
 }
@@ -177,7 +177,7 @@ struct MenuItem: View {
         return Button(action: action) {
             Text(title).font(.system(size: 13, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
                 .foregroundStyle(fg)
-                .frame(maxWidth: .infinity, minHeight: 40)
+                .flexibleFrame(maxWidth: .infinity, minHeight: 40)
                 .background(current ? theme.accent : theme.panel, in: RoundedRectangle(cornerRadius: 8))
         }
         .buttonStyle(.plain)
@@ -275,7 +275,7 @@ struct CellMenu: View {
             .padding(.bottom, 8)
             MenuChoiceColumn(items: items)
         }
-        .frame(width: 180)
+        .fixedFrame(width: 180)
         .menuPanel()
     }
 }
@@ -295,7 +295,7 @@ struct RowMenu: View {
             TextField("name", text: $name)
                 .font(.system(size: 16))
                 .padding(.horizontal, 10)
-                .frame(height: 44)
+                .fixedFrame(height: 44)
                 .background(theme.panel, in: RoundedRectangle(cornerRadius: 6))
                 .onChange(of: name) { _, v in if v.count > 12 { name = String(v.prefix(12)) } }
             repeatsRow
@@ -310,7 +310,7 @@ struct RowMenu: View {
             ], spacing: 6)
             MenuItem(title: "OK") { done() }
         }
-        .frame(maxWidth: .infinity)
+        .flexibleFrame(maxWidth: .infinity)
         .menuPanel()
         .onAppear {
             if loaded { return }
@@ -322,12 +322,12 @@ struct RowMenu: View {
 
     private var repeatsRow: some View {
         horizontalStack(spacing: 6) {
-            Text("REPEATS").font(.system(size: 10)).tracking(0.8).foregroundStyle(theme.dim).frame(maxWidth: .infinity, alignment: .leading)
-            MenuItem(title: "−") { reps = max(1, reps - 1) }.frame(width: 44)
-            Text("×\(reps)").font(.system(size: 17)).monospacedDigit().foregroundStyle(theme.text).frame(width: 44)
-            MenuItem(title: "+") { reps = min(64, reps + 1) }.frame(width: 44)
+            Text("REPEATS").font(.system(size: 10)).tracking(0.8).foregroundStyle(theme.dim).flexibleFrame(maxWidth: .infinity, alignment: .leading)
+            MenuItem(title: "−") { reps = max(1, reps - 1) }.fixedFrame(width: 44)
+            Text("×\(reps)").font(.system(size: 17)).monospacedDigit().foregroundStyle(theme.text).fixedFrame(width: 44)
+            MenuItem(title: "+") { reps = min(64, reps + 1) }.fixedFrame(width: 44)
         }
-        .frame(height: 44)
+        .fixedFrame(height: 44)
     }
 
     /// TO ARRANGE (S15e): блоки строки (или всего выделенного рамкой) — с курсора (имя и повторы — из этого окна).
@@ -429,7 +429,7 @@ struct MenuScroll: View {
             let range: CGFloat = max(1, total - box)
             let at: CGFloat = min(1, max(0, (g.contentOffset.y + g.contentInsets.top) / range))
             Capsule().fill(theme.text.opacity(0.35))
-                .frame(width: 3, height: thumb)
+                .fixedFrame(width: 3, height: thumb)
                 .offset(y: at * (box - thumb))
                 .allowsHitTesting(false)
         }

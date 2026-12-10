@@ -60,7 +60,7 @@ struct EqView: View {
         verticalStack(spacing: Layout.barGap) {
             // Сверху: BYPASS окна коррекции выше строки (на две строки) — растёт вниз, строка не сдвигается.
             EqBar(model: model, layout: layout, plotFrame: plotFrame) { field in openInput(field) }
-                .frame(height: model.barH, alignment: .top)
+                .fixedFrame(height: model.barH, alignment: .top)
             // Окно коррекции наушников: строки Headphone Monitor.
             if model.phonesShown { MonitorBar(model: model) }
             EqPlot(model: model)
@@ -184,12 +184,12 @@ struct EqBar: View {
     var body: some View {
         let slots: [EqSlot] = EqBar.slots(width: width, barX: barX, top: model.topFrames, phones: model.phonesShown)
         return layerStack(alignment: .topLeading) {
-            name.frame(width: EqBar.nameWidth, height: model.barH)
+            name.fixedFrame(width: EqBar.nameWidth, height: model.barH)
             ForEach(0..<EqBar.columns, id: \.self) { i in
-                item(i).frame(width: slots[i].w, height: itemHeight(i)).offset(x: slots[i].x)
+                item(i).fixedFrame(width: slots[i].w, height: itemHeight(i)).offset(x: slots[i].x)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .flexibleFrame(maxWidth: .infinity, alignment: .topLeading)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("root")) } action: { r in
             width = r.width
             barX = r.minX
@@ -254,8 +254,8 @@ struct EqBar: View {
             .lineLimit(2)
             .minimumScaleFactor(0.7)
             .foregroundStyle(lit ? theme.text : theme.dim)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .contentShape(Rectangle())
+            .flexibleFrame(maxWidth: .infinity, maxHeight: .infinity)
+            .rectangularHitArea()
             .onTapGesture { model.eqNameTapped() }
     }
 
@@ -428,7 +428,7 @@ struct EqField: View {
         }
         .padding(.horizontal, 12)
         .tile(start != nil ? theme.panel2 : theme.panel, alignment: .leading)
-        .contentShape(Rectangle())
+        .rectangularHitArea()
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("root")) } action: { frame = $0 }
         .gesture(drag, including: enabled ? .all : .none)
     }
@@ -482,7 +482,7 @@ struct EqTool: View {
             .minimumScaleFactor(0.6)
             .foregroundStyle(fg)
             .tile(active ? theme.accent : theme.panel2)
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .onTapGesture { if enabled { action() } }
     }
 }
@@ -502,7 +502,7 @@ struct EqListenButton: View {
             .minimumScaleFactor(0.6)
             .foregroundStyle(fg)
             .tile(active ? theme.accent : theme.panel2)
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .onTapGesture {
                 guard enabled else { return }
                 if model.eqListenHeld { model.stopEqListen() } else { model.startEqListen() }
@@ -535,7 +535,7 @@ struct EqBandMenu: View {
             Color.black.opacity(0.001).ignoresSafeArea().onTapGesture { model.eqMenu = nil }
             content
                 .padding(6)
-                .frame(width: w)
+                .fixedFrame(width: w)
                 .menuBox()
                 .offset(x: x, y: y)
         }
@@ -554,7 +554,7 @@ struct EqBandMenu: View {
             LazyVGrid(columns: cols, spacing: 4) {
                 ForEach(model.eqTypeOrder, id: \.self) { t in
                     MenuItem(title: EqSpec.types[t].uppercased(), current: type == t) { pick { model.setEqType(state.band, t) } }
-                        .frame(height: 44)
+                        .fixedFrame(height: 44)
                 }
             }
             LazyVGrid(columns: cols, spacing: 4) {
@@ -563,12 +563,12 @@ struct EqBandMenu: View {
                     MenuItem(title: "\(EqSpec.slopes[s]) dB/oct", enabled: cut, current: on) {
                         pick { model.setEqSlope(state.band, s) }
                     }
-                    .frame(height: 44)
+                    .fixedFrame(height: 44)
                 }
             }
             horizontalStack(spacing: 4) {
-                MenuItem(title: off ? "ON" : "OFF") { pick { model.toggleEqBand(state.band) } }.frame(height: 44)
-                MenuItem(title: "DELETE", red: true) { pick { model.deleteEqBand(state.band) } }.frame(height: 44)
+                MenuItem(title: off ? "ON" : "OFF") { pick { model.toggleEqBand(state.band) } }.fixedFrame(height: 44)
+                MenuItem(title: "DELETE", red: true) { pick { model.deleteEqBand(state.band) } }.fixedFrame(height: 44)
             }
         }
     }
@@ -597,11 +597,11 @@ struct EqMsMenu: View {
                         model.setEqMs(k, i)
                         model.eqMsMenu = nil
                     }
-                    .frame(height: 44)
+                    .fixedFrame(height: 44)
                 }
             }
             .padding(8)
-            .frame(width: EqMsMenu.width)
+            .fixedFrame(width: EqMsMenu.width)
             .menuBox()
             .offset(x: anchor.minX, y: anchor.maxY + 4)
         }

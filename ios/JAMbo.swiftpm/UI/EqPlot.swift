@@ -98,7 +98,7 @@ struct EqPlot: View {
                 if model.phonesShown { MonitorCurves(model: model, g: g) }
                 tips(eq, g)
             }
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .gesture(touch(g))
             // Пока открыто меню (полосы, COMPARE), касания — только ему: тап по пункту не доходит до точек.
             .allowsHitTesting(model.eqMenu == nil && !model.eqCompareMenu && model.eqMsMenu == nil && model.translationMenu == nil && model.eqDynMenu == nil

@@ -9,17 +9,17 @@ struct KeyboardPanel: View {
     var body: some View {
         horizontalStack(spacing: Layout.stepGap) {
             verticalStack(spacing: Layout.gap) {
-                ChordButton(model: model).frame(height: layout.keyHeight(model.project.scale)).midiTarget(model, "CHORD")
-                BurgerButton { model.pianoMenuOpen.toggle() }.frame(maxHeight: .infinity)
+                ChordButton(model: model).fixedFrame(height: layout.keyHeight(model.project.scale)).midiTarget(model, "CHORD")
+                BurgerButton { model.pianoMenuOpen.toggle() }.flexibleFrame(maxHeight: .infinity)
             }
-            .frame(width: layout.step)
+            .fixedFrame(width: layout.step)
             KeyRow(model: model)
                 .onGeometryChange(for: CGRect.self) { g in g.frame(in: .named("root")) } action: { r in
                     if model.keysFrame != r { model.keysFrame = r }
                 }
-            OctavePair(model: model).frame(width: layout.step)
+            OctavePair(model: model).fixedFrame(width: layout.step)
         }
-        .frame(height: layout.pianoHeight(model.project.scale))
+        .fixedFrame(height: layout.pianoHeight(model.project.scale))
     }
 }
 
@@ -41,7 +41,7 @@ struct KeyRow: View {
                     key(k, shown: shown, lit: lit).midiMarks(model, [.button("KEY \(k + 1)")])
                 }
             }
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .gesture(fingers(width: geo.size.width, height: geo.size.height, count: count))
         }
     }
@@ -125,7 +125,7 @@ struct ChordButton: View {
         }
         .foregroundStyle(on ? theme.bg : theme.text)
         .tile(on ? theme.text : theme.panel2)
-        .contentShape(Rectangle())
+        .rectangularHitArea()
         .onTapGesture { model.chordTap() }
         .onLongPressGesture(minimumDuration: 0.5, perform: { model.chordMenuOpen = true },
                             onPressingChanged: { p in pressed = p })
@@ -147,7 +147,7 @@ struct OctavePair: View {
                 OctaveButton(title: "▲", lit: model.captureFlash).midiTarget(model, "OCTAVE ▲")
                 OctaveButton(title: "▼", lit: model.captureFlash).midiTarget(model, "OCTAVE ▼")
             }
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .gesture(fingers(height: geo.size.height))
         }
     }

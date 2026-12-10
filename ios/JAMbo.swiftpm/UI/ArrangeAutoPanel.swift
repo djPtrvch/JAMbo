@@ -17,14 +17,14 @@ struct ArrAutoPanel: View {
             horizontalStack(spacing: 0) {
                 ArrAutoList(model: model, adding: $adding, laneMenu: $laneMenu)
                     .padding(.trailing, Layout.gap)
-                    .frame(width: ArrMetrics.headerW)
+                    .fixedFrame(width: ArrMetrics.headerW)
                 ArrAutoCurve(model: model)
                 // Место измерителя справа — как у окна аранжировщика (поле кривой ровно под таймлайном).
-                Color.clear.frame(width: Layout.meterWidth).padding(.leading, Layout.gap)
+                Color.clear.fixedFrame(width: Layout.meterWidth).padding(.leading, Layout.gap)
             }
             if adding || laneMenu != nil {
                 // Тап мимо меню закрывает его.
-                Color.black.opacity(0.001).contentShape(Rectangle()).onTapGesture { close() }
+                Color.black.opacity(0.001).rectangularHitArea().onTapGesture { close() }
             }
             if adding && t >= 0 {
                 AnyView(ArrAutoAddMenu(model: model, track: t) { close() }
@@ -36,7 +36,7 @@ struct ArrAutoPanel: View {
             }
         }
         .background(theme.bg)
-        .contentShape(Rectangle())
+        .rectangularHitArea()
     }
 
     private func close() {
@@ -64,8 +64,8 @@ struct ArrAutoList: View {
                 }
                 if t >= 0 {
                     PlusThumb()
-                        .frame(height: ArrAutoList.rowH)
-                        .contentShape(Rectangle())
+                        .fixedFrame(height: ArrAutoList.rowH)
+                        .rectangularHitArea()
                         .onTapGesture { adding = true }
                 }
             }
@@ -78,11 +78,11 @@ struct ArrAutoList: View {
             .lineLimit(1)
             .foregroundStyle(theme.text)
             .padding(.horizontal, 10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(height: ArrAutoList.rowH)
+            .flexibleFrame(maxWidth: .infinity, alignment: .leading)
+            .fixedFrame(height: ArrAutoList.rowH)
             // Цветом поля кривой (решение пользователя).
             .framed(theme.panel, line: selected ? theme.accent : Color.clear, radius: 6)
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .onTapGesture { tapped(id) }
     }
 
@@ -115,7 +115,7 @@ struct ArrAutoAddMenu: View {
                 }
             }
         }
-        .frame(width: ArrAutoAddMenu.width)
+        .fixedFrame(width: ArrAutoAddMenu.width)
         .menuPanel()
     }
 }
@@ -138,7 +138,7 @@ struct ArrAutoLaneMenu: View {
                 model.arrAutoDelete(track: track, param)
             }
         }
-        .frame(width: 180)
+        .fixedFrame(width: 180)
         .menuPanel()
     }
 }
@@ -164,7 +164,7 @@ struct ArrAutoCurve: View {
             }
             .overlay { ArrCursorLayer(model: model, m: m, head: false) }
             .overlay(alignment: .topLeading) { title(p, t, param) }
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .gesture(touch(geo.size))
         }
         .background(theme.panel)

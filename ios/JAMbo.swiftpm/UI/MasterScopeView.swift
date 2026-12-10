@@ -131,15 +131,15 @@ struct MasterScopeView: View {
             let extra: CGFloat = taps ? 0 : 2 * Layout.pairHeight + 2 * Layout.gap
             let h: CGFloat = geo.size.height - extra - gap
             VStack(spacing: gap) {
-                panel { ctx, size in drawGonio(ctx, size) }.frame(height: h * 0.6)
+                panel { ctx, size in drawGonio(ctx, size) }.fixedFrame(height: h * 0.6)
                 // При MIX на месте осциллоскопа — стерео по полосам (16.11).
                 if taps {
-                    panel { ctx, size in drawOsc(ctx, size) }.frame(height: h * 0.4)
+                    panel { ctx, size in drawOsc(ctx, size) }.fixedFrame(height: h * 0.4)
                 } else {
-                    BandStereoView(model: model).frame(height: h * 0.4)
+                    BandStereoView(model: model).fixedFrame(height: h * 0.4)
                 }
                 // При MIX под ними — история громкости мастера (16.11).
-                if !taps { LoudHistoryView(model: model).frame(height: max(0, extra - gap)) }
+                if !taps { LoudHistoryView(model: model).fixedFrame(height: max(0, extra - gap)) }
             }
         }
     }
@@ -262,7 +262,7 @@ struct ScopeButton: View {
             .tracking(1)
             .foregroundStyle(on ? theme.onAccent : theme.text)
             .tile(on ? colors[tap] : theme.panel2)
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .onTapGesture { model.scopeOn[tap].toggle() }
     }
 }

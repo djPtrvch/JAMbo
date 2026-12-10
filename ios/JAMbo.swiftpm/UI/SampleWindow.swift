@@ -16,7 +16,7 @@ struct SampleWindow: View {
     var body: some View {
         content
             .tile(theme.panel)
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             // При MST касания — блокам индикации (тап — окно модуля), общий жест окна выключен.
             .gesture(press, including: model.channel == .master ? .subviews : .all)
     }
@@ -68,13 +68,13 @@ struct SampleWindow: View {
             verticalStack(alignment: .leading, spacing: 0) {
                 Spacer(minLength: 8)
                 WaveStrip(model: model, key: key, data: data, cache: cache)
-                    .frame(maxWidth: .infinity, maxHeight: 144)
+                    .flexibleFrame(maxWidth: .infinity, maxHeight: 144)
                 Spacer(minLength: 8)
                 rows(key)
                 Spacer(minLength: 8)
             }
             .padding(.horizontal, 6)
-            .frame(maxHeight: .infinity)
+            .flexibleFrame(maxHeight: .infinity)
         }
         .padding(8)
     }
@@ -152,7 +152,7 @@ struct MixOverview: View {
         return FrameTimeline(fps: 60) { tl in
             ScopeCanvas(now: tl.date) { ctx, size in MixOverview.draw(ctx, size, model, mode) }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .flexibleFrame(maxWidth: .infinity, maxHeight: .infinity)
         .allowsHitTesting(false)
     }
 
@@ -351,11 +351,11 @@ struct WaveStrip: View {
         return layerStack(alignment: .topLeading) {
             ForEach(0..<heads.count, id: \.self) { i in
                 Rectangle().fill(accent.opacity(heads[i].a))
-                    .frame(width: 2, height: size.height)
+                    .fixedFrame(width: 2, height: size.height)
                     .offset(x: size.width * heads[i].f - 1)
             }
         }
-        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .fixedFrame(width: size.width, height: size.height, alignment: .topLeading)
         .allowsHitTesting(false)
     }
 

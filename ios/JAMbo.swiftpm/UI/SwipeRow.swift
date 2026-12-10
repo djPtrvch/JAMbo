@@ -59,7 +59,7 @@ struct SwipeRow: View {
                     if open { close() } else { tap() }
                 }
         }
-        .frame(height: height)
+        .fixedFrame(height: height)
         .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 
@@ -89,7 +89,7 @@ struct SwipeRow: View {
         .foregroundStyle(fg)
         .padding(.horizontal, 12)
         .tile(current ? theme.accent : theme.panel, radius: 8, alignment: .leading)
-        .contentShape(Rectangle())
+        .rectangularHitArea()
     }
 
     /// Значки справа — списком (EXPORT, RENAME, DELETE или RESTORE): один вид на все.
@@ -113,7 +113,7 @@ struct SwipeRow: View {
             Image(systemName: name)
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(Color.white)
-                .frame(width: SwipeRow.button, height: height)
+                .fixedFrame(width: SwipeRow.button, height: height)
                 .background(bg, in: RoundedRectangle(cornerRadius: 8))
         }
         .buttonStyle(.plain)

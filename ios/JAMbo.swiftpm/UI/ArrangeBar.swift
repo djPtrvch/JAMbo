@@ -23,7 +23,7 @@ struct ArrangeBar: View {
                     Image(systemName: "repeat").font(.system(size: 18, weight: .semibold)).foregroundStyle(c)
                 }
             }
-            .frame(width: Layout.leftColumn)
+            .fixedFrame(width: Layout.leftColumn)
             .background(cover)
             Spacer(minLength: 0)
             horizontalStack(spacing: Layout.gap) {
@@ -37,10 +37,10 @@ struct ArrangeBar: View {
                 ArrBarButton(on: !a.hideSteps, enabled: true, action: { model.toggleArrSteps() }) { c in ArrStepsIcon(color: c) }
                 ArrBarText(title: "REF", on: model.arrRefShown, enabled: true) { model.toggleArrRef() }
             }
-            .frame(width: Layout.leftColumn)
+            .fixedFrame(width: Layout.leftColumn)
             .background(cover)
             // Место измерителя справа (как в окне дорожки).
-            Color.clear.frame(width: Layout.meterWidth)
+            Color.clear.fixedFrame(width: Layout.meterWidth)
         }
     }
 
@@ -71,7 +71,7 @@ struct ArrStepsIcon: View {
                 k += 1
             }
         }
-        .frame(width: 30, height: 20)
+        .fixedFrame(width: 30, height: 20)
     }
 }
 
@@ -93,7 +93,7 @@ struct ArrBarText: View {
             .minimumScaleFactor(0.7)
             .foregroundStyle(fg)
             .tile(bg)
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .onTapGesture { if enabled { action() } }
     }
 }
@@ -124,7 +124,7 @@ struct ArrBarButton: View {
             .tile(bg)
             // Запись — красный контур толще (решение пользователя: 3 pt, как запись мастера).
             .overlay(RoundedRectangle(cornerRadius: Layout.radius).strokeBorder(ring ? theme.rec : Color.clear, lineWidth: 3))
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .onTapGesture { if enabled { action() } }
     }
 }
@@ -138,7 +138,7 @@ struct ArrReturnAll: View {
             .font(.system(size: 18, weight: .semibold))
             .foregroundStyle(theme.text)
             .tile(theme.panel2)
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .onTapGesture { model.arrToStart() }
     }
 }
@@ -166,7 +166,7 @@ struct GridIcon: View {
             p.addLine(to: CGPoint(x: x0 + s - 1, y: y0 + b))
             ctx.stroke(p, with: .color(color), style: StrokeStyle(lineWidth: 2, lineCap: .round))
         }
-        .frame(width: 22, height: 22)
+        .fixedFrame(width: 22, height: 22)
     }
 }
 
@@ -194,7 +194,7 @@ struct ArrWaveIcon: View {
                 ctx.fill(Path(ellipseIn: CGRect(x: x - 2.5, y: y - 2.5, width: 5, height: 5)), with: .color(color))
             }
         }
-        .frame(width: 30, height: 24)
+        .fixedFrame(width: 30, height: 24)
     }
 }
 
@@ -218,18 +218,18 @@ struct ArrSideButtons: View {
                     Image(systemName: compact ? "rectangle.compress.vertical" : "rectangle.expand.vertical")
                         .font(.system(size: 14, weight: .semibold)).foregroundStyle(c)
                 }
-                .frame(width: width, height: h)
+                .fixedFrame(width: width, height: h)
             }
             if model.arrAuto {
                 ArrBarButton(on: model.arrDraw, enabled: true, action: { model.toggleArrDraw() }) { c in
                     Image(systemName: "pencil").font(.system(size: 15, weight: .semibold)).foregroundStyle(c)
                 }
-                .frame(width: width, height: h)
+                .fixedFrame(width: width, height: h)
                 // Корзина (решение пользователя, вместо ластика): вся автоматизация выбранной дорожки — одна запись UNDO.
                 ArrBarButton(on: false, enabled: model.arrAutoCanClear, action: { model.arrAutoClearTrack() }) { c in
                     Image(systemName: "trash").font(.system(size: 15, weight: .semibold)).foregroundStyle(c)
                 }
-                .frame(width: width, height: h)
+                .fixedFrame(width: width, height: h)
             }
         }
     }

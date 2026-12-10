@@ -55,7 +55,7 @@ struct MixerWindow: View {
             let r = MixerWindow.barsRect(geo.size.height)
             ForEach(0..<xs.count, id: \.self) { i in
                 FaderTouch(model: model, ch: i, labelTop: r.height + MixerWindow.gap)
-                    .frame(width: 44, height: r.height + MixerWindow.gap + MixerWindow.labelH)
+                    .fixedFrame(width: 44, height: r.height + MixerWindow.gap + MixerWindow.labelH)
                     .midiMarks(model, [model.midiLearn.press ? .press(i) : .knob(i)])
                     .position(x: xs[i], y: r.top + (r.height + MixerWindow.gap + MixerWindow.labelH) / 2)
             }
@@ -143,7 +143,7 @@ struct FaderTouch: View {
 
     var body: some View {
         Color.clear
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .gesture(drag)
     }
 

@@ -31,12 +31,12 @@ struct EditorBar: View {
         // WARP — шириной одной из шести кнопок правки: не меняется со строкой WARP; при ролях куска WARP скрыт.
         let warpW: CGFloat = max(0, (midW - 5 * g) / 6)
         return horizontalStack(spacing: g) {
-            infoText.frame(width: infoW, alignment: .leading)
-            playButton.frame(width: w)
-            SampleRecButton(model: model).frame(width: w)
+            infoText.fixedFrame(width: infoW, alignment: .leading)
+            playButton.fixedFrame(width: w)
+            SampleRecButton(model: model).fixedFrame(width: w)
             horizontalStack(spacing: g) {
                 // Роли куска (держат флажок нарезки): WARP скрыт, роли — поровну на всё место (7.11).
-                if model.roleFlag == nil || model.editorWarp { warpButton.frame(width: warpW) }
+                if model.roleFlag == nil || model.editorWarp { warpButton.fixedFrame(width: warpW) }
                 if model.editorWarp {
                     WarpBar(model: model, data: data, showPlay: false)
                 } else if model.roleFlag != nil {
@@ -49,7 +49,7 @@ struct EditorBar: View {
                     clearButton
                 }
             }
-            .frame(width: midW)
+            .fixedFrame(width: midW)
             loadSave
             ToolButton(title: "✕", width: model.barH) { model.closeEditor() }
         }
@@ -117,8 +117,8 @@ struct EditorBar: View {
                 .foregroundStyle(theme.text)
                 .lineLimit(2)
                 .padding(.horizontal, 10)
-                .frame(width: infoW > 0 ? infoW : nil, alignment: .leading)
-                .frame(maxWidth: infoW > 0 ? nil : .infinity, alignment: .leading)
+                .fixedFrame(width: infoW > 0 ? infoW : nil, alignment: .leading)
+                .flexibleFrame(maxWidth: infoW > 0 ? nil : .infinity, alignment: .leading)
             SampleRecButton(model: model)
             if model.editorWarp {
                 AnyView(WarpBar(model: model, data: data))
@@ -176,8 +176,8 @@ struct ToolButton: View {
         return Button(action: action) {
             Text(title).font(.system(size: 13, weight: bold ? .bold : .regular)).lineLimit(1).minimumScaleFactor(0.7)
                 .foregroundStyle(fg)
-                .frame(width: width)
-                .frame(maxWidth: width == nil ? .infinity : nil, maxHeight: .infinity)
+                .fixedFrame(width: width)
+                .flexibleFrame(maxWidth: width == nil ? .infinity : nil, maxHeight: .infinity)
                 .background(bg, in: RoundedRectangle(cornerRadius: 8))
         }
         .buttonStyle(.plain)
@@ -202,7 +202,7 @@ struct HoldToolButton: View {
             .foregroundStyle(fg)
             // Второстепенная кнопка строки редактора (WARP) — на подложке темнее, как ToolButton quiet.
             .tile(lit ? theme.accent : theme.panel, radius: 8)
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .gesture(gesture)
             .allowsHitTesting(enabled)
     }
@@ -219,9 +219,9 @@ struct PlayToolButton: View {
         return Button(action: action) {
             Group {
                 if on {
-                    RoundedRectangle(cornerRadius: 2).fill(fg).frame(width: 9, height: 9)
+                    RoundedRectangle(cornerRadius: 2).fill(fg).fixedFrame(width: 9, height: 9)
                 } else {
-                    PlayTriangle().fill(fg).frame(width: 9, height: 10)
+                    PlayTriangle().fill(fg).fixedFrame(width: 9, height: 10)
                 }
             }
             .tile(theme.panel2, radius: 8)

@@ -46,11 +46,11 @@ struct PatternGrid: View {
                     ghostView(g)
                     bandView
                 }
-                .frame(width: g.size.width - g.sceneW - Layout.gap, height: g.size.height, alignment: .topLeading)
-                .contentShape(Rectangle())
+                .fixedFrame(width: g.size.width - g.sceneW - Layout.gap, height: g.size.height, alignment: .topLeading)
+                .rectangularHitArea()
                 .gesture(touch(g))
                 GridSideButtons(model: model, rows: g.rows, scroll: w.maxTop > 0, canUp: w.top > 0, canDown: w.top < w.maxTop)
-                    .frame(width: g.sceneW, height: g.size.height)
+                    .fixedFrame(width: g.sceneW, height: g.size.height)
                     .offset(x: g.size.width - g.sceneW)
                 freeSide(g)
                 PatternMenus(model: model, geometry: g)
@@ -72,8 +72,8 @@ struct PatternGrid: View {
         let top: CGFloat = CGFloat(n) * (h + PatternGrid.rowGap)
         if !fader && top < g.size.height {
             Color.clear
-                .frame(width: g.sceneW, height: g.size.height - top)
-                .contentShape(Rectangle())
+                .fixedFrame(width: g.sceneW, height: g.size.height - top)
+                .rectangularHitArea()
                 .gesture(touch(g))
                 .offset(x: g.size.width - g.sceneW, y: top)
         }
@@ -92,7 +92,7 @@ struct PatternGrid: View {
         if let k = w.rows[r] {
             let lifted: Bool = dragRow == k && ghost != nil
             return AnyView(layerStack(alignment: .topLeading) {
-                SceneCellView(model: model, row: k, selected: model.gridSel.rows.contains(k)).frame(width: g.sceneW, height: g.rowH)
+                SceneCellView(model: model, row: k, selected: model.gridSel.rows.contains(k)).fixedFrame(width: g.sceneW, height: g.rowH)
                     .opacity(lifted ? 0 : 1)
                     .midiMarks(model, [.button("ROW \(r + 1)")])
                     .offset(g.origin(col: -1, row: r))
@@ -101,7 +101,7 @@ struct PatternGrid: View {
                 ForEach(0..<g.tracks, id: \.self) { i in
                     ClipCellView(model: model, cell: CellRef(track: i, row: k), lifted: isLifted(CellRef(track: i, row: k), group),
                                  target: target == CellRef(track: i, row: k), selected: model.gridSel.contains(CellRef(track: i, row: k)))
-                        .frame(width: g.trackW, height: g.rowH)
+                        .fixedFrame(width: g.trackW, height: g.rowH)
                         .midiMarks(model, [.button(MidiButtons.clip(i, r))])
                         .offset(g.origin(col: i, row: r))
                         .offset(y: dropLift(g, track: i, row: k))
@@ -113,7 +113,7 @@ struct PatternGrid: View {
             })
         }
         if w.plusRow == r {
-            return AnyView(PlusCell().frame(width: g.sceneW, height: g.rowH).offset(g.origin(col: -1, row: r)))
+            return AnyView(PlusCell().fixedFrame(width: g.sceneW, height: g.rowH).offset(g.origin(col: -1, row: r)))
         }
         return AnyView(EmptyView())
     }
@@ -162,7 +162,7 @@ struct PatternGrid: View {
         return layerStack(alignment: .topLeading) {
             ForEach(0..<list.count, id: \.self) { n in
                 ClipCellView(model: model, cell: list[n].cell, lifted: false, target: false)
-                    .frame(width: g.trackW, height: g.rowH)
+                    .fixedFrame(width: g.trackW, height: g.rowH)
                     .scaleEffect(1.06)
                     .offset(x: list[n].at.width + dx, y: list[n].at.height + dy)
             }
@@ -178,10 +178,10 @@ struct PatternGrid: View {
         } else if let p = ghost, let k = dragRow {
             // Строка целиком: колонка строк и клипы всех дорожек.
             return AnyView(layerStack(alignment: .topLeading) {
-                SceneCellView(model: model, row: k).frame(width: g.sceneW, height: g.rowH)
+                SceneCellView(model: model, row: k).fixedFrame(width: g.sceneW, height: g.rowH)
                 ForEach(0..<g.tracks, id: \.self) { i in
                     ClipCellView(model: model, cell: CellRef(track: i, row: k), lifted: false, target: false)
-                        .frame(width: g.trackW, height: g.rowH)
+                        .fixedFrame(width: g.trackW, height: g.rowH)
                         .offset(x: g.origin(col: i, row: 0).width)
                 }
             }
@@ -190,7 +190,7 @@ struct PatternGrid: View {
             .allowsHitTesting(false))
         } else if let p = ghost, let c = dragCell {
             return AnyView(ClipCellView(model: model, cell: c, lifted: false, target: false)
-                .frame(width: g.trackW, height: g.rowH)
+                .fixedFrame(width: g.trackW, height: g.rowH)
                 .scaleEffect(1.06)
                 .shadow(color: .black.opacity(0.5), radius: 10)
                 .offset(x: p.x - g.trackW / 2, y: p.y - g.rowH / 2)
@@ -205,7 +205,7 @@ struct PatternGrid: View {
         if let r = band {
             Rectangle().fill(theme.text.opacity(0.08))
                 .overlay(Rectangle().stroke(theme.text.opacity(0.8), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
-                .frame(width: r.width, height: r.height)
+                .fixedFrame(width: r.width, height: r.height)
                 .offset(x: r.minX, y: r.minY)
                 .allowsHitTesting(false)
         }
@@ -572,17 +572,17 @@ struct GridSideButtons: View {
             let fader: Bool = model.mix != nil && model.settings.mixCrossfader
             verticalStack(spacing: PatternGrid.rowGap) {
                 if !fader {
-                    BurgerButton { model.gridMenuOpen = true }.frame(height: h)
-                    loopButton.frame(height: h)
-                    stepsButton.frame(height: h)
-                    GridArrRecButton(model: model).frame(height: h)
+                    BurgerButton { model.gridMenuOpen = true }.fixedFrame(height: h)
+                    loopButton.fixedFrame(height: h)
+                    stepsButton.fixedFrame(height: h)
+                    GridArrRecButton(model: model).fixedFrame(height: h)
                 }
                 if scroll {
-                    arrow("▲", enabled: canUp || (model.project.arrowSwitch && model.playing)) { model.gridArrow(-1) }.frame(height: h).midiTarget(model, "GRID ▲")
-                    arrow("▼", enabled: canDown || (model.project.arrowSwitch && model.playing)) { model.gridArrow(1) }.frame(height: h).midiTarget(model, "GRID ▼")
+                    arrow("▲", enabled: canUp || (model.project.arrowSwitch && model.playing)) { model.gridArrow(-1) }.fixedFrame(height: h).midiTarget(model, "GRID ▲")
+                    arrow("▼", enabled: canDown || (model.project.arrowSwitch && model.playing)) { model.gridArrow(1) }.fixedFrame(height: h).midiTarget(model, "GRID ▼")
                 }
                 if fader {
-                    AnyView(MixFader(model: model).frame(maxHeight: .infinity).midiTarget(model, MidiButtons.xfader))
+                    AnyView(MixFader(model: model).flexibleFrame(maxHeight: .infinity).midiTarget(model, MidiButtons.xfader))
                 } else {
                     Spacer(minLength: 0)
                 }
@@ -596,7 +596,7 @@ struct GridSideButtons: View {
             .font(.system(size: 18, weight: .semibold))
             .foregroundStyle(on ? theme.onAccent : theme.text)
             .tile(on ? theme.accent : theme.panel2, radius: 6)
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .onTapGesture { model.toggleRowLoop() }
     }
 
@@ -606,7 +606,7 @@ struct GridSideButtons: View {
         let on: Bool = !model.project.gridHideSteps
         return ArrStepsIcon(color: on ? theme.onAccent : theme.text)
             .tile(on ? theme.accent : theme.panel2, radius: 6)
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .onTapGesture { model.toggleGridSteps() }
     }
 
@@ -614,7 +614,7 @@ struct GridSideButtons: View {
         Text(title).font(.system(size: 16)).foregroundStyle(theme.text)
             .tile(theme.panel2, radius: 6)
             .opacity(enabled ? 1 : 0.35)
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .onTapGesture { action() }
     }
 }
@@ -632,13 +632,13 @@ struct MixFader: View {
             let travel: CGFloat = max(1, h - MixFader.thumbH)
             layerStack(alignment: .top) {
                 RoundedRectangle(cornerRadius: 6).fill(theme.panel2)
-                Capsule().fill(theme.dim.opacity(0.5)).frame(width: 3).padding(.vertical, MixFader.thumbH / 2)
+                Capsule().fill(theme.dim.opacity(0.5)).fixedFrame(width: 3).padding(.vertical, MixFader.thumbH / 2)
                 RoundedRectangle(cornerRadius: 5).fill(theme.accent)
-                    .frame(height: MixFader.thumbH)
+                    .fixedFrame(height: MixFader.thumbH)
                     .padding(.horizontal, 4)
                     .offset(y: (1 - pos) * travel)
             }
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .gesture(DragGesture(minimumDistance: 0).onChanged { v in
                 let y: CGFloat = v.location.y - MixFader.thumbH / 2
                 let p: CGFloat = 1 - y / travel

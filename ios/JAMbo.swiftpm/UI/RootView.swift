@@ -45,8 +45,8 @@ struct RootView: View {
                 }
                 if model.midiLearn.on {
                     AnyView(LearnBar(model: model)
-                        .frame(maxWidth: geo.size.width - 32)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                        .flexibleFrame(maxWidth: geo.size.width - 32)
+                        .flexibleFrame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                         .padding(.bottom, 8))
                 }
             }
@@ -185,15 +185,15 @@ struct RootView: View {
         let rows: Int = tall ? Params.gridRows + more : Params.gridRows
         let gridH: CGFloat = CGFloat(rows) * rowH + CGFloat(rows - 1) * PatternGrid.rowGap
         if tall {
-            return AnyView(center(layout).frame(height: gridH)
-                .frame(height: centerH + Layout.gap + lowerH, alignment: .top)
+            return AnyView(center(layout).fixedFrame(height: gridH)
+                .fixedFrame(height: centerH + Layout.gap + lowerH, alignment: .top)
                 // Низ меню бутерброда — низ экрана.
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("root")).maxY } action: { trackTop = $0 }
                 .onChange(of: rows, initial: true) { _, n in model.gridRowsShown = n })
         }
         return AnyView(verticalStack(spacing: Layout.gap) {
-            center(layout).frame(height: centerH)
-            lower(layout).frame(height: lowerH)
+            center(layout).fixedFrame(height: centerH)
+            lower(layout).fixedFrame(height: lowerH)
         }
         .onChange(of: rows, initial: true) { _, n in model.gridRowsShown = n })
     }
@@ -215,28 +215,28 @@ struct RootView: View {
         return measuredView { g in
             layerStack(alignment: .topLeading) {
                 ArrangeWindow(model: model)
-                    .frame(height: max(0, g.size.height - bar - Layout.barGap))
+                    .fixedFrame(height: max(0, g.size.height - bar - Layout.barGap))
                     .offset(y: bar + Layout.barGap)
                 // Во время переноса клипа из сетки центр — сетка паттернов (она уже есть под аранжировщиком).
                 // Пианоролл — на месте окна ручек; его кнопки — по центру строки, между кнопками аранжировщика.
                 if (roll || model.arrKnobs) && !model.patternView {
                     // Фон — и под зазором снизу (чёрная полоса, как между дорожками): из-под окна ничего не видно.
                     AnyView(center(layout)
-                        .frame(height: max(0, g.size.height - lowerH - Layout.gap))
-                        .frame(height: max(0, g.size.height - lowerH), alignment: .top)
+                        .fixedFrame(height: max(0, g.size.height - lowerH - Layout.gap))
+                        .fixedFrame(height: max(0, g.size.height - lowerH), alignment: .top)
                         .background(theme.bg))
                 }
                 // Над STEPS и AUTO — чёрная полоса (как под окном ручек): дорожки под окном не видны.
                 if model.arrAutoPanel {
-                    AnyView(ArrAutoPanel(model: model).frame(height: lowerH)
+                    AnyView(ArrAutoPanel(model: model).fixedFrame(height: lowerH)
                         .padding(.top, Layout.gap).background(theme.bg)
                         .offset(y: g.size.height - lowerH - Layout.gap))
                 } else if steps {
-                    AnyView(lower(layout).frame(height: lowerH)
+                    AnyView(lower(layout).fixedFrame(height: lowerH)
                         .padding(.top, Layout.gap).background(theme.bg)
                         .offset(y: g.size.height - lowerH - Layout.gap))
                 }
-                ArrangeBar(model: model).frame(height: bar)
+                ArrangeBar(model: model).fixedFrame(height: bar)
             }
         }
     }
@@ -287,7 +287,7 @@ struct RootView: View {
         if model.arrangeView && !model.rollView && f != .zero {
             // С KNOBS измеритель — свой, в окне ручек; кнопки под ним остаются.
             if !model.arrKnobs {
-                MeterColumn(model: model).frame(width: f.width, height: f.height).offset(x: f.minX, y: f.minY)
+                MeterColumn(model: model).fixedFrame(width: f.width, height: f.height).offset(x: f.minX, y: f.minY)
             }
             if model.project.arrange.hideSteps {
                 // Три места одной высоты — от низа измерителя до линии Layout.bottomGuard над низом экрана (решения
@@ -348,7 +348,7 @@ extension RootView {
                 .ignoresSafeArea()
                 .onTapGesture { model.soundMenu = nil }
             SoundMenu(model: model, state: m)
-                .frame(width: r.width, height: r.height)
+                .fixedFrame(width: r.width, height: r.height)
                 .offset(x: r.minX, y: r.minY)
         }
     }
@@ -404,7 +404,7 @@ struct MainMenu: View {
     var body: some View {
         content
             .padding(12)
-            .frame(width: MainMenu.width, height: height, alignment: .topLeading)
+            .fixedFrame(width: MainMenu.width, height: height, alignment: .topLeading)
             .menuBox(shadow: false)
             .onAppear { reopen() }
     }
@@ -467,9 +467,9 @@ struct MainCenter: View {
 
     var body: some View {
         horizontalStack(spacing: Layout.gap) {
-            LeftColumn(model: model).frame(width: Layout.leftColumn)
+            LeftColumn(model: model).fixedFrame(width: Layout.leftColumn)
             KnobGrid(model: model)
-            RightColumn(model: model).frame(width: Layout.leftColumn)
+            RightColumn(model: model).fixedFrame(width: Layout.leftColumn)
             MeterColumn(model: model)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("root")) } action: { model.meterFrame = $0 }
         }

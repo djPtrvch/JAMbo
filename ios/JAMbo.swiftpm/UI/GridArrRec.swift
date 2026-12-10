@@ -9,7 +9,7 @@ struct GridArrRecButton: View {
         let on: Bool = model.arrRecArm
         return GridArrRecIcon(blocks: on ? Color.white : theme.text, dot: on ? Color.white : theme.rec)
             .tile(on ? theme.rec : theme.panel2, radius: 6)
-            .contentShape(Rectangle())
+            .rectangularHitArea()
             .onTapGesture { model.toggleArrRec() }
     }
 }
@@ -39,6 +39,6 @@ struct GridArrRecIcon: View {
             let c = CGRect(x: cx - r, y: size.height / 2 - r, width: 2 * r, height: 2 * r)
             ctx.fill(Path(ellipseIn: c), with: .color(dot))
         }
-        .frame(width: 34, height: 20)
+        .fixedFrame(width: 34, height: 20)
     }
 }
