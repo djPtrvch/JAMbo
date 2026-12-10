@@ -56,12 +56,14 @@ extension AppModel {
     /// клипы PREV не трогаются (у каждого клипа своя гамма). Общие FX (Duck) — только в клип лидера.
     func writeLead(_ p: inout Project) {
         let i = min(lead, p.tracks.count - 1)
+        let scale = p.scale
+        let root = p.root
         for t in p.tracks.indices where t == i || !p.tracks[t].stopped {
             let k = p.tracks[t].slot
             // Клипы PREV (старого проекта) держат свою гамму и ноту.
             guard p.tracks[t].clips[k] != nil, !isPrev(k) else { continue }
-            p.tracks[t].clips[k]?.scale = p.scale
-            p.tracks[t].clips[k]?.root = p.root
+            p.tracks[t].clips[k]?.scale = scale
+            p.tracks[t].clips[k]?.root = root
         }
         let k = p.tracks[i].slot
         guard p.tracks[i].clips[k] != nil else { return }
