@@ -52,16 +52,17 @@ final class TechnoPartsTests: XCTestCase {
                         for e in page {
                             XCTAssertTrue(inScale(e.note))
                             XCTAssertTrue((0..<16).contains(e.step))
-                            XCTAssertEqual(e.len, 1)
-                            XCTAssertFalse(M.defaultKick.contains(e.step), "мимо бочки")
+                            XCTAssertTrue((1...4).contains(e.len))
                             if e.note == rootNote { roots += 1 } else { others += 1 }
-                            if e.step % 4 == 2 { XCTAssertEqual(e.vel, 127) } else { XCTAssertLessThanOrEqual(e.vel ?? 127, 114) }
+                            XCTAssertTrue((75...120).contains(e.vel ?? 0))
                         }
                         all += page.count
                         XCTAssertLessThanOrEqual(others, 2, "не больше 2 не-корней на страницу")
                         let steps: Set<Int> = Set(page.map { $0.step })
-                        XCTAssertTrue([2, 6, 10].allSatisfy { steps.contains($0) }, "офбиты на каждой странице")
-                        if pi < pages - 1 || pages == 1 { XCTAssertTrue(steps.contains(14)) }
+                        if pi == 0 {
+                            XCTAssertTrue(M.technoBassCells.contains { Set($0) == steps }, "основа — одна из восьми ячеек")
+                            XCTAssertTrue([2, 6, 10, 14].allSatisfy { steps.contains($0) }, "офбиты в основе")
+                        }
                     }
                     XCTAssertGreaterThanOrEqual(Double(roots), Double(all) * 0.75, "корень — почти всегда")
                 }
@@ -81,13 +82,19 @@ final class TechnoPartsTests: XCTestCase {
         let grid: [Set<Int>] = p.kickGrid(pages: 0...1)
         XCTAssertEqual(grid, [[0, 3, 8, 11], [0, 3, 8, 11]], "страница бочки — по кругу её клипа")
         XCTAssertEqual(Project().kickGrid(pages: 0...0), [M.defaultKick], "без бочки — 1, 5, 9, 13")
+        var overlaps = 0
+        var hits = 0
         for _ in 0..<200 {
             let pat = M.technoBass(lens: [16, 16], degrees: [1], scale: scale, root: root,
                              octave: 1, kicks: grid, using: &g)
             let lead = M.hypnoticLead(lens: [16, 16], degrees: [1], scale: scale, root: root,
                               octave: 3, kicks: grid, using: &g)
-            for e in (pat + lead).flatMap({ $0 }) { XCTAssertFalse(grid[0].contains(e.step), "мимо реальной бочки") }
+            let events = (pat + lead).flatMap { $0 }
+            overlaps += events.filter { grid[0].contains($0.step) }.count
+            hits += events.count
         }
+        XCTAssertGreaterThan(overlaps, 0)
+        XCTAssertLessThan(Double(overlaps) / Double(hits), 0.25, "позиции реальной бочки менее вероятны")
     }
 
     func testPad() {
@@ -159,11 +166,12 @@ final class TechnoPartsTests: XCTestCase {
                                  octave: 3, using: &g)
                 XCTAssertEqual(pat.count, pages)
                 let all = pat.flatMap { $0 }
-                XCTAssertTrue((1...3).contains(Set(all.map { $0.note }).count), "1–3 высоты на ячейку")
+                XCTAssertTrue((1...3).contains(Set(pat.prefix(2).flatMap { $0 }.map { $0.note }).count),
+                              "1–3 высоты в базовом мотиве")
                 for e in all {
                     XCTAssertTrue(inScale(e.note))
-                    XCTAssertFalse(M.defaultKick.contains(e.step), "мимо бочки")
-                    XCTAssertEqual(e.len, 1, "одиночные ноты")
+                    XCTAssertTrue((1...4).contains(e.len))
+                    XCTAssertTrue((60...120).contains(e.vel ?? 0))
                 }
             }
         }
@@ -237,14 +245,13 @@ final class TechnoPartsTests: XCTestCase {
                         XCTAssertEqual(pat.count, pages)
                         // Шаги — из одной ячейки S1…S7 (средние страницы — стаб снят или добавлен).
                         let first: Set<Int> = Set(pat[0].map { $0.step })
-                        XCTAssertTrue(M.technoKeysCells.contains { Set($0).subtracting(M.defaultKick) == first },
+                        XCTAssertTrue(M.technoKeysCells.contains { Set($0) == first },
                                       "основа — ячейка: \(first.sorted())")
                         var tops: [Int] = []
                         for (pi, page) in pat.enumerated() {
                             let ci: Int = M.technoChord(page: pi, pages: pages, chords: d.count)
                             let r: Int = Chords.degreeIndex(d[ci], scale: scale)
                             for st in Set(page.map { $0.step }) {
-                                XCTAssertFalse(M.defaultKick.contains(st), "мимо бочки")
                                 let notes: [Int] = page.filter { $0.step == st }.map { $0.note }.sorted()
                                 XCTAssertEqual(notes.count, 3, "три голоса")
                                 var cls = Set<Int>()
@@ -257,9 +264,9 @@ final class TechnoPartsTests: XCTestCase {
                                 XCTAssertEqual(cls, Set(M.technoKeysVoices[kind].map { $0 % n }), "тип \(kind)")
                                 if kind < 2 { XCTAssertFalse(cls.contains(0), "без корня") }
                                 if let t = notes.last { tops.append(t) }
-                                XCTAssertTrue(page.filter { $0.step == st }.allSatisfy { $0.len == 1 })
+                                XCTAssertTrue(page.filter { $0.step == st }.allSatisfy { (1...4).contains($0.len) })
                             }
-                            XCTAssertLessThanOrEqual(Set(page.map { $0.step }).subtracting(first).count, 1, "не больше одного нового стаба")
+                            XCTAssertLessThanOrEqual(Set(page.map { $0.step }).subtracting(first).count, 2, "локальная вариация ритма")
                         }
                         for i in tops.indices.dropFirst() { XCTAssertLessThanOrEqual(Swift.abs(tops[i] - tops[i - 1]), 4) }
                     }
@@ -286,12 +293,10 @@ final class TechnoPartsTests: XCTestCase {
                         XCTAssertTrue(inScale(a.note))
                         XCTAssertLessThanOrEqual(a.note, 127)
                         XCTAssertTrue((0..<64).contains(a.step))
-                        XCTAssertFalse(M.defaultKick.contains(a.step % 16), "мимо бочки")
                         XCTAssertEqual(a.step % every, 0)
                         if j + 1 < notes.count { XCTAssertLessThanOrEqual(a.step + a.len, notes[j + 1].step) }
-                        XCTAssertEqual(a.vel, a.step % 4 == 2 ? 127 : a.vel)
+                        XCTAssertTrue((55...120).contains(a.vel ?? 0))
                     }
-                    if rate == 0 { XCTAssertTrue(notes.allSatisfy { $0.step % 4 == 2 }, "1/8 — офбиты") }
                     // Период: индекс в ряду аккорда для слота k — один и тот же через N слотов, через страницы и смену.
                     var byChord: [[Int]] = [[], []]
                     for ci in 0..<2 {
@@ -332,8 +337,8 @@ final class TechnoPartsTests: XCTestCase {
                                         dir: Arp.up, octaves: 1, rate: 2, gate: 0.5, kicks: nil, using: &g)
             let steps: [Int] = notes.filter { $0.step < 16 }.map { $0.step }
             shapes.insert(steps)
-            if steps.count < 12 { withRests += 1 }
-            XCTAssertGreaterThanOrEqual(steps.count, 6, "мимо бочки — не меньше половины шагов")
+            if steps.count < 16 { withRests += 1 }
+            XCTAssertGreaterThanOrEqual(steps.count, 6, "плотная ячейка на 1/16")
         }
         XCTAssertGreaterThan(withRests, 50)
         XCTAssertGreaterThan(shapes.count, 15)

@@ -166,8 +166,6 @@ final class AppModel {
     @ObservationIgnored var _chordMenuOpen: Bool = false
     /// Последняя случайная прогрессия (SHIFT + CHORD) — следующая будет другой.
     @ObservationIgnored var lastRandomProgression: [Int]? = nil
-    /// Тип аккорда случайной прогрессии Techno (MelodyRhythm.technoKinds): общий у PAD, KEYS, ARP.
-    @ObservationIgnored var lastRandomKind: Int? = nil
     /// Настройки арпеджиатора, уже отправленные в колбэк (по номеру дорожки).
     @ObservationIgnored var sentArp: [TrackArp?] = [TrackArp?](repeating: nil, count: SeqData.maxTracks)
     /// Тик последней ноты арпеджио дорожки (при игре на шаг пишется одна нота); касания Capture нот арпеджио.
@@ -175,6 +173,7 @@ final class AppModel {
     @ObservationIgnored var arpCaptureId: Int = -2_000_000_000
     /// Шаги основы прошлого случайного ритма по id дорожки (SHIFT + CHORD на ударном движке).
     @ObservationIgnored var lastRandomDrums: [Int: [Int]] = [:]
+    @ObservationIgnored var lastTechno: [Int: [Int]] = [:]
     @ObservationIgnored var _selNotes: [[Int]] = [[Int]](repeating: [], count: Params.maxTracks)
     /// Зажатые клавиши и аккорды: касание → ноты.
     @ObservationIgnored var _pressedKeys: [Int: [Int]] = [:]

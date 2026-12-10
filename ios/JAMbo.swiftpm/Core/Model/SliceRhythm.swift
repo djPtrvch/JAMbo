@@ -84,11 +84,15 @@ public enum SliceRhythm {
         public var note: Int
         public var len: Int
         public var vel: Double?
-        public init(step: Int, note: Int, len: Int, vel: Double?) {
+        public var ratchet: Int?
+        public var chance: Double?
+        public init(step: Int, note: Int, len: Int, vel: Double?, ratchet: Int? = nil, chance: Double? = nil) {
             self.step = step
             self.note = note
             self.len = len
             self.vel = vel
+            self.ratchet = ratchet
+            self.chance = chance
         }
     }
 
@@ -97,7 +101,7 @@ public enum SliceRhythm {
     /// Доля шагов сбивки (последние 4 шага последней страницы) с ударом.
     static let fillChance: Double = 0.6
 
-    static func vel(_ step: Int, using g: inout Rng) -> Double {
+    static func vel<G: RandomNumberGenerator>(_ step: Int, using g: inout G) -> Double {
         if step % 4 == 0 { return DrumRhythm.velFull }
         return Double.random(in: DrumRhythm.velMid, using: &g).rounded()
     }
@@ -153,7 +157,7 @@ public enum SliceRhythm {
             for (p, page) in line.enumerated() {
                 for e in page {
                     guard let pc = own.randomElement(using: &g) else { continue }
-                    out[p].append(Event(step: e.step, note: pc.note, len: Swift.min(e.len, pc.steps), vel: e.vel))
+                    out[p].append(Event(step: e.step, note: pc.note, len: min(e.len, pc.steps, lens[p] - e.step), vel: e.vel))
                 }
             }
         }
@@ -164,7 +168,7 @@ public enum SliceRhythm {
 
     /// Основа брейка длиной n: куски по порядку от первого (шаг 1 — всегда первый кусок), каждый своей длиной;
     /// часть (swapChance) заменена случайным куском.
-    static func breakBase(_ u: [Piece], len n: Int, using g: inout Rng) -> [Event] {
+    static func breakBase<G: RandomNumberGenerator>(_ u: [Piece], len n: Int, using g: inout G) -> [Event] {
         var out: [Event] = []
         var s: Int = 0
         var k: Int = 0
@@ -182,8 +186,8 @@ public enum SliceRhythm {
     }
 
     /// Вариация: 1–2 куска (не первый) заменены другими, каждый — в своём месте и не длиннее его.
-    static func breakVary(_ base: [Event], _ u: [Piece], len n: Int,
-                                                    using g: inout Rng) -> [Event] {
+    static func breakVary<G: RandomNumberGenerator>(_ base: [Event], _ u: [Piece], len n: Int,
+                                                    using g: inout G) -> [Event] {
         var out: [Event] = base.filter { $0.step < n }
         if out.count < 2 || u.count < 2 { return clip(out, pieces: u, len: n) }
         let changes: Int = Int.random(in: 1...2, using: &g)
@@ -198,8 +202,8 @@ public enum SliceRhythm {
     }
 
     /// Сбивка: последние 4 шага заново — повтор одного куска (чаще) или случайные куски по шагу; хоть один удар.
-    static func breakFill(_ base: [Event], _ u: [Piece], len n: Int,
-                                                    using g: inout Rng) -> [Event] {
+    static func breakFill<G: RandomNumberGenerator>(_ base: [Event], _ u: [Piece], len n: Int,
+                                                    using g: inout G) -> [Event] {
         let from: Int = Swift.max(0, n - 4)
         var out: [Event] = base.filter { $0.step < from }.map { e in
             var x: Event = e
@@ -247,31 +251,38 @@ public enum SliceRhythm {
                                                          using g: inout Rng) -> [[Event]] {
         var out: [[Event]] = lens.map { _ in [] }
         let playing: [Int] = lens.indices.filter { lens[$0] > 0 }
-        guard let first = playing.first, let last = playing.last else { return out }
+        guard !playing.isEmpty else { return out }
         let kitMode: Bool = pieces.contains { $0.role != nil && $0.role != .pad }
         if kitMode {
             out = kit(pieces, style: style, bpm: bpm, lens: lens, using: &g)
         } else {
             let u: [Piece] = pieces.filter { $0.role == nil }
-            if !u.isEmpty {
-                var b: [Event] = breakBase(u, len: lens[first], using: &g)
-                var tries: Int = 1
-                while code(b) == avoid && tries < 16 {
-                    b = breakBase(u, len: lens[first], using: &g)
-                    tries += 1
-                }
-                out[first] = b
-                for p in playing where p != first && p != last {
-                    out[p] = breakVary(b, u, len: lens[p], using: &g)
-                }
-                if last != first { out[last] = breakFill(b, u, len: lens[last], using: &g) }
-            }
+            out = breakPattern(u, lens: lens, avoid: avoid, using: &g)
         }
         let l: [Piece] = pieces.filter { $0.role == .pad }
         if !l.isEmpty {
             for p in playing { out[p] += longs(l, len: lens[p], using: &g) }
         }
         return out.map { $0.sorted { ($0.step, $0.note) < ($1.step, $1.note) } }
+    }
+
+    static func breakPattern<G: RandomNumberGenerator>(_ pieces: [Piece], lens: [Int], avoid: [Int]? = nil,
+                                                         using g: inout G) -> [[Event]] {
+        var out: [[Event]] = lens.map { _ in [] }
+        let playing = lens.indices.filter { lens[$0] > 0 }
+        guard !pieces.isEmpty, let first = playing.first, let last = playing.last else { return out }
+        var base = breakBase(pieces, len: lens[first], using: &g)
+        var tries = 1
+        while code(base) == avoid && tries < 16 {
+            base = breakBase(pieces, len: lens[first], using: &g)
+            tries += 1
+        }
+        out[first] = base
+        for p in playing where p != first && p != last {
+            out[p] = breakVary(base, pieces, len: lens[p], using: &g)
+        }
+        if first != last { out[last] = breakFill(base, pieces, len: lens[last], using: &g) }
+        return out
     }
 
     /// Код рисунка (для avoid): шаг · 128 + нота.
@@ -320,10 +331,12 @@ extension Track {
         for (i, evs) in pattern.enumerated() where lo + i <= hi {
             let base: Int = (lo + i) * Params.stepsPerPage
             var cutSteps = Set<Int>()
+            var rhythmLocks: [Int: SliceRhythm.Event] = [:]
             for e in evs {
                 if let c = cuts[e.note] {
                     if cutSteps.contains(e.step) { continue }
                     cutSteps.insert(e.step)
+                    if e.ratchet != nil || e.chance != nil { rhythmLocks[e.step] = e }
                     withStep(base + e.step) { s in
                         s.on = true
                         s.addNote(cutNote, len: e.len, vel: e.vel)
@@ -335,10 +348,15 @@ extension Track {
                     }
                     continue
                 }
+                if (e.ratchet != nil || e.chance != nil) && rhythmLocks[e.step] == nil { rhythmLocks[e.step] = e }
                 withStep(base + e.step) { s in
                     s.on = true
                     s.addNote(e.note, len: e.len, vel: e.vel)
                 }
+            }
+            for (step, e) in rhythmLocks {
+                if let r = e.ratchet { setLock(base + step, "ratchet", Double(r)) }
+                if let c = e.chance { setLock(base + step, "prob", c) }
             }
             // p-lock Level шага — самая сильная нота (как у пианоролла); у каждой ноты своя velocity.
             for st in Set(evs.map { $0.step }) {

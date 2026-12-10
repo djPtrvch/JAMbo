@@ -19,17 +19,18 @@ final class HypnoticLeadTests: XCTestCase {
             XCTAssertEqual(pat.count, 4)
             var notes = Set<Int>()
             for page in pat {
-                XCTAssertFalse(page.isEmpty)
                 for (i, e) in page.enumerated() {
                     XCTAssertTrue(steps.contains(((e.note - root) % 12 + 12) % 12), "нота в гамме")
-                    XCTAssertTrue((1...2).contains(e.len), "короткие ноты")
-                    let next: Int = i + 1 < page.count ? page[i + 1].step : 16
-                    XCTAssertLessThanOrEqual(e.step + e.len, next, "ноты не накладываются")
+                    XCTAssertTrue((1...4).contains(e.len), "короткие ноты")
+                    if i + 1 < page.count {
+                        XCTAssertLessThanOrEqual(e.step + e.len, page[i + 1].step, "ноты не накладываются")
+                    }
                     notes.insert(e.note)
                 }
             }
-            XCTAssertLessThanOrEqual(notes.count, 3, "1–3 высоты на один аккорд")
-            // Первые три страницы — одна ячейка без изменений (полиметрия или евклид на 16).
+            // Базовая фигура из 1–3 высот, в середине фразы допускается локальная мутация.
+            XCTAssertFalse(notes.isEmpty)
+            XCTAssertLessThanOrEqual(Set(pat.prefix(2).flatMap { $0 }.map { $0.note }).count, 3)
             let flat: [Int] = (0..<3).flatMap { p in pat[p].map { p * 16 + $0.step } }
             XCTAssertGreaterThanOrEqual(flat.count, 6)
         }

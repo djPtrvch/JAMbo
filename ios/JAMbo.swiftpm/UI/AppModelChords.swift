@@ -176,58 +176,31 @@ extension AppModel {
         return project.root
     }
 
-    /// Прогрессия BASS, PAD и LEAD Techno: последняя случайная, если она вида Techno (одна гармония или 1 → 7/6),
-    /// иначе новая (MelodyRhythm.technoProgression).
-    func sharedProgression(using g: inout Rng) -> [Int] {
-        if let d = lastRandomProgression, MelodyRhythm.isTechnoProgression(d) { return d }
-        return MelodyRhythm.technoProgression(using: &g)
-    }
-
-    /// Тип аккорда Techno: прежний (PAD) или новый (KEYS, ARP — с новой прогрессией).
-    func technoKind(new: Bool, using g: inout Rng) -> Int {
-        if !new, let k = lastRandomKind { return k }
-        let k: Int = Int.random(in: 0..<MelodyRhythm.technoKinds.count, using: &g)
-        lastRandomKind = k
-        return k
-    }
-
-    /// SHIFT + CHORD: партия роли role в стиле проекта на выбранные страницы (Track.writePart). Techno: BASS и LEAD —
-    /// последняя прогрессия Techno (её нет — новая), KEYS и ARP — новая прогрессия и новый тип аккорда, PAD — своя
-    /// прогрессия с прежним типом. House, Breaks, Trap, Pop, Ambient: PAD, KEYS, ARP — новая прогрессия стиля, BASS и
-    /// LEAD — последняя (её нет — новая), тип аккорда — новый; бочка без дорожки KICK — шаги стиля. Одна запись UNDO;
-    /// AUTO SWING — кроме PAD и ARP; PAD без CHORD — одна длинная нота.
+    /// SHIFT + CHORD: партия выбранной роли на выбранных страницах.
     func writePart(_ role: MelodyRhythm.Role) {
         guard channel == .track else { return }
-        var g = SystemRandomNumberGenerator()
-        let scale: Int = project.scale
-        let ps: Int? = MelodyRhythm.partStyle(track.drumStyle, bpm: project.bpm)
-        let last: [Int]? = lastRandomProgression
-        var degrees: [Int] = []
-        var kind: Int = 0
-        if let s = ps {
-            let fresh: Bool = role == .pad || role == .keys || role == .arp
-            degrees = !fresh && last != nil ? last ?? [1]
-                : MelodyRhythm.styleProgression(s, scale: scale, avoid: last, using: &g)
-            lastRandomProgression = degrees
-            kind = MelodyRhythm.styleKind(s, using: &g)
-        } else {
-            let fresh: Bool = role == .keys || role == .arp
-            degrees = fresh ? MelodyRhythm.technoProgression(using: &g) : sharedProgression(using: &g)
-            if role != .pad { lastRandomProgression = degrees }
-            kind = technoKind(new: fresh, using: &g)
+        let range = chordPages
+        let root = randomRoot(track)
+        let oct = octave
+        let single = !chordMode[selectedTrack]
+        let bpm = project.bpm
+        guard let style = MelodyRhythm.partStyle(track.drumStyle, bpm: bpm) else {
+            writeTechno(.part(role: role, octave: oct, root: root, single: single), pages: range)
+            return
         }
-        let range: ClosedRange<Int> = chordPages
-        let root: Int = randomRoot(track)
-        let oct: Int = octave
-        let bpm: Double = project.bpm
-        let swing: Bool = settings.randomSwing && role != .pad && role != .arp
-        let single: Bool = !chordMode[selectedTrack]
-        let kicks: [Set<Int>] = project.kickGrid(pages: range, style: ps)
-        let k: Int = kind
-        let d: [Int] = degrees
+        var g = SystemRandomNumberGenerator()
+        let scale = project.scale
+        let fresh = role == .pad || role == .keys || role == .arp
+        let last = lastRandomProgression
+        let degrees = !fresh && last != nil ? last ?? [1]
+            : MelodyRhythm.styleProgression(style, scale: scale, avoid: last, using: &g)
+        lastRandomProgression = degrees
+        let kind = MelodyRhythm.styleKind(style, using: &g)
+        let swing = settings.randomSwing && role != .pad && role != .arp
+        let kicks = project.kickGrid(pages: range, style: style)
         editTrack { t in
-            t.writePart(role, style: ps, pages: range, degrees: d, kind: k, scale: scale, root: root, octave: oct,
-                        kicks: kicks, single: single, using: &g)
+            t.writePart(role, style: style, pages: range, degrees: degrees, kind: kind, scale: scale, root: root,
+                        octave: oct, kicks: kicks, single: single, using: &g)
             if swing { t.params["swing"] = DrumRhythm.swing(t.drumStyle, bpm: bpm) }
         }
     }
@@ -237,6 +210,10 @@ extension AppModel {
     /// TRACKS (writeEnsemble). AUTO SWING — Swing дорожки по стилю. Одна запись UNDO.
     func writeRandomDrums() {
         guard channel == .track, let role = drumRoleOf(track) else { return }
+        if MelodyRhythm.isTechno(style: track.drumStyle, bpm: project.bpm) {
+            writeTechno(.drums(note: drumNote(track, octave: octave), role: role), pages: chordPages)
+            return
+        }
         let range: ClosedRange<Int> = chordPages
         var g = SystemRandomNumberGenerator()
         let id: Int = track.id
@@ -262,6 +239,11 @@ extension AppModel {
         let cut = slicePieces(key, d)
         let pieces: [SliceRhythm.Piece] = cut.pieces
         if pieces.isEmpty { return }
+        if MelodyRhythm.isTechno(style: track.drumStyle, bpm: project.bpm) {
+            writeTechno(.slices(pieces: pieces, cuts: cut.cuts, note: drumNote(track, octave: octave)),
+                        pages: chordPages)
+            return
+        }
         let range: ClosedRange<Int> = chordPages
         let id: Int = track.id
         var g = SystemRandomNumberGenerator()

@@ -3,13 +3,6 @@ import Foundation
 // Ансамбль (SETTINGS → RANDOM → STEPS ALL TRACKS; docs/ai/sequencer.md, «Случайная партия»): SHIFT + тап по CHORD
 // (и тап по RANDOM) — партии сразу на всех дорожках со звуком, каждая по своей роли, по одной новой прогрессии стиля.
 
-/// Партия одной дорожки ансамбля (считается до правки проекта).
-enum EnsembleJob {
-    case drums(note: Int, role: DrumRhythm.Role)
-    case slices(pieces: [SliceRhythm.Piece], cuts: [Int: SliceRhythm.Cut], note: Int)
-    case part(role: MelodyRhythm.Role, octave: Int, root: Int, single: Bool)
-}
-
 extension AppModel {
     /// Партия дорожки i по роли (рычажки DRUMS, SAMPLES, CHORDS / ARP); без звука или с выключенным рычажком — nil.
     private func ensembleJob(_ i: Int, octave oct: Int) -> EnsembleJob? {
@@ -34,23 +27,11 @@ extension AppModel {
 
     /// Партии на всех дорожках со звуком (и заглушённых): выбранная — на выбранные страницы, остальные — на
     /// страницы своего открытого клипа; одна новая прогрессия стиля на всех (её же потом берут BASS и LEAD).
-    /// Одна запись UNDO; AUTO SWING — Swing дорожек по стилю (кроме PAD). Techno — гармония Techno
-    /// (technoProgression), House, Breaks, Trap, Pop, Ambient — прогрессия и тип аккорда стиля (styleProgression);
-    /// ударные пишутся первыми: бас, лид и стабы обходят новую бочку (Project.kickGrid).
+    /// Одна запись UNDO; AUTO SWING — Swing дорожек по стилю. В Techno порядок учитывает музыкальные роли,
+    /// в остальных стилях ударные и нарезка пишутся первыми.
     func writeEnsemble() {
         guard channel == .track else { return }
-        var g = SystemRandomNumberGenerator()
         let ps: Int? = MelodyRhythm.partStyle(track.drumStyle, bpm: project.bpm)
-        var degrees: [Int] = []
-        var kind: Int = 0
-        if let s = ps {
-            degrees = MelodyRhythm.styleProgression(s, scale: project.scale, avoid: lastRandomProgression, using: &g)
-            kind = MelodyRhythm.styleKind(s, using: &g)
-        } else {
-            degrees = MelodyRhythm.technoProgression(using: &g)
-            kind = technoKind(new: true, using: &g)
-        }
-        lastRandomProgression = degrees
         let sel: Int = selectedTrack
         let selRange: ClosedRange<Int> = chordPages
         var jobs: [(Int, ClosedRange<Int>, EnsembleJob)] = []
@@ -60,6 +41,15 @@ extension AppModel {
             if let j = ensembleJob(i, octave: oct) { jobs.append((i, r, j)) }
         }
         if jobs.isEmpty { return }
+        guard let style = ps else {
+            writeTechnoEnsemble(jobs)
+            return
+        }
+        var g = SystemRandomNumberGenerator()
+        let degrees = MelodyRhythm.styleProgression(style, scale: project.scale, avoid: lastRandomProgression, using: &g)
+        let kind = MelodyRhythm.styleKind(style, using: &g)
+        lastRandomProgression = degrees
+
         // Ударные и нарезка — первыми (сетка бочки для баса и лида).
         let isDrums: (EnsembleJob) -> Bool = { j in
             if case .drums = j { return true }
@@ -82,7 +72,7 @@ extension AppModel {
                     last[-1 - id] = p.tracks[i].writeRandomSlices(pieces, pages: r, avoid: last[-1 - id], cuts: cuts,
                                                                   bpm: bpm, cutNote: note, using: &g)
                 case .part(let role, let oct, let root, let single):
-                    pad = role == .pad || (ps != nil && role == .arp)
+                    pad = role == .pad || role == .arp
                     p.tracks[i].writePart(role, style: ps, pages: r, degrees: degrees, kind: kind, scale: p.scale,
                                           root: root, octave: oct, kicks: p.kickGrid(pages: r, style: ps),
                                           single: single, using: &g)
