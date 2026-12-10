@@ -36,7 +36,7 @@ struct PatternGrid: View {
     static let doubleTap: Double = 0.3
 
     var body: some View {
-        GeometryReader { geo in
+        measuredView { geo in
             let g = GridGeometry(size: geo.size, step: layout.step, tracks: model.project.tracks.count, rows: model.gridRowsShown)
             let w = model.gridWindow
             ZStack(alignment: .topLeading) {
@@ -567,7 +567,7 @@ struct GridSideButtons: View {
     let canDown: Bool
 
     var body: some View {
-        GeometryReader { geo in
+        measuredView { geo in
             let h: CGFloat = GridGeometry.rowH(geo.size.height, rows: rows)
             let fader: Bool = model.mix != nil && model.settings.mixCrossfader
             VStack(spacing: PatternGrid.rowGap) {
@@ -626,7 +626,7 @@ struct MixFader: View {
     static let thumbH: CGFloat = 28
 
     var body: some View {
-        GeometryReader { geo in
+        measuredView { geo in
             let h: CGFloat = geo.size.height
             let pos: CGFloat = CGFloat(model.mix?.pos ?? 0)
             let travel: CGFloat = max(1, h - MixFader.thumbH)

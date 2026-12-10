@@ -154,7 +154,7 @@ struct ArrAutoCurve: View {
         let port: ArrPort = model.arrPort
         let t: Int = model.arrAutoTrack ?? -1
         let param: ParamDef? = model.arrAutoParam(t)
-        return GeometryReader { geo in
+        return measuredView { geo in
             let m = ArrMetrics(size: geo.size, port: port, tracks: p.tracks.count, end: model.arrViewEnd,
                                expanded: model.settings.arrangeExpanded, ref: model.arrRefShown)
             Canvas { ctx, size in

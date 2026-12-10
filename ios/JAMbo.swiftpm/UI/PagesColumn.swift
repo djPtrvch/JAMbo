@@ -18,7 +18,7 @@ struct PagesColumn: View {
     static let spacing: CGFloat = 4
 
     var body: some View {
-        GeometryReader { geo in
+        measuredView { geo in
             let rowH: CGFloat = (geo.size.height - PagesColumn.spacing * CGFloat(PagesColumn.rows - 1)) / CGFloat(PagesColumn.rows)
             ZStack(alignment: .topLeading) {
                 VStack(spacing: 4) {

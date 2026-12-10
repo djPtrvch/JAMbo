@@ -9,7 +9,7 @@ struct RollWindow: View {
     @State private var port = RollPort()
 
     var body: some View {
-        GeometryReader { geo in
+        measuredView { geo in
             ZStack(alignment: .topLeading) {
                 VStack(spacing: Layout.barGap) {
                     RollBar(model: model).frame(height: model.barH)

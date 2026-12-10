@@ -77,7 +77,7 @@ struct EqPlot: View {
     @State private var spectrum = SpectrumDisplay()
 
     var body: some View {
-        GeometryReader { geo in
+        measuredView { geo in
             let g = EqGeometry(size: geo.size, low: EqGeometry.viewLow)
             let eq: Eq = model.eqTarget
             ZStack(alignment: .topLeading) {

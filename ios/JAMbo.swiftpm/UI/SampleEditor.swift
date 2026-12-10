@@ -39,7 +39,7 @@ struct SampleEditor: View {
         return VStack(spacing: Layout.barGap) {
             EditorBar(model: model, key: key, data: data, sel: sel)
                 .frame(height: model.barH)
-            GeometryReader { geo in
+            measuredView { geo in
                 plot(key, data, geo.size)
             }
             .background(theme.panel, in: RoundedRectangle(cornerRadius: Layout.radius))

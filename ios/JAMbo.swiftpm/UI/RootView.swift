@@ -17,7 +17,7 @@ struct RootView: View {
     static var menuTop: CGFloat { return padTop + Layout.topHeight + Layout.gap }
 
     var body: some View {
-        GeometryReader { geo in
+        measuredView { geo in
             // Одна высота строки на весь экран (решение пользователя): окно аранжировщика (под второй строкой) —
             // линейка и 8 строк дорожек; низ (строка дорожек, секвенсор, клавиатура) — ровно 3 строки, его верх — верх
             // шестой дорожки; клавиатура — на остаток.
@@ -212,7 +212,7 @@ struct RootView: View {
 
     private func arrangeWindow(_ layout: Layout, _ lowerH: CGFloat, _ bar: CGFloat, roll: Bool) -> some View {
         let steps: Bool = !model.project.arrange.hideSteps
-        return GeometryReader { g in
+        return measuredView { g in
             ZStack(alignment: .topLeading) {
                 ArrangeWindow(model: model)
                     .frame(height: max(0, g.size.height - bar - Layout.barGap))

@@ -1,5 +1,10 @@
 import SwiftUI
 
+/// Общий тип GeometryReader для крупных окон. Размер и содержимое по-прежнему вычисляет SwiftUI.
+func measuredView<Content: View>(@ViewBuilder _ content: @escaping (GeometryProxy) -> Content) -> GeometryReader<AnyView> {
+    GeometryReader { AnyView(content($0)) }
+}
+
 /// Кнопка приложения: скруглённый прямоугольник панели, жирная подпись; горит акцентом, когда active.
 struct InkButton: View {
     let title: String

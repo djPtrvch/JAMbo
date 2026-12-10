@@ -8,7 +8,7 @@ struct ArrangeWindow: View {
     @State private var lift: ArrLift? = nil
 
     var body: some View {
-        GeometryReader { geo in
+        measuredView { geo in
             ZStack(alignment: .topLeading) {
                 // Заголовки вплотную к таймлайну (решение пользователя: без зазора).
                 HStack(spacing: 0) {
@@ -269,7 +269,7 @@ struct ArrTimeline: View {
         let following: [Bool] = (0..<p.tracks.count).map { model.arrFollowing($0) }
         let wave: RefWave? = model.arrRefShown ? model.refWave : nil
         let waveKey: String = (p.arrange.ref?.key ?? "") + "#\(model.samplesVersion)"
-        return AnyView(GeometryReader { geo in
+        return AnyView(measuredView { geo in
             let m = ArrMetrics(size: geo.size, port: port, tracks: p.tracks.count, end: model.arrViewEnd, expanded: model.settings.arrangeExpanded,
                            inset: model.arrInset, ref: model.arrRefShown)
             ZStack(alignment: .topLeading) {

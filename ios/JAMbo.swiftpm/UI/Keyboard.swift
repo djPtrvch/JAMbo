@@ -35,7 +35,7 @@ struct KeyRow: View {
         let count: Int = model.keyCount
         let shown: Set<Int> = model.shownNotes
         let lit: Set<Int> = model.pressedNotes.union(model.playingNotes).union(model.heldNotes)
-        return GeometryReader { geo in
+        return measuredView { geo in
             HStack(spacing: KeyRow.gap) {
                 ForEach(0..<count, id: \.self) { k in
                     key(k, shown: shown, lit: lit).midiMarks(model, [.button("KEY \(k + 1)")])
@@ -142,7 +142,7 @@ struct OctavePair: View {
     @State private var captured: Bool = false
 
     var body: some View {
-        GeometryReader { geo in
+        measuredView { geo in
             VStack(spacing: Layout.stepGap) {
                 OctaveButton(title: "▲", lit: model.captureFlash).midiTarget(model, "OCTAVE ▲")
                 OctaveButton(title: "▼", lit: model.captureFlash).midiTarget(model, "OCTAVE ▼")

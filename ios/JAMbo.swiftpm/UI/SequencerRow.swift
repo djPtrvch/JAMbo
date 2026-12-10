@@ -13,7 +13,7 @@ struct SequencerRow: View {
     var body: some View {
         let pages: ClosedRange<Int> = model.viewPages
         let look: SeqLook = SeqLook(pages: pages.count)
-        return GeometryReader { geo in
+        return measuredView { geo in
             HStack(spacing: look.pageGap) {
                 ForEach(pages, id: \.self) { page in
                     HStack(spacing: look.gap) {

@@ -18,7 +18,7 @@ struct KnobGrid: View {
     static let spacing: CGFloat = 2
 
     var body: some View {
-        GeometryReader { geo in
+        measuredView { geo in
             ZStack(alignment: .topLeading) {
                 cells(geo.size)
                     .contentShape(Rectangle())
