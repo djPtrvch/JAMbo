@@ -52,7 +52,7 @@ final class TechnoPartsTests: XCTestCase {
                         for e in page {
                             XCTAssertTrue(inScale(e.note))
                             XCTAssertTrue((0..<16).contains(e.step))
-                            XCTAssertTrue((1...4).contains(e.len))
+                            XCTAssertTrue((1...2).contains(e.len))
                             if e.note == rootNote { roots += 1 } else { others += 1 }
                             XCTAssertTrue((75...120).contains(e.vel ?? 0))
                         }
@@ -170,7 +170,7 @@ final class TechnoPartsTests: XCTestCase {
                               "1–3 высоты в базовом мотиве")
                 for e in all {
                     XCTAssertTrue(inScale(e.note))
-                    XCTAssertTrue((1...4).contains(e.len))
+                    XCTAssertTrue((1...2).contains(e.len))
                     XCTAssertTrue((60...120).contains(e.vel ?? 0))
                 }
             }

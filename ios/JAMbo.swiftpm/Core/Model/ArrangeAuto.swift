@@ -138,27 +138,67 @@ extension Track {
         blocks[k].pinAuto(id, x: point.x - Double(blocks[k].start), y: point.y)
     }
 
-    public mutating func editAutoPoint(_ id: String, block k: Int, point i: Int, to point: ArrAutoPoint?) {
-        guard blocks.indices.contains(k),
-              let lane = blocks[k].autos.firstIndex(where: { $0.param == id }) else { return }
-        var points = blocks[k].autos[lane].points
-        guard points.indices.contains(i) else { return }
-        guard let point else {
-            blocks[k].autos[lane].points.remove(at: i)
-            if points.count == 1 { blocks[k].autos.remove(at: lane) }
-            return
+    /// Узел на стыке хранится в двух блоках. На прямом отрезке он нужен только для воспроизведения.
+    func isStraightSeam(_ id: String, block k: Int, point: ArrAutoPoint) -> Bool {
+        guard let seam = autoSeam(id, block: k, point: point) else { return false }
+        let left = min(k, seam.block), right = max(k, seam.block)
+        guard let a = blocks[left].autos.first(where: { $0.param == id })?.points.last(where: {
+            $0.x >= 0 && $0.x < Double(blocks[left].length)
+        }), let b = blocks[right].autos.first(where: { $0.param == id })?.points.first(where: {
+            $0.x > 0 && $0.x <= Double(blocks[right].length)
+        }) else { return false }
+        let distance = Double(blocks[left].length) - a.x
+        return abs(point.y - (a.y + (b.y - a.y) * distance / (distance + b.x))) < 1e-9
+    }
+
+    @discardableResult
+    public mutating func editAutoPoint(_ id: String, block k: Int, point i: Int,
+                                       to point: ArrAutoPoint?) -> (block: Int, point: Int)? {
+        guard blocks.indices.contains(k), let lane = blocks[k].autos.first(where: { $0.param == id }),
+              lane.points.indices.contains(i) else { return nil }
+        let oldX = Double(blocks[k].start) + lane.points[i].x
+        var left = k, right = k
+        while let first = blocks[left].autos.first(where: { $0.param == id })?.points.first(where: { $0.x >= 0 }),
+              first.x == 0, let seam = autoSeam(id, block: left, point: first), seam.block < left { left = seam.block }
+        while let last = blocks[right].autos.first(where: { $0.param == id })?.points.last(where: { $0.x <= Double(blocks[right].length) }),
+              last.x == Double(blocks[right].length), let seam = autoSeam(id, block: right, point: last),
+              seam.block > right { right = seam.block }
+        var knots: [ArrAutoPoint] = []
+        for b in left...right {
+            for pt in blocks[b].autos.first(where: { $0.param == id })?.points ?? [] {
+                guard pt.x >= 0 && pt.x <= Double(blocks[b].length) else { continue }
+                let x = Double(blocks[b].start) + pt.x
+                if knots.last?.x == x || (x != oldX && isStraightSeam(id, block: b, point: pt)) { continue }
+                knots.append(ArrAutoPoint(x: x, y: pt.y))
+            }
         }
-        let length = Double(blocks[k].length)
-        let lo = i > 0 ? max(0, points[i - 1].x) : 0
-        let hi = i + 1 < points.count ? min(length, points[i + 1].x) : length
-        var x = min(hi, max(lo, point.x - Double(blocks[k].start)))
-        let old = points[i]
-        if let seam = autoSeam(id, block: k, point: old) {
-            x = old.x
-            blocks[seam.block].autos[seam.lane].points[seam.point].y = point.y
+        guard let n = knots.firstIndex(where: { $0.x == oldX }) else { return nil }
+        var movedX: Double?
+        if let point {
+            let lo = n > 0 ? min(oldX, knots[n - 1].x + 0.25) : Double(blocks[left].start)
+            let hi = n + 1 < knots.count ? max(oldX, knots[n + 1].x - 0.25) : Double(blocks[right].end)
+            let x = min(hi, max(lo, point.x))
+            knots[n] = ArrAutoPoint(x: x, y: point.y)
+            movedX = x
+        } else { knots.remove(at: n) }
+
+        var hit: (Int, Int)?
+        for b in left...right {
+            guard let l = blocks[b].autos.firstIndex(where: { $0.param == id }) else { continue }
+            let start = Double(blocks[b].start), end = Double(blocks[b].end)
+            var local = blocks[b].autos[l].points.filter { $0.x < 0 || $0.x > end - start }
+            for x in [start, end] {
+                if let y = ArrAutoLane.value(knots, at: x) { local.append(ArrAutoPoint(x: x - start, y: y)) }
+            }
+            for pt in knots where pt.x > start && pt.x < end {
+                local.append(ArrAutoPoint(x: pt.x - start, y: pt.y))
+            }
+            local.sort { $0.x < $1.x }
+            if local.isEmpty { blocks[b].autos.remove(at: l) }
+            else { blocks[b].autos[l].points = local }
+            if let x = movedX, let index = local.firstIndex(where: { $0.x == x - start }) { hit = (b, index) }
         }
-        points[i] = ArrAutoPoint(x: x, y: point.y)
-        blocks[k].autos[lane].points = points
+        return hit
     }
 
     private func autoSeam(_ id: String, block k: Int, point: ArrAutoPoint) -> (block: Int, lane: Int, point: Int)? {

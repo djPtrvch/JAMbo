@@ -49,6 +49,34 @@ final class TechnoGenerationTests: XCTestCase {
         }
     }
 
+    func testShortPartsAtProjectTempos() {
+        let tempos = [110, 120, 125, 130, 135, 140, 145, 150]
+        let lens = [16, 16, 16, 16]
+        let h = harmony()
+        for role in [TechnoRole.bass, .lead] {
+            let expected = role == .bass ? [0.15, 0.10, 0.075, 0.05, 0.02, 0, 0, 0]
+                                         : [0.20, 0.15, 0.125, 0.10, 0.05, 0, 0, 0]
+            for (i, tempo) in tempos.enumerated() {
+                var total = 0, doubles = 0
+                var rhythms = Set<[Int]>()
+                for seed in 0..<120 {
+                    var rng = TechnoRandom(seed: UInt64(seed))
+                    let g = TechnoGeneration(profile: TechnoProfile.allCases[seed % TechnoProfile.allCases.count],
+                                             context: context(lens, kick: [0, 4, 8, 12]), partTempo: Double(tempo))
+                    let pattern = g.pattern(role: role, lens: lens, harmony: h, using: &rng)
+                    verify(pattern, lens: lens, harmony: h, role: role)
+                    let notes = pattern.flatMap { $0 }
+                    XCTAssertTrue(notes.allSatisfy { $0.len <= 2 })
+                    total += notes.count
+                    doubles += notes.filter { $0.len == 2 }.count
+                    rhythms.insert(notes.map(\.step))
+                }
+                XCTAssertGreaterThan(rhythms.count, 20)
+                XCTAssertEqual(Double(doubles) / Double(total), expected[i], accuracy: tempo >= 140 ? 0 : 0.015)
+            }
+        }
+    }
+
     func testThousandGenerationsPerRole() {
         for role in TechnoRole.allCases {
             var signatures = Set<[Int]>()

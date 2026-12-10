@@ -81,9 +81,12 @@ extension AppModel {
         edit { p in p.tracks[t].addAutoPoint(id, point) }
     }
 
-    func arrAutoEditPoint(track t: Int, _ id: String, block: Int, index: Int, to point: ArrAutoPoint?) {
-        guard project.tracks.indices.contains(t) else { return }
-        edit { p in p.tracks[t].editAutoPoint(id, block: block, point: index, to: point) }
+    @discardableResult
+    func arrAutoEditPoint(track t: Int, _ id: String, block: Int, index: Int, to point: ArrAutoPoint?) -> (block: Int, point: Int)? {
+        guard project.tracks.indices.contains(t) else { return nil }
+        var hit: (block: Int, point: Int)?
+        edit { p in hit = p.tracks[t].editAutoPoint(id, block: block, point: index, to: point) }
+        return hit
     }
 
     /// Шаг точки: с магнитом — на ближайшей линии сетки таймлайна (1 BAR, 1/2, 1/4, 1 STEP), без — четверть шага.

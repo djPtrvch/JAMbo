@@ -30,6 +30,8 @@ struct PatternGrid: View {
     /// Левый верхний угол сетки в координатах «root» (перенос клипа на ARRANGE).
     @State private var rootOrigin: CGPoint = .zero
 
+    @State private var cellTap: (cell: CellRef, at: Date, selection: GridSelection)? = nil
+
     static let rowGap: CGFloat = 4
     static let hold: Double = 0.35
     /// Двойной тап по строке — второй тап не позже этого.
@@ -258,7 +260,7 @@ struct PatternGrid: View {
         gp.top0 = model.gridWindow.top
         presses[id] = gp
         let started = gp.t0
-        Later.run(PatternGrid.hold) {
+        Later.run(gp.cell == nil ? PatternGrid.hold : 0.18) {
             guard var cur = presses[id], cur.t0 == started, !cur.moved, dragId != id else { return }
             cur.held = true
             presses[id] = cur
@@ -336,10 +338,15 @@ struct PatternGrid: View {
             }
             return
         }
-        // Клип тянется только после удержания (ячейка уже выбрана для правки); свайп без удержания клип не трогает.
-        guard p.held, let c = p.cell, model.project.tracks[c.track].clipFilled(c.row) else { return }
+        // Перенос начинается со сдвига; быстрый свайп вверх оставляем меню ячейки.
+        guard let c = p.cell, model.project.tracks[c.track].clipFilled(c.row) else { return }
         if let d = dragId, d != id { return }
         if dragId == nil && hypot(dx, dy) <= 8 { return }
+        if !p.held {
+            if -dy > abs(dx) && Date().timeIntervalSince(p.t0) < 0.28 { return }
+            p.held = true
+            presses[id] = p
+        }
         dragId = id
         ghost = loc
         // Клип выделения рамкой несёт всё выделенное — только в аранжировку (в сетку не кладётся).
@@ -437,6 +444,15 @@ struct PatternGrid: View {
         if hypot(dx, dy) > 12 { return }
         // Тап по клипу или свободному месту снимает выделение рамкой (по строке — нет: двойной тап открывает меню строки
         // для выделенного).
+        if let c = p.cell {
+            if let last = cellTap, last.cell == c, Date().timeIntervalSince(last.at) < PatternGrid.doubleTap {
+                model.gridSel = last.selection
+                cellTap = nil
+                model.cellMenu = CellMenuState(cell: c, anchor: g.frame(c, window: model.gridWindow))
+                return
+            }
+            cellTap = (c, Date(), model.gridSel)
+        } else { cellTap = nil }
         if (p.cell != nil || p.hit == .none) && !model.gridSel.isEmpty { model.gridSel = GridSelection() }
         // Двойной тап по строке — меню строки (первый тап уже запустил строку; ожидающий запуск отменяется).
         if case .scene(let k) = p.hit, let last = sceneTap, last.row == k,

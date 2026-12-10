@@ -44,13 +44,17 @@ final class ArrangeBlockAutoTests: XCTestCase {
         t.addAutoPoint("filter", ArrAutoPoint(x: 20, y: 0.75))
         t.editAutoPoint("filter", block: 0, point: 0, to: ArrAutoPoint(x: 9, y: 0.2))
         XCTAssertEqual(t.autoGroups("filter").map { $0.map { $0.x } }, [[9, 16], [16, 20, 24]])
-        XCTAssertEqual(t.autoValue("filter", at: 18), 0.625)
+        XCTAssertEqual(t.autoValue("filter", at: 18) ?? -1, 0.65, accuracy: 1e-8)
         t.editAutoPoint("filter", block: 0, point: 1, to: ArrAutoPoint(x: 17, y: 0.4))
         let groups = t.autoGroups("filter")
-        XCTAssertEqual(groups[0].last, ArrAutoPoint(x: 16, y: 0.4))
+        XCTAssertEqual(groups[1][1], ArrAutoPoint(x: 17, y: 0.4))
         XCTAssertEqual(groups[1].first, groups[0].last)
+        t.editAutoPoint("filter", block: 1, point: 2, to: nil)
+        XCTAssertEqual(t.autoGroups("filter").map { $0.map { $0.x } }, [[9, 16], [16, 17, 24]])
         t.editAutoPoint("filter", block: 1, point: 1, to: nil)
-        XCTAssertEqual(t.autoGroups("filter").map { $0.map { $0.x } }, [[9, 16], [16, 24]])
+        XCTAssertEqual(t.autoValue("filter", at: 18) ?? -1, 0.68, accuracy: 1e-8)
+        t.editAutoPoint("filter", block: 0, point: 0, to: nil)
+        XCTAssertEqual(t.autoPoints("filter"), [ArrAutoPoint(x: 24, y: 1)])
     }
 
     func testMoveDuplicateDeleteCarryCurve() {

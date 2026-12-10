@@ -4,7 +4,7 @@ import SwiftUI
 /// заголовками дорожек, — список кривых выбранной дорожки (строки, прокрутка) и под ним «+» (пунктир, как у миниатюр
 /// страниц): тап — ручки сетки дорожки, выбранная добавляется строкой. Справа, под таймлайном, — кривая выбранной строки
 /// в том же масштабе и прокрутке. Тап по строке — её кривая; двойной тап — CLEAR (точки), DELETE (строка). В поле кривой:
-/// тап — точка, сдвиг точки — двигать, двойной тап по точке — удалить; сдвиг по пустому — прокрутка, два пальца —
+/// двойной тап — поставить или удалить точку, сдвиг точки — двигать; сдвиг по пустому — прокрутка, два пальца —
 /// масштаб по времени.
 struct ArrAutoPanel: View {
     let model: AppModel
@@ -258,12 +258,14 @@ struct ArrAutoDraw {
         // Кривая — по группам (блоки): между группами линии нет.
         var line = Path()
         var dots = Path()
-        for g in p.tracks[t].autoGroups(pd.id) {
+        for (k, block) in p.tracks[t].blocks.enumerated() {
+            guard let lane = block.autos.first(where: { $0.param == pd.id }) else { continue }
+            let g = lane.points.filter { $0.x >= 0 && $0.x <= Double(block.length) }
             for (i, pt) in g.enumerated() {
-                let x: CGFloat = m.stepX(pt.x)
+                let x: CGFloat = m.stepX(Double(block.start) + pt.x)
                 let y: CGFloat = ArrAutoGeo.y(pt.y, h)
                 if i == 0 { line.move(to: CGPoint(x: x, y: y)) } else { line.addLine(to: CGPoint(x: x, y: y)) }
-                if x >= -6 && x <= m.size.width + 6 { dots.addEllipse(in: CGRect(x: x - 4, y: y - 4, width: 8, height: 8)) }
+                if !p.tracks[t].isStraightSeam(pd.id, block: k, point: pt) && x >= -6 && x <= m.size.width + 6 { dots.addEllipse(in: CGRect(x: x - 4, y: y - 4, width: 8, height: 8)) }
             }
         }
         ctx.stroke(line, with: .color(theme.accent), lineWidth: 2)
@@ -289,7 +291,7 @@ final class ArrAutoTouches {
     private var param: String = ""
     private var hit: (block: Int, point: Int)? = nil
     private var moved: Bool = false
-    private var lastTap: (at: Date, point: CGPoint)? = nil
+    private var lastTap: (at: Date, point: CGPoint, block: Int?, index: Int?, track: Int, param: String)? = nil
     /// Рисование: значение в узле (ключ — номер узла: шаг сетки при SNAP TO GRID, иначе четверть шага), последний
     /// узел под пальцем, шаг узлов (в шагах транспорта).
     private var stroke: [Int: Double] = [:]
@@ -352,6 +354,7 @@ final class ArrAutoTouches {
             guard let lane = block.autos.first(where: { $0.param == pd.id }) else { continue }
             for (i, pt) in lane.points.enumerated() where pt.x >= 0 && pt.x <= Double(block.length) {
                 let x: CGFloat = m.stepX(Double(block.start) + pt.x)
+                if model.project.tracks[t].isStraightSeam(pd.id, block: k, point: pt) { continue }
                 let d: CGFloat = hypot(x - p.x, ArrAutoGeo.y(pt.y, m.size.height) - p.y)
                 if d < best {
                     best = d
@@ -410,7 +413,7 @@ final class ArrAutoTouches {
     private func drag(_ p: CGPoint, _ m: ArrMetrics, _ model: AppModel) {
         guard let hit else { return }
         let point = ArrAutoPoint(x: model.arrAutoSnap(m.step(at: p.x)), y: snapY(p.y, m, model))
-        model.arrAutoEditPoint(track: track, param, block: hit.block, index: hit.point, to: point)
+        self.hit = model.arrAutoEditPoint(track: track, param, block: hit.block, index: hit.point, to: point)
     }
 
     private func finish(_ model: AppModel, _ m: ArrMetrics, ended: Bool) {
@@ -429,10 +432,12 @@ final class ArrAutoTouches {
         }
         switch was {
         case .tap:
+            guard isDouble() else { return }
             let point = ArrAutoPoint(x: model.arrAutoSnap(m.step(at: start.x)), y: snapY(start.y, m, model))
             model.arrAutoAddPoint(track: track, param, point)
         case .point:
             if moved {
+                lastTap = nil
                 model.endGesture()
             } else if isDouble(), let hit {
                 model.arrAutoEditPoint(track: track, param, block: hit.block, index: hit.point, to: nil)
@@ -456,9 +461,10 @@ final class ArrAutoTouches {
         let now = Date()
         var d: Bool = false
         if let l = lastTap {
-            d = now.timeIntervalSince(l.at) < ArrTouches.doubleTap && hypot(l.point.x - start.x, l.point.y - start.y) < 30
+            d = l.track == track && l.param == param && l.block == hit?.block && l.index == hit?.point
+                && now.timeIntervalSince(l.at) < ArrTouches.doubleTap && hypot(l.point.x - start.x, l.point.y - start.y) < 30
         }
-        lastTap = d ? nil : (now, start)
+        lastTap = d ? nil : (now, start, hit?.block, hit?.point, track, param)
         return d
     }
 
