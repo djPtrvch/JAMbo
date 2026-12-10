@@ -30,12 +30,12 @@ extension MelodyRhythm {
         if dense ? r < 0.6 : r < 0.4 {
             let lo = max(2, width * (dense ? 9 : 5) / 16)
             let hi = max(lo, width * (dense ? 13 : 9) / 16)
-            let k = Int.random(in: lo...hi, using: &g)
-            return euclidCell(k, width, rot: Int.random(in: 0..<width, using: &g))
+            let k = g.integer(lo, hi)
+            return euclidCell(k, width, rot: g.integer(0, width - 1))
         }
         let n = [3, 5, 6, 7].filter { $0 < width }.randomElement(using: &g) ?? 3
-        let k = Int.random(in: max(2, (n + 1) / 2)...(n - 1), using: &g)
-        return euclidCell(k, n, rot: Int.random(in: 0..<n, using: &g))
+        let k = g.integer(max(2, (n + 1) / 2), n - 1)
+        return euclidCell(k, n, rot: g.integer(0, n - 1))
     }
 
     /// Фигура из cycle нот (номера в ряду ширины width): random — наугад; иначе ряд подряд (50 %), педаль на первом
@@ -46,7 +46,7 @@ extension MelodyRhythm {
         var fig: [Int] = []
         for j in 0..<cycle {
             if random {
-                fig.append(Int.random(in: 0..<w, using: &g))
+                fig.append(g.integer(0, w - 1))
             } else if r < 0.5 || w < 3 {
                 fig.append(j % w)
             } else if r < 0.75 {
@@ -59,11 +59,11 @@ extension MelodyRhythm {
     }
 
     /// Циклы высоты, Velocity и Gate продвигаются только на принятых шагах ритмической ячейки.
-    static func technoRun(lens: [Int], positions: [Int], pitches: TechnoPitchPlan, role: TechnoRole,
+    static func technoRun(lens: [Int], limits: [Int], positions: [Int], pitches: TechnoPitchPlan, role: TechnoRole,
                           rhythm: TechnoRhythm, family: TechnoPitch, harmony: TechnoHarmony, context: TechnoContext,
                           contour: TechnoContour, gates: [Int], turnaround: Bool, timbre: TechnoTimbre, gear: Int,
                           using rng: inout TechnoRandom) -> TechnoGeneration.Pattern {
-        var out = lens.map { _ in [SliceRhythm.Event]() }
+        var out = TechnoGeneration.Pattern(repeating: [], count: lens.count)
         let last = lens.lastIndex { $0 > 0 }
         let mutation = rng.pick([2, 1, 1, 1])
         for (i, s) in positions.enumerated() {
@@ -101,7 +101,7 @@ extension MelodyRhythm {
                     if !overlap.isEmpty { notes = notes.map { harmony.fit($0 + 12) } }
                 }
             }
-            let boundary = TechnoGeneration.contiguousEnd(lens, from: s)
+            let boundary = limits[page]
             let next = i + 1 < positions.count ? positions[i + 1] : boundary
             let baseGate = gates[i % gates.count]
             let change = ending && role != .arp && !role.percussive && rng.chance(0.3) ? 1 : 0
@@ -113,7 +113,7 @@ extension MelodyRhythm {
             var ratchet: Int?
             if role.percussive && role != .kick && timbre != .openHat && timbre != .ride && (st % 2 == 1 || ending) {
                 let chance = ending ? 0.25 : gear == 4 ? 0.15 : rhythm == .gears ? 0 : 0.08
-                if rng.chance(chance) { ratchet = Int.random(in: 1...3, using: &rng) }
+                if rng.chance(chance) { ratchet = rng.integer(1, 3) }
             }
             let chance: Double? = role == .hat && st % 4 != 2 && !marker && timbre != .ride ? 75 : nil
             for note in Array(Set(notes)).sorted().prefix(SeqData.maxNotes) {

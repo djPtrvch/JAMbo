@@ -130,7 +130,7 @@ struct TechnoPitchPlan {
             case .acid: plan.figure = pickFigure("001023 001 000120 0301002", using: &rng)
             default:
                 plan.figure = Array(repeating: 0, count: 8)
-                if rng.chance(0.5) { plan.figure[Int.random(in: 1..<8, using: &rng)] = rng.chance(0.5) ? 1 : 2 }
+                if rng.chance(0.5) { plan.figure[rng.integer(1, 8 - 1)] = rng.chance(0.5) ? 1 : 2 }
             }
         case .lead:
             let offsets: [Int]
@@ -139,7 +139,7 @@ struct TechnoPitchPlan {
             case .dissonant: offsets = [0, 1, 6, 10, 11]
             case .interval: offsets = [0, 2, 3, 5, 7, 10, 12].shuffled(using: &rng)
             case .legacy:
-                let legacy = MelodyRhythm.hypnoticPitches(count: Int.random(in: 2...3, using: &rng), n: n, using: &rng)
+                let legacy = MelodyRhythm.hypnoticPitches(count: rng.integer(2, 3), n: n, using: &rng)
                 plan.rows = pageDegrees.map { d in
                     legacy.map { off in
                         var degree = d + off
@@ -147,9 +147,9 @@ struct TechnoPitchPlan {
                         return [h.note(degree)]
                     }
                 }
-                let length = Int.random(in: 3...7, using: &rng)
+                let length = rng.integer(3, 7)
                 plan.figure = (0..<length).map { _ in
-                    rng.chance(0.55) ? 0 : Int.random(in: 1..<legacy.count, using: &rng)
+                    rng.chance(0.55) ? 0 : rng.integer(1, legacy.count - 1)
                 }
                 if !plan.figure.contains(where: { $0 > 0 }) { plan.figure[length - 1] = 1 }
                 return plan
@@ -164,9 +164,9 @@ struct TechnoPitchPlan {
             case .pedal: plan.figure = pickFigure("0102030 0104 02010", using: &rng)
             case .response: plan.figure = pickFigure("02103 01304 0120", using: &rng)
             default:
-                let length = Int.random(in: 2...7, using: &rng)
+                let length = rng.integer(2, 7)
                 plan.figure = [0] + (1..<length).map { _ in
-                    rng.chance(0.55) ? 0 : Int.random(in: 1..<offsets.count, using: &rng)
+                    rng.chance(0.55) ? 0 : rng.integer(1, offsets.count - 1)
                 }
                 if !plan.figure.contains(where: { $0 > 0 }) { plan.figure[length - 1] = 1 }
             }
@@ -180,7 +180,7 @@ struct TechnoPitchPlan {
             }
             let width = max(1, plan.rows.first?.count ?? 1)
             if Arp.clampDir(arp.dir) == Arp.random || family == .legacy {
-                plan.figure = MelodyRhythm.technoFigure(cycle: Int.random(in: 3...7, using: &rng), width: width,
+                plan.figure = MelodyRhythm.technoFigure(cycle: rng.integer(3, 7), width: width,
                                                         random: Arp.clampDir(arp.dir) == Arp.random, using: &rng)
             } else if family == .arpPedal {
                 plan.figure = (0..<width).flatMap { $0 == 0 ? [0] : [$0, 0] }

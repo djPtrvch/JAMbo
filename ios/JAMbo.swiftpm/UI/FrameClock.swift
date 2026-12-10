@@ -75,18 +75,18 @@ struct FrameContext {
 }
 
 /// Замена TimelineView(.animation) на общих часах: fps — 60, 30 или 10; paused — вид не подписан на часы.
-struct FrameTimeline<Content: View>: View {
+struct FrameTimeline: View {
     let fps: Int
     let paused: Bool
-    let content: (FrameContext) -> Content
+    let content: (FrameContext) -> AnyView
 
-    init(fps: Int, paused: Bool = false, @ViewBuilder content: @escaping (FrameContext) -> Content) {
+    init<Content: View>(fps: Int, paused: Bool = false, @ViewBuilder content: @escaping (FrameContext) -> Content) {
         self.fps = fps
         self.paused = paused
-        self.content = content
+        self.content = { AnyView(content($0)) }
     }
 
-    var body: some View {
+    var body: AnyView {
         if !paused { _ = FrameClock.shared.tick(fps) }
         return content(FrameContext(date: Date()))
     }

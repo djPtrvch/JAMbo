@@ -15,18 +15,29 @@ struct TechnoContext {
 
     var frames: [Frame] = []
     var transport: [Int] = []
-    var kickCount: Int { frames.filter { $0.has(.kick) }.count }
-    var displacedKickCount: Int { frames.indices.filter { $0 % 4 != 0 && frames[$0].has(.kick) }.count }
-    var hatDensity: Double { Double(frames.filter { $0.has(.hat) }.count) / Double(max(1, frames.count)) }
+    var hatDensity: Double {
+        var count = 0
+        for frame in frames where frame.has(.hat) { count += 1 }
+        return Double(count) / Double(max(1, frames.count))
+    }
+
+    var kickActivity: (total: Int, displaced: Int) {
+        var total = 0
+        var displaced = 0
+        for i in frames.indices where frames[i].has(.kick) {
+            total += 1
+            if i % 4 != 0 { displaced += 1 }
+        }
+        return (total, displaced)
+    }
 
     init(kicks: [Set<Int>]? = nil) {
-        if let kicks = kicks {
-            frames = kicks.flatMap { page in
-                (0..<16).map { s in
-                    var f = Frame()
-                    if page.contains(s) { f.attacks = 1 << TechnoRole.kick.rawValue }
-                    return f
-                }
+        guard let kicks = kicks else { return }
+        frames = Array(repeating: Frame(), count: kicks.count * 16)
+        let bit = 1 << TechnoRole.kick.rawValue
+        for (page, steps) in kicks.enumerated() {
+            for step in steps where step >= 0 && step < 16 {
+                frames[page * 16 + step].attacks = bit
             }
         }
     }
@@ -60,15 +71,22 @@ struct TechnoContext {
         for s in step..<end {
             for (pc, weight) in frames[s].harmony { scores[pc] += weight }
         }
-        let candidates = intervals.indices.map { index -> Double in
-            let pc = Scales.wrap(root + intervals[index], 12)
-            return scores[pc] + scores[(pc + 7) % 12] * 0.30
+        var best = 0.0
+        var second = 0.0
+        var degree = 0
+        for (index, interval) in intervals.enumerated() {
+            let pc = Scales.wrap(root + interval, 12)
+            let score = scores[pc] + scores[(pc + 7) % 12] * 0.30
                 + (scores[(pc + 3) % 12] + scores[(pc + 4) % 12]) * 0.18
+            if score > best {
+                second = best
+                best = score
+                degree = index + 1
+            } else if score > second {
+                second = score
+            }
         }
-        guard let best = candidates.indices.max(by: { candidates[$0] < candidates[$1] }),
-              candidates[best] > 0 else { return nil }
-        let second = candidates.indices.filter { $0 != best }.map { candidates[$0] }.max() ?? 0
-        return second < candidates[best] * 0.9 ? best + 1 : nil
+        return second < best * 0.9 ? degree : nil
     }
 }
 

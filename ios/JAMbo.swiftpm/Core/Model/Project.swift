@@ -35,8 +35,19 @@ public struct Step: Codable, Equatable, Sendable {
     public init() {}
 }
 
-/// Редко нужные поля дорожки (Track.moreBox, 8.11): папка, нарезка, варпинг, EQ, MIDI, ARP, MORPH, цвет, автоматизация.
+/// Поля дорожки с копированием при записи (Track.moreBox): папка, нарезка, варпинг, EQ, MIDI, ARP, MORPH, цвет, автоматизация.
 public struct TrackMore: Equatable, Sendable {
+    public var name: String = ""
+    public var sample: String = ""
+    public var params: [String: Double] = [:]
+    public var clips: [Clip?] = Track.firstClips()
+    public var slot: Int = 0
+    public var open: Int = 0
+    public var mute: Bool = false
+    public var solo: Bool = false
+    public var stopped: Bool = false
+    public var vol: Double = Params.volDef
+    public var blocks: [ArrBlock] = []
     /// Папка звуков дорожки (стрелки ◀ ▶ под окном сэмпла), маркеры нарезки по ключу сэмпла, громкость микшера (dB).
     public var folder: Folder = Folder()
     public var slices: [String: [SliceMark]] = [:]
@@ -73,20 +84,52 @@ public struct TrackMore: Equatable, Sendable {
 }
 
 public struct Track: Codable, Equatable, Sendable {
+    /// Один элемент массива сохраняет семантику значений и сокращает код копирования дорожки.
+    var moreBox: [TrackMore] = [TrackMore()]
     public var id: Int
-    public var name: String
-    public var sample: String = ""
-    public var params: [String: Double]
+    public var name: String {
+        get { return moreBox[0].name }
+        set { moreBox[0].name = newValue }
+    }
+    public var sample: String {
+        get { return moreBox[0].sample }
+        set { moreBox[0].sample = newValue }
+    }
+    public var params: [String: Double] {
+        get { return moreBox[0].params }
+        _modify { yield &moreBox[0].params }
+    }
     /// Клипы столбца сетки паттернов (nil — пустая ячейка): у каждого свой паттерн (страницы, длина, играющие
     /// страницы). Активная ячейка (играет или запустится) — slot; открытая в секвенсоре и миниатюрах — open.
-    public var clips: [Clip?] = Track.firstClips()
-    public var slot: Int = 0
-    public var open: Int = 0
-    public var mute: Bool = false
-    public var solo: Bool = false
+    public var clips: [Clip?] {
+        get { return moreBox[0].clips }
+        _modify { yield &moreBox[0].clips }
+    }
+    public var slot: Int {
+        get { return moreBox[0].slot }
+        set { moreBox[0].slot = newValue }
+    }
+    public var open: Int {
+        get { return moreBox[0].open }
+        set { moreBox[0].open = newValue }
+    }
+    public var mute: Bool {
+        get { return moreBox[0].mute }
+        set { moreBox[0].mute = newValue }
+    }
+    public var solo: Bool {
+        get { return moreBox[0].solo }
+        set { moreBox[0].solo = newValue }
+    }
     /// Остановлена в сетке паттернов.
-    public var stopped: Bool = false
-    public var vol: Double = Params.volDef
+    public var stopped: Bool {
+        get { return moreBox[0].stopped }
+        set { moreBox[0].stopped = newValue }
+    }
+    public var vol: Double {
+        get { return moreBox[0].vol }
+        set { moreBox[0].vol = newValue }
+    }
     /// Переход MIX (S10): свой звук дорожки, пока она играет клип PREV со звуком старой дорожки.
     /// Хранится «в коробке» (массив из 0 или 1 элемента, копия при записи; объём сборки, 8.11).
     var homeBox: [TrackSound] = []
@@ -95,10 +138,10 @@ public struct Track: Codable, Equatable, Sendable {
         set { homeBox = newValue.map { [$0] } ?? [] }
     }
     /// Аранжировщик (S15): блоки дорожки на таймлайне (по порядку, без перекрытий) и цвет (номер в ArrPalette).
-    public var blocks: [ArrBlock] = []
-    /// Редко нужные поля дорожки — «в коробке» (TrackMore; массив из одного элемента, копия при записи): копия
-    /// дорожки не тянет их по значению (объём сборки, 8.11). Снаружи — как прежние свойства.
-    var moreBox: [TrackMore] = [TrackMore()]
+    public var blocks: [ArrBlock] {
+        get { return moreBox[0].blocks }
+        _modify { yield &moreBox[0].blocks }
+    }
     public var folder: Folder {
         get { return moreBox[0].folder }
         set { moreBox[0].folder = newValue }
@@ -370,8 +413,14 @@ public struct SceneRow: Codable, Equatable, Sendable {
     }
 }
 
-/// Редко нужные поля проекта (Project.moreBox, 8.11): мастер, сцены, файлы, сетка паттернов, аранжировщик.
+/// Поля проекта с копированием при записи (Project.moreBox).
 public struct ProjectMore: Equatable, Sendable {
+    public var version: Int = 10
+    public var bpm: Double = 120
+    public var scale: Int = 0
+    public var root: Int = 0
+    public var fx: [String: Double] = Params.fxDefaults()
+    public var tracks: [Track] = []
     /// Сообщение при открытии проекта (перевод старой версии, например пропавший суб ANALOG); nil — нет.
     public var notice: String? = nil
     /// Назначения LFO/ENV на ручки FX (источник — LFO/ENV дорожки track).
@@ -416,21 +465,38 @@ public struct ProjectMore: Equatable, Sendable {
 }
 
 public struct Project: Codable, Equatable, Sendable {
+    /// Один элемент массива сохраняет семантику значений и сокращает код копирования проекта.
+    var moreBox: [ProjectMore] = [ProjectMore()]
     /// Версия формата: 3 — S12 (Swing без p-lock и LFO/ENV), 4 — S12 (ручки 1.4 своих движков, SynthMigration),
     /// 5 — S15 (аранжировка: Track.blocks, Track.color, arrange; в старых — пустая), 6 — ручки GRANULAR по ТЗ
     /// «Granular» (GranularMigration), 7 — стили случайного ритма 4.11 (migrateRandomStyles), 8 — вход нот дорожек
     /// по умолчанию — NONE (migrateMidiIn, 8.11), 9 — ручка Filter на всём ходу и тип фильтра (FilterMigration, 9.11), 10 — Reverb, Delay, Drive у дорожки, в её
     /// клипах (migrateTrackFx, 17.11).
-    public var version: Int = 10
-    public var bpm: Double = 120
-    public var scale: Int = 0
-    public var root: Int = 0
+    public var version: Int {
+        get { return moreBox[0].version }
+        set { moreBox[0].version = newValue }
+    }
+    public var bpm: Double {
+        get { return moreBox[0].bpm }
+        set { moreBox[0].bpm = newValue }
+    }
+    public var scale: Int {
+        get { return moreBox[0].scale }
+        set { moreBox[0].scale = newValue }
+    }
+    public var root: Int {
+        get { return moreBox[0].root }
+        set { moreBox[0].root = newValue }
+    }
     /// Общие FX (сетка FX и пред-задержка): принадлежат клипам — действуют FX клипа, запущенного последним.
-    public var fx: [String: Double] = Params.fxDefaults()
-    public var tracks: [Track]
-    /// Редко нужные поля проекта — «в коробке» (ProjectMore; массив из одного элемента, копия при записи): копия
-    /// проекта (UNDO и др.) не тянет их по значению (объём сборки, 8.11). Снаружи — как прежние свойства.
-    var moreBox: [ProjectMore] = [ProjectMore()]
+    public var fx: [String: Double] {
+        get { return moreBox[0].fx }
+        _modify { yield &moreBox[0].fx }
+    }
+    public var tracks: [Track] {
+        get { return moreBox[0].tracks }
+        _modify { yield &moreBox[0].tracks }
+    }
     public var notice: String? {
         get { return moreBox[0].notice }
         set { moreBox[0].notice = newValue }

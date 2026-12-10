@@ -185,7 +185,7 @@ struct TechnoRhythmPlan {
         case .hat: values = timbre == .openHat ? 2...4 : profile.percussionDensity
         default: values = profile == .dub ? 2...4 : 4...8
         }
-        return Int.random(in: values, using: &rng)
+        return rng.integer(values.lowerBound, values.upperBound)
     }
 
     private func cell(every: Int, context: TechnoContext, using rng: inout TechnoRandom) -> [Bool] {
@@ -205,7 +205,7 @@ struct TechnoRhythmPlan {
                     steps = DrumRhythm.pat(String(row)).enumerated().compactMap { i, p in rng.chance(p) ? i : nil }
                 }
             } else if role == .perc {
-                steps = DrumRhythm.euclid(Int.random(in: 3...5, using: &rng), cycle, rot: Int.random(in: 0..<cycle, using: &rng))
+                steps = DrumRhythm.euclid(rng.integer(3, 5), cycle, rot: rng.integer(0, cycle - 1))
             } else {
                 return MelodyRhythm.technoMask(perBar: width, dense: role == .arp, using: &rng)
             }
@@ -237,12 +237,12 @@ struct TechnoRhythmPlan {
             steps = (0..<16).filter { i in i % 4 != 0 && (i % 4 == 2 || rng.chance(0.86)) }
         case .dotted:
             cycle = 3
-            steps = [Int.random(in: 0..<cycle, using: &rng) * every]
+            steps = [rng.integer(0, cycle - 1) * every]
         case .flappy:
             steps = (0..<16).filter { $0 % 2 == 1 && rng.chance(profile == .dub ? 0.48 : 0.82) }
         case .grouping:
             let groups = MelodyRhythm.hexRows("332 323 223 53 44 2222").randomElement(using: &rng) ?? [3, 3, 2]
-            var s = role == .hat ? 0 : Int.random(in: 0...2, using: &rng)
+            var s = role == .hat ? 0 : rng.integer(0, 2)
             for i in 0..<8 {
                 steps.append(s % 16)
                 s += groups[i % groups.count]
@@ -269,7 +269,7 @@ struct TechnoRhythmPlan {
                 cycle = [3, 5, 6, 7, 8, 9, 12, 15].filter { $0 <= width }.randomElement(using: &rng) ?? width
             }
             let k = max(1, min(cycle, (density(using: &rng) * cycle + 8) / 16))
-            return MelodyRhythm.euclidCell(k, cycle, rot: Int.random(in: 0..<cycle, using: &rng))
+            return MelodyRhythm.euclidCell(k, cycle, rot: rng.integer(0, cycle - 1))
         }
         let grid = Set(steps.map { $0 / every })
         return (0..<cycle).map { grid.contains($0) }

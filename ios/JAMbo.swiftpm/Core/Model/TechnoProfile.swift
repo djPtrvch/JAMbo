@@ -15,6 +15,10 @@ struct TechnoRandom: RandomNumberGenerator {
 
     mutating func chance(_ p: Double) -> Bool { Double.random(in: 0..<1, using: &self) < p }
 
+    mutating func integer(_ lower: Int, _ upper: Int) -> Int {
+        Int.random(in: lower...upper, using: &self)
+    }
+
     mutating func pick(_ weights: [Double]) -> Int {
         var draw = Double.random(in: 0..<weights.reduce(0, +), using: &self)
         for (i, weight) in weights.enumerated() {
@@ -94,8 +98,8 @@ enum TechnoProfile: Int, CaseIterable {
 
     static func choose(_ context: TechnoContext? = nil, using rng: inout TechnoRandom) -> Self {
         var weights = Self.weights
-        if let c = context, c.kickCount > 0 {
-            let displaced = Double(c.displacedKickCount) / Double(c.kickCount)
+        if let activity = context?.kickActivity, activity.total > 0 {
+            let displaced = Double(activity.displaced) / Double(activity.total)
             weights[Self.broken.rawValue] *= displaced > 0.3 ? 4 : 0.25
             if displaced > 0.3 { weights[Self.driving.rawValue] *= 0.25 }
         }

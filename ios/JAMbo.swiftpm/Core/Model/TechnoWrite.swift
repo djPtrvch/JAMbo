@@ -190,8 +190,8 @@ extension Project {
             // Гармония из двух аккордов требует, чтобы проход повторялся в фазе общей четырёхтактовой фразы.
             return SeqData.passTicks(local, clip.speed) % 64 != 0
         }) { degrees = [1] }
-        let kind = Int.random(in: 0..<MelodyRhythm.technoKinds.count, using: &rng)
-        let swing = autoSwing ? Double(Int.random(in: profile.swing, using: &rng)) : nil
+        let kind = rng.integer(0, MelodyRhythm.technoKinds.count - 1)
+        let swing = autoSwing ? Double(rng.integer(profile.swing.lowerBound, profile.swing.upperBound)) : nil
         let turn = rng.chance(0.55) ? ordered.randomElement(using: &rng)?.0 : nil
         let percussion = ordered.filter { $0.2.isPlainPercussion }
         var hands: [Int] = []

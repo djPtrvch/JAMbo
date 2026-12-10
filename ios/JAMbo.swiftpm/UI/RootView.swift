@@ -174,8 +174,7 @@ struct RootView: View {
     /// Обычный экран: центр и низ (высоты — явно, h — высота экрана). STEPS сетки паттернов выключена — как STEPS
     /// аранжировщика: строки дорожек, секвенсора и клавиатуры нет; на их месте — следующие строки сетки (решение
     /// пользователя: клипы и кнопки не растягиваются и не сдвигаются — строки той же высоты, сколько поместится).
-    @ViewBuilder
-    private func main(_ layout: Layout, _ lowerH: CGFloat, _ h: CGFloat) -> some View {
+    private func main(_ layout: Layout, _ lowerH: CGFloat, _ h: CGFloat) -> AnyView {
         // Центр: экран без полей сверху и снизу (RootView.padTop, padBottom), верхней панели, низа и двух зазоров.
         let centerH: CGFloat = max(0, h - RootView.padTop - RootView.padBottom - Layout.topHeight - lowerH - 2 * Layout.gap)
         let tall: Bool = model.patternView && model.project.gridHideSteps
@@ -186,18 +185,17 @@ struct RootView: View {
         let rows: Int = tall ? Params.gridRows + more : Params.gridRows
         let gridH: CGFloat = CGFloat(rows) * rowH + CGFloat(rows - 1) * PatternGrid.rowGap
         if tall {
-            center(layout).frame(height: gridH)
+            return AnyView(center(layout).frame(height: gridH)
                 .frame(height: centerH + Layout.gap + lowerH, alignment: .top)
                 // Низ меню бутерброда — низ экрана.
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("root")).maxY } action: { trackTop = $0 }
-                .onChange(of: rows, initial: true) { _, n in model.gridRowsShown = n }
-        } else {
-            VStack(spacing: Layout.gap) {
-                center(layout).frame(height: centerH)
-                lower(layout).frame(height: lowerH)
-            }
-            .onChange(of: rows, initial: true) { _, n in model.gridRowsShown = n }
+                .onChange(of: rows, initial: true) { _, n in model.gridRowsShown = n })
         }
+        return AnyView(VStack(spacing: Layout.gap) {
+            center(layout).frame(height: centerH)
+            lower(layout).frame(height: lowerH)
+        }
+        .onChange(of: rows, initial: true) { _, n in model.gridRowsShown = n })
     }
 
     /// Аранжировщик (решения пользователя): строка кнопок (ArrangeBar) — сверху, слева на месте строки папки над

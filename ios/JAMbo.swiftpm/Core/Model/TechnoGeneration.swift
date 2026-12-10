@@ -39,41 +39,60 @@ struct TechnoGeneration {
                  single: Bool = false, timbre: TechnoTimbre = .generic, avoid: [Int]? = nil,
                  rhythm forcedRhythm: TechnoRhythm? = nil, pitch forcedPitch: TechnoPitch? = nil,
                  using rng: inout TechnoRandom) -> Pattern {
-        var result = lens.map { _ in [Event]() }
+        var result = Pattern(repeating: [], count: lens.count)
+        let phraseDegrees = harmony.pageDegrees(lens: lens, context: context)
+        let limits = Self.noteLimits(lens)
         for _ in 0..<(avoid == nil ? 1 : 8) {
             let rhythm = forcedRhythm ?? (splitParadiddle && role == .perc ? .paradiddle
                 : TechnoRhythm.choose(role, profile: profile, timbre: timbre, using: &rng))
             let pitch = forcedPitch ?? TechnoPitch.choose(role, profile: profile, using: &rng)
             if role == .pad {
-                result = pad(lens: lens, harmony: harmony, family: pitch, single: single, using: &rng)
+                result = pad(lens: lens, harmony: harmony, degrees: phraseDegrees,
+                             family: pitch, single: single, using: &rng)
             } else {
                 result = run(role: role, rhythm: rhythm, pitch: pitch, lens: lens, harmony: harmony,
-                             arp: arp, timbre: timbre, using: &rng)
+                             degrees: phraseDegrees, limits: limits, arp: arp, timbre: timbre, using: &rng)
             }
-            result = Self.checked(result, lens: lens, harmony: harmony)
-            if !Self.repeats(Self.signature(result), avoid) { break }
+            Self.check(&result, lens: lens, limits: limits, harmony: harmony)
+            if let avoid, Self.repeats(Self.signature(result), avoid) { continue }
+            break
         }
         return result
     }
 
     /// Перед записью проверяем границы и высоту. Ноты кусков адресуют маркеры и проверяются отдельно.
-    private static func checked(_ pattern: Pattern, lens: [Int], harmony: TechnoHarmony) -> Pattern {
-        return pattern.enumerated().map { p, page in
-            var counts: [Int: Int] = [:]
-            return page.filter { event in
-                guard event.step >= 0, event.step < lens[p], (0...127).contains(event.note),
-                      harmony.fits(event.note), event.len > 0,
-                      event.len <= contiguousEnd(lens, from: p * 16 + event.step) - p * 16 - event.step,
-                      event.vel.map({ (1...127).contains($0) }) ?? true,
-                      counts[event.step, default: 0] < SeqData.maxNotes else { return false }
-                counts[event.step, default: 0] += 1
-                return true
+    private static func check(_ pattern: inout Pattern, lens: [Int], limits: [Int], harmony: TechnoHarmony) {
+        for p in pattern.indices where !pattern[p].isEmpty {
+            var counts = Array(repeating: 0, count: lens[p])
+            var kept = 0
+            for i in pattern[p].indices {
+                let event = pattern[p][i]
+                let level = event.vel ?? 90
+                if event.step < 0 || event.step >= lens[p] || event.note < 0 || event.note > 127 ||
+                    !harmony.fits(event.note) || event.len < 1 ||
+                    event.len > limits[p] - p * 16 - event.step ||
+                    !(level >= 1 && level <= 127) || counts[event.step] >= SeqData.maxNotes { continue }
+                counts[event.step] += 1
+                if kept != i { pattern[p][kept] = event }
+                kept += 1
             }
+            pattern[p].removeLast(pattern[p].count - kept)
         }
     }
 
+    private static func noteLimits(_ lens: [Int]) -> [Int] {
+        var limits = lens
+        var next = 0
+        for p in lens.indices.reversed() {
+            if lens[p] != 16 || next == 0 { next = p * 16 + lens[p] }
+            limits[p] = next
+            if lens[p] == 0 { next = 0 }
+        }
+        return limits
+    }
+
     private func run(role: TechnoRole, rhythm: TechnoRhythm, pitch: TechnoPitch, lens: [Int],
-                     harmony: TechnoHarmony, arp: TrackArp, timbre: TechnoTimbre,
+                     harmony: TechnoHarmony, degrees: [Int], limits: [Int], arp: TrackArp, timbre: TechnoTimbre,
                      using rng: inout TechnoRandom) -> Pattern {
         let every = role == .arp ? Arp.gridSteps[Arp.clampRate(arp.rate)] : 1
         var plan = TechnoRhythmPlan(family: rhythm, role: role, profile: profile, timbre: timbre,
@@ -82,13 +101,12 @@ struct TechnoGeneration {
             plan.gear = TechnoRhythmPlan.hatGear(profile: profile, timbre: timbre, context: context, using: &rng)
         }
         let steps = plan.positions(lens: lens, every: every, context: context, using: &rng)
-        let degrees = harmony.pageDegrees(lens: lens, context: context)
         let pitchPlan = TechnoPitchPlan.build(role: role, family: pitch, harmony: harmony, pageDegrees: degrees,
                                               arp: arp, using: &rng)
         let contour = TechnoContour(role: role, rhythm: rhythm, pitch: pitch, profile: profile,
                                     timbre: timbre, using: &rng)
         let gates = gateCycle(role: role, rhythm: rhythm, pitch: pitch, every: every, arp: arp, using: &rng)
-        return MelodyRhythm.technoRun(lens: lens, positions: steps, pitches: pitchPlan, role: role,
+        return MelodyRhythm.technoRun(lens: lens, limits: limits, positions: steps, pitches: pitchPlan, role: role,
                                       rhythm: rhythm, family: pitch, harmony: harmony, context: context,
                                       contour: contour, gates: gates, turnaround: turnaround, timbre: timbre, gear: plan.gear,
                                       using: &rng)
@@ -107,13 +125,12 @@ struct TechnoGeneration {
         return MelodyRhythm.hexRows(cycles).randomElement(using: &rng) ?? [1]
     }
 
-    private func pad(lens: [Int], harmony: TechnoHarmony, family: TechnoPitch, single: Bool,
+    private func pad(lens: [Int], harmony: TechnoHarmony, degrees: [Int], family: TechnoPitch, single: Bool,
                      using rng: inout TechnoRandom) -> Pattern {
-        let degrees = harmony.pageDegrees(lens: lens, context: context)
         let n = harmony.intervals.count
         let upper = Array(MelodyRhythm.technoKinds[Scales.wrap(harmony.kind, MelodyRhythm.technoKinds.count)].dropFirst())
         var previousTop: Int?
-        var out = lens.map { _ in [Event]() }
+        var out = Pattern(repeating: [], count: lens.count)
         var s = 0
         while s < lens.count * 16 {
             let page = s / 16
@@ -140,7 +157,7 @@ struct TechnoGeneration {
             for p in (page + 1)..<lens.count where p * 16 < end && degrees[p] != degree {
                 end = p * 16
             }
-            let vel = Double(Int.random(in: (page == 0 ? 95...107 : 75...94), using: &rng))
+            let vel = Double(page == 0 ? rng.integer(95, 107) : rng.integer(75, 94))
             out[page] = Array(Set(notes)).sorted().prefix(SeqData.maxNotes).map {
                 Event(step: s % 16, note: $0, len: end - s, vel: vel)
             }
@@ -186,23 +203,23 @@ struct TechnoContour {
         else if rhythm == .grouping { values = rng.chance(0.5) ? tables[4] : tables[5] }
         else if pitch == .acid { values = rng.chance(0.5) ? tables[0] : tables[6] }
         else if timbre == .ride { values = [8, 7, 8, 6] }
-        else if profile == .deep || timbre == .shaker { values = tables[1 + Int.random(in: 0...2, using: &rng)] }
+        else if profile == .deep || timbre == .shaker { values = tables[1 + rng.integer(0, 2)] }
         else { values = tables.randomElement(using: &rng) ?? [8] }
         if rhythm != .paradiddle {
-            let shift = Int.random(in: 0..<values.count, using: &rng)
+            let shift = rng.integer(0, values.count - 1)
             values = Array(values[shift...] + values[..<shift])
         }
-        jitter = Set(values).count == 1 ? 0 : Int.random(in: 3...8, using: &rng)
+        jitter = Set(values).count == 1 ? 0 : rng.integer(3, 8)
     }
 
     func velocity(_ role: TechnoRole, index: Int, marker: Bool, ghost: Bool, using rng: inout TechnoRandom) -> Double? {
         if role == .kick { return nil }
-        if ghost { return Double(Int.random(in: 30...60, using: &rng)) }
+        if ghost { return Double(rng.integer(30, 60)) }
         let value = values[index % values.count]
         let ranges = role.velocity
         let lo = value >= 12 || marker ? ranges.accent.lowerBound : ranges.normal.lowerBound
         let hi = value >= 12 || marker ? ranges.accent.upperBound : ranges.normal.upperBound
-        let delta = Int.random(in: -jitter...jitter, using: &rng)
+        let delta = rng.integer(-jitter, jitter)
         return Double(max(lo, min(hi, lo + (hi - lo) * value / 15 + delta)))
     }
 }
