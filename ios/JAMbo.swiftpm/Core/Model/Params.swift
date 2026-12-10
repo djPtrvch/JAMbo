@@ -188,6 +188,10 @@ public enum Params {
                         format: format)
     }
 
+    private static func percent(_ id: String, _ label: String, _ def: Double) -> ParamDef {
+        smooth(id, label, 0, 100, def, Fmt.pct)
+    }
+
     private static func stepped(_ id: String, _ label: String, _ options: [String], def: Double = 0) -> ParamDef {
         let opts = options
         return ParamDef(id: id, label: label, kind: .stepped, min: 0, max: Double(options.count - 1), def: def, options: options) { v in
@@ -208,28 +212,28 @@ public enum Params {
     public static let trackColumns: [[ParamDef]] = [
         [
             smooth("pitch", "Pitch", -24, 24, 0, bipolar: true, Fmt.pitch),
-            smooth("start", "Start", 0, 100, 0, Fmt.pct),
-            smooth("end", "End", 0, 100, 100, Fmt.pct),
+            percent("start", "Start", 0),
+            percent("end", "End", 100),
             rate,
         ],
         [
             smooth("attack", "Attack", 0, 2000, 0, curve: 3, Fmt.ms),
             smooth("decay", "Decay", 0, 4000, 500, curve: 3, Fmt.ms),
             filterLp,
-            smooth("reso", "Resonance", 0, 100, 0, Fmt.pct),
+            percent("reso", "Resonance", 0),
         ],
         [
-            smooth("reverb", "Reverb", 0, 100, 0, Fmt.pct),
-            smooth("delay", "Delay", 0, 100, 0, Fmt.pct),
-            smooth("drive", "Drive", 0, 100, 0, Fmt.pct),
-            smooth("sidechain", "Duck", 0, 100, 0, Fmt.pct),
+            percent("reverb", "Reverb", 0),
+            percent("delay", "Delay", 0),
+            percent("drive", "Drive", 0),
+            percent("sidechain", "Duck", 0),
         ],
         [
             smooth("pan", "Pan", -64, 63, 0, bipolar: true, Fmt.pan),
             // Velocity (S12; прежний Level, id тот же): множитель уровня нот дорожки, на ручке — проценты, хранится 0…127.
             smooth("level", "Velocity", 0, 127, 127) { v in "\(Int((v / 127 * 100).rounded()))%" },
             stepped("ratchet", "Ratchet", ["1", "2", "3", "4"]),
-            smooth("prob", "Chance", 0, 100, 100, Fmt.pct),
+            percent("prob", "Chance", 100),
         ],
     ]
 
@@ -284,10 +288,10 @@ public enum Params {
 
     /// Колонка 1 синта (вместо Pitch, Start, End): Harmonics, Timbre, Morph — 0…100 %, по умолчанию 50 (SYNTH_GRID).
     public static let synthColumn: [ParamDef] = [
-        smooth("harm", "Harmonics", 0, 100, 50, Fmt.pct),
-        smooth("timbre", "Timbre", 0, 100, 50, Fmt.pct),
-        smooth("morph", "Morph", 0, 100, 50, Fmt.pct),
-        smooth("p4", "Knob 4", 0, 100, 50, Fmt.pct),
+        percent("harm", "Harmonics", 50),
+        percent("timbre", "Timbre", 50),
+        percent("morph", "Morph", 50),
+        percent("p4", "Knob 4", 50),
     ]
 
     /// Пункт ступенчатой ручки по положению 0…1.
@@ -306,51 +310,54 @@ public enum Params {
                 return ParamDef(id: p.id, label: label, kind: .stepped, min: p.min, max: p.max, def: p.def,
                                 steps: o.count) { v in o[stepIndex(v / 100, o.count)] }
             }
+            func knob(bipolar: Bool = false, format: @escaping (Double) -> String) -> ParamDef {
+                ParamDef(id: p.id, label: label, min: p.min, max: p.max, def: p.def, bipolar: bipolar, format: format)
+            }
             // Свой формат: PITCH у KICK — Гц, RATIO у FM — ×2.00, DETUNE у WTABLE — центы.
             if k == 0 && e.id == Jambo.drum {
-                return ParamDef(id: p.id, label: label, min: p.min, max: p.max, def: p.def) { v in
+                return knob { v in
                     "\(Int(Jambo.drumPitch(v / 100).rounded())) Hz"
                 }
             }
             if k == 0 && e.id == Jambo.fm {
-                return ParamDef(id: p.id, label: label, min: p.min, max: p.max, def: p.def) { v in
+                return knob { v in
                     "×" + String(format: "%.2f", Jambo.fmRatio(v / 100))
                 }
             }
             // Ударные: высота и TONE — в Гц, SPREAD CLAP — мс, TUNE HAT — в полутонах от 808.
             if k == 0 && (e.id == Jambo.snare || e.id == Jambo.perc) {
                 let snare: Bool = e.id == Jambo.snare
-                return ParamDef(id: p.id, label: label, min: p.min, max: p.max, def: p.def) { v in
+                return knob { v in
                     let hz: Double = snare ? Jambo.snareTune(v / 100) : Jambo.percTune(v / 100)
                     return "\(Int(hz.rounded())) Hz"
                 }
             }
             if k == 0 && e.id == Jambo.hat {
-                return ParamDef(id: p.id, label: label, min: p.min, max: p.max, def: p.def, bipolar: true) { v in
+                return knob(bipolar: true) { v in
                     let st: Int = Int((v / 100 * 24 - 12).rounded())
                     return st > 0 ? "+\(st) st" : "\(st) st"
                 }
             }
             if k == 0 && e.id == Jambo.clap {
-                return ParamDef(id: p.id, label: label, min: p.min, max: p.max, def: p.def) { v in
+                return knob { v in
                     "\(Int(Jambo.clapTone(v / 100).rounded())) Hz"
                 }
             }
             if k == 2 && e.id == Jambo.clap {
-                return ParamDef(id: p.id, label: label, min: p.min, max: p.max, def: p.def) { v in
+                return knob { v in
                     let ms: Double = Jambo.clapGapMin + (Jambo.clapGapMax - Jambo.clapGapMin) * pow(v / 100, 1.2)
                     return String(format: "%.1f ms", ms)
                 }
             }
             if let f = TexGran.format(e.id, k) {
-                return ParamDef(id: p.id, label: label, min: p.min, max: p.max, def: p.def, format: f)
+                return knob(format: f)
             }
             if k == 3 && e.id == Jambo.wtable {
-                return ParamDef(id: p.id, label: label, min: p.min, max: p.max, def: p.def) { v in
+                return knob { v in
                     "\(Int((v / 100 * Jambo.wtDetune).rounded())) ct"
                 }
             }
-            return ParamDef(id: p.id, label: label, min: p.min, max: p.max, def: p.def, format: p.format)
+            return knob(format: p.format)
         }
         return (0..<16).map { i in
             if i / 4 == 0 { return col[i % 4] }
@@ -424,7 +431,7 @@ public enum Params {
         [
             smooth("env.attack", "ENV Attack", 1, 4000, 10, exp: true, Fmt.ms),
             smooth("env.decay", "ENV Decay", 1, 4000, 100, exp: true, Fmt.ms),
-            smooth("env.sustain", "ENV Sustain", 0, 100, 40, Fmt.pct),
+            percent("env.sustain", "ENV Sustain", 40),
             smooth("env.release", "ENV Release", 1, 4000, 300, exp: true, Fmt.ms),
         ],
     ]
@@ -457,7 +464,7 @@ public enum Params {
     public static let fxColumns: [[ParamDef]] = [
         [
             // По умолчанию 40 % (решение пользователя).
-            smooth("rev.size", "Rev Size", 0, 100, 30, Fmt.pct),
+            percent("rev.size", "Rev Size", 30),
             smooth("rev.decay", "Rev Decay", 0.1, 20, 1.5, exp: true) { v in String(format: "%.1fs", v) },
             smooth("rev.tone", "Rev Tone", -100, 100, 0, bipolar: true) { v in
                 let r = Int(v.rounded())
@@ -467,9 +474,9 @@ public enum Params {
         ],
         [
             stepped("dly.time", "Dly Time", delayDivs.map { $0.name }, def: 5),
-            smooth("dly.feedback", "Dly Feedback", 0, 100, 40, Fmt.pct),
+            percent("dly.feedback", "Dly Feedback", 40),
             // Spread и Filter поменяны местами (решение пользователя); порядок в снимках — fxIds.
-            smooth("dly.spread", "Dly Spread", 0, 100, 0, Fmt.pct),
+            percent("dly.spread", "Dly Spread", 0),
             smooth("dly.filter", "Dly Filter", -100, 100, 0, bipolar: true) { v in
                 let f = delayFilterFreq(v)
                 return f.type == 0 ? "OFF" : "\(f.type < 0 ? "LP" : "HP") \(Fmt.hz(f.hz))"
@@ -477,16 +484,16 @@ public enum Params {
         ],
         [
             // Подпись Amount (18.11, решение пользователя): на дорожке Drive — посыл, здесь — сила искажения.
-            smooth("od.drive", "Amount", 0, 100, 26, Fmt.pct),
+            percent("od.drive", "Amount", 26),
             stepped("od.type", "Drive Type", ["Soft", "Hard", "Tube", "Fuzz", "Fold", "Crush"]),
-            smooth("od.tone", "Drive Tone", 0, 100, 50, Fmt.pct),
+            percent("od.tone", "Drive Tone", 50),
             smooth("od.lowcut", "Drive Low Cut", 20, 1000, 20, exp: true) { v in v <= driveLowCutOff ? "OFF" : Fmt.hz(v) },
         ],
         [
             smooth("sc.attack", "Duck Attack", 0.1, 100, 5, exp: true, Fmt.ms),
             smooth("sc.release", "Duck Release", 10, 1000, 150, exp: true, Fmt.ms),
             stepped("sc.source", "Duck Source", (0..<maxTracks).map { "\($0 + 1)" }),
-            smooth("sc.curve", "Duck Curve", 0, 100, 50, Fmt.pct),
+            percent("sc.curve", "Duck Curve", 50),
         ],
     ]
 
