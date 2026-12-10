@@ -7,7 +7,7 @@ struct LearnBar: View {
     let model: AppModel
 
     var body: some View {
-        HStack(spacing: 8) {
+        horizontalStack(spacing: 8) {
             Text(describe)
                 .font(.system(size: 12, weight: .semibold))
                 .tracking(0.5)
@@ -47,10 +47,10 @@ struct MidiMark: View {
     var body: some View {
         let maps: [MidiMapping] = targets.compactMap { model.midiMapping($0) }
         let picked: Bool = model.midiLearn.target.map { targets.contains($0) } ?? false
-        return ZStack(alignment: .topTrailing) {
+        return layerStack(alignment: .topTrailing) {
             RoundedRectangle(cornerRadius: Layout.radius)
                 .fill(maps.isEmpty ? Color.clear : theme.accent.opacity(0.22))
-            VStack(alignment: .trailing, spacing: 0) {
+            verticalStack(alignment: .trailing, spacing: 0) {
                 ForEach(0..<maps.count, id: \.self) { i in
                     Text(MidiMark.short(maps[i]))
                         .font(.system(size: 9, weight: .semibold))
@@ -116,7 +116,7 @@ struct MidiSmallMark: View {
     var body: some View {
         let m: MidiMapping? = model.midiMapping(target)
         let picked: Bool = model.midiLearn.target == target
-        return ZStack(alignment: .topLeading) {
+        return layerStack(alignment: .topLeading) {
             RoundedRectangle(cornerRadius: 5)
                 .fill(m == nil ? Color.clear : theme.accent.opacity(0.3))
                 .overlay(RoundedRectangle(cornerRadius: 5).stroke(picked ? theme.accent : Color.clear, lineWidth: 2))

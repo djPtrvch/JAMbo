@@ -13,8 +13,8 @@ struct ArrAutoPanel: View {
 
     var body: some View {
         let t: Int = model.arrAutoTrack ?? -1
-        return ZStack(alignment: .topLeading) {
-            HStack(spacing: 0) {
+        return layerStack(alignment: .topLeading) {
+            horizontalStack(spacing: 0) {
                 ArrAutoList(model: model, adding: $adding, laneMenu: $laneMenu)
                     .padding(.trailing, Layout.gap)
                     .frame(width: ArrMetrics.headerW)
@@ -58,7 +58,7 @@ struct ArrAutoList: View {
         let autos: [ArrAutoLane] = t >= 0 ? model.project.tracks[t].autos : []
         let cur: String = model.arrAutoParam(t)?.id ?? ""
         return MenuScroll {
-            VStack(spacing: 4) {
+            verticalStack(spacing: 4) {
                 ForEach(0..<autos.count, id: \.self) { k in
                     row(t, autos[k].param, selected: autos[k].param == cur)
                 }
@@ -128,7 +128,7 @@ struct ArrAutoLaneMenu: View {
     let done: () -> Void
 
     var body: some View {
-        VStack(spacing: 6) {
+        verticalStack(spacing: 6) {
             MenuItem(title: "CLEAR") {
                 done()
                 model.arrAutoSet(track: track, param, [])

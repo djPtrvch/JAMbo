@@ -9,8 +9,8 @@ struct ArrangeBar: View {
 
     var body: some View {
         let a: Arrangement = model.project.arrange
-        return HStack(spacing: Layout.gap) {
-            HStack(spacing: Layout.gap) {
+        return horizontalStack(spacing: Layout.gap) {
+            horizontalStack(spacing: Layout.gap) {
                 // Сетка (решение пользователя, на месте магнита): тап — меню шага сетки и SNAP TO GRID.
                 ArrBarButton(on: model.arrMenu == .grid, enabled: true, action: { model.arrMenu = model.arrMenu == .grid ? nil : .grid }) { c in
                     GridIcon(color: c)
@@ -26,7 +26,7 @@ struct ArrangeBar: View {
             .frame(width: Layout.leftColumn)
             .background(cover)
             Spacer(minLength: 0)
-            HStack(spacing: Layout.gap) {
+            horizontalStack(spacing: Layout.gap) {
                 // Запись (REC + PLAY + AUTO) — красная обводка.
                 ArrBarButton(on: model.arrAuto, enabled: true, ring: model.arrKnobRec, action: { model.toggleArrAuto() }) { c in
                     ArrWaveIcon(color: c)
@@ -211,7 +211,7 @@ struct ArrSideButtons: View {
     var body: some View {
         let compact: Bool = model.settings.arrangeCompact
         let h: CGFloat = height
-        return VStack(spacing: Layout.gap) {
+        return verticalStack(spacing: Layout.gap) {
             if !model.settings.arrangeScale {
                 // Одна кнопка (решение пользователя): тап — EXPANDED ↔ COMPACT; значок — текущий режим.
                 ArrBarButton(on: false, enabled: true, action: { model.setArrCompact(!compact) }) { c in

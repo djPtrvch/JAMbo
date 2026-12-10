@@ -5,6 +5,25 @@ func measuredView<Content: View>(@ViewBuilder _ content: @escaping (GeometryProx
     GeometryReader { AnyView(content($0)) }
 }
 
+// Наружу передаём один тип вместо полной вложенной раскладки. Внутри остаётся обычный
+// стек SwiftUI: его дочерние элементы, выравнивание и интервалы сохраняются.
+@MainActor
+func horizontalStack<Content: View>(alignment: VerticalAlignment = .center, spacing: CGFloat? = nil,
+                                    @ViewBuilder content: () -> Content) -> AnyView {
+    AnyView(HStack(alignment: alignment, spacing: spacing, content: content))
+}
+
+@MainActor
+func verticalStack<Content: View>(alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil,
+                                  @ViewBuilder content: () -> Content) -> AnyView {
+    AnyView(VStack(alignment: alignment, spacing: spacing, content: content))
+}
+
+@MainActor
+func layerStack<Content: View>(alignment: Alignment = .center, @ViewBuilder content: () -> Content) -> AnyView {
+    AnyView(ZStack(alignment: alignment, content: content))
+}
+
 /// Кнопка приложения: скруглённый прямоугольник панели, жирная подпись; горит акцентом, когда active.
 struct InkButton: View {
     let title: String

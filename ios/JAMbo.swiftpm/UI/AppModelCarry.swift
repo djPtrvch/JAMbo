@@ -219,7 +219,7 @@ struct ArrCarryLayer: View {
             let p: Project = model.project
             let color: Color = d.track < p.tracks.count ? ArrColors.color(p.tracks[d.track].color) : ArrColors.color(0)
             let r: CGRect = m.rect(d.track, ArrBlock(clip: carry.cell.row, start: d.start, length: d.length))
-            ZStack(alignment: .topLeading) {
+            layerStack(alignment: .topLeading) {
                 RoundedRectangle(cornerRadius: 4)
                     .fill(color.opacity(d.insert ? 0.5 : 0.85))
                     .overlay(RoundedRectangle(cornerRadius: 4).stroke(theme.text, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
@@ -235,7 +235,7 @@ struct ArrCarryLayer: View {
     /// Выделение: блоки там, где встанут.
     private func group(_ list: [(track: Int, block: ArrBlock)]) -> some View {
         let p: Project = model.project
-        return ZStack(alignment: .topLeading) {
+        return layerStack(alignment: .topLeading) {
             ForEach(0..<list.count, id: \.self) { i in
                 let t: Int = list[i].track
                 let r: CGRect = m.rect(t, list[i].block)
@@ -253,7 +253,7 @@ struct ArrCarryLayer: View {
 
     /// Стык: жёлтая черта на высоту строки и значок ⟷ над ней.
     private func junction(_ r: CGRect) -> some View {
-        ZStack(alignment: .topLeading) {
+        layerStack(alignment: .topLeading) {
             Rectangle().fill(theme.accent).frame(width: 2, height: r.height + 4).offset(x: r.minX - 1, y: r.minY - 2)
             Image(systemName: "arrow.left.and.right")
                 .font(.system(size: 11, weight: .heavy))

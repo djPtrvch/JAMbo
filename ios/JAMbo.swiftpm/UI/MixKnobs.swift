@@ -43,7 +43,7 @@ struct MixCell: View {
         GeometryReader { geo in
             let exists: Bool = slot < model.project.tracks.count
             let frames: [CGRect] = MixLayout.buttons(geo.size)
-            ZStack(alignment: .topLeading) {
+            layerStack(alignment: .topLeading) {
                 KnobView(state: model.knobState(slot)).equatable()
                     .padding(.leading, MixLayout.meterW + 4)
                     .padding(.trailing, MixLayout.buttonW + 6)
@@ -74,7 +74,7 @@ struct MixCell: View {
 
     private func buttons(_ frames: [CGRect]) -> some View {
         let t: Track = model.project.tracks[slot]
-        return ZStack(alignment: .topLeading) {
+        return layerStack(alignment: .topLeading) {
             small("M", on: t.mute, color: theme.rec, frame: frames[0])
             small("S", on: t.solo, color: theme.accent, frame: frames[1])
             dot(frames[2], on: model.stemLit(slot))
@@ -113,7 +113,7 @@ struct TrackMenus: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
+        layerStack(alignment: .topLeading) {
             if let m = model.trackMenu {
                 Color.black.opacity(0.001)
                     .frame(width: size.width, height: size.height)

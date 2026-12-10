@@ -13,7 +13,7 @@ struct ChordMenu: View {
         let m: ChordMenuMetrics = ChordMenuMetrics(model: model, layout: layout, screen: screen)
         let arp: Bool = model.arpMode
         let width: CGFloat = arp ? m.arpWidth : (model.partColumnShown ? m.partWidth : m.width)
-        return ZStack(alignment: .bottomLeading) {
+        return layerStack(alignment: .bottomLeading) {
             Color.black.opacity(0.001).ignoresSafeArea().onTapGesture { model.chordMenuOpen = false }
             content(m, arp)
                 .padding(ChordMenuMetrics.pad)
@@ -27,19 +27,19 @@ struct ChordMenu: View {
 
     private func content(_ m: ChordMenuMetrics, _ arp: Bool) -> AnyView {
         if arp {
-            return AnyView(HStack(alignment: .top, spacing: ChordMenuMetrics.section) {
+            return AnyView(horizontalStack(alignment: .top, spacing: ChordMenuMetrics.section) {
                 ArpWindowColumn(model: model, title: "DIRECTION", m: m, cols: 2, kind: 0)
                 ArpWindowColumn(model: model, title: "OCTAVES", m: m, cols: 1, kind: 2)
                 ArpWindowColumn(model: model, title: "RATE", m: m, cols: 2, kind: 1)
             })
         }
         let title: String = model.styleTrack ? "STYLE" : "CHORD"
-        let chords = VStack(alignment: .leading, spacing: ChordMenuMetrics.gap) {
+        let chords = verticalStack(alignment: .leading, spacing: ChordMenuMetrics.gap) {
             FieldLabel(title: title).frame(height: ChordMenuMetrics.head, alignment: .bottomLeading)
             types(m.rowH)
         }
         if !model.partColumnShown { return AnyView(chords) }
-        return AnyView(HStack(alignment: .top, spacing: ChordMenuMetrics.section) {
+        return AnyView(horizontalStack(alignment: .top, spacing: ChordMenuMetrics.section) {
             chords
             parts(m.rowH)
         })
@@ -49,7 +49,7 @@ struct ChordMenu: View {
     private func parts(_ rowH: CGFloat) -> some View {
         let cur: Int = MelodyRhythm.partIndex(model.melodyRole) ?? -1
         let names: [String] = MelodyRhythm.partNames
-        return VStack(alignment: .leading, spacing: ChordMenuMetrics.gap) {
+        return verticalStack(alignment: .leading, spacing: ChordMenuMetrics.gap) {
             FieldLabel(title: "PART").frame(height: ChordMenuMetrics.head, alignment: .bottomLeading)
             ForEach(0..<names.count, id: \.self) { k in
                 InkButton(title: names[k], active: k == cur, height: rowH) { model.choosePartType(k) }
@@ -129,7 +129,7 @@ struct ArpWindowColumn: View {
         let cur: Int = ArpWindowColumn.current(model.track.arp, kind)
         let grid: [GridItem] = Array(repeating: GridItem(.fixed(m.colW), spacing: ChordMenuMetrics.gap), count: cols)
         let w: CGFloat = CGFloat(cols) * m.colW + CGFloat(cols - 1) * ChordMenuMetrics.gap
-        return VStack(alignment: .leading, spacing: ChordMenuMetrics.gap) {
+        return verticalStack(alignment: .leading, spacing: ChordMenuMetrics.gap) {
             FieldLabel(title: title).frame(height: ChordMenuMetrics.head, alignment: .bottomLeading)
             LazyVGrid(columns: grid, alignment: .leading, spacing: ChordMenuMetrics.gap) {
                 ForEach(0..<names.count, id: \.self) { i in

@@ -12,7 +12,7 @@ struct MasterWindowView: View {
 
     var body: some View {
         // Содержимое — AnyView: цепочка модификаторов ниже оборачивает маленький тип (S14, память сборки).
-        AnyView(VStack(spacing: Layout.barGap) {
+        AnyView(verticalStack(spacing: Layout.barGap) {
             MasterStrip(model: model, module: module, bounds: frame, input: { t in openInput(t) })
                 .frame(height: model.barH)
             display
@@ -115,7 +115,7 @@ struct MasterStrip: View {
         let fields: [ParamDef] = AppModel.masterFields(module)
         let bypass: Bool = model.masterBypass(module)
         let lead: (count: Int, width: CGFloat?) = leadFields
-        return HStack(spacing: Layout.gap) {
+        return horizontalStack(spacing: Layout.gap) {
             MasterTitle(model: model, module: module, bounds: bounds)
             ForEach(0..<fields.count, id: \.self) { i in
                 let p: ParamDef = fields[i]
@@ -212,7 +212,7 @@ struct MasterToggleField: View {
     let action: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        verticalStack(alignment: .leading, spacing: 0) {
             Text(title).font(.system(size: 9)).tracking(0.8).foregroundStyle(theme.dim).lineLimit(1)
             Text(on ? "ON" : "OFF").font(.system(size: 16)).lineLimit(1).foregroundStyle(theme.text)
         }
@@ -240,7 +240,7 @@ struct MasterField: View {
         let v: Double = model.masterValue(param)
         let plain: String = param.format(v).replacingOccurrences(of: "\n", with: " ")
         let value: String = param.id == "cmp.makeup" ? model.makeupLabel(plain) : plain
-        return VStack(alignment: .leading, spacing: 0) {
+        return verticalStack(alignment: .leading, spacing: 0) {
             Text(param.label.uppercased()).font(.system(size: 9)).tracking(0.8).foregroundStyle(theme.dim)
                 .lineLimit(1)
             Text(value).font(.system(size: 16)).lineLimit(1).minimumScaleFactor(0.6)

@@ -140,7 +140,7 @@ struct RollBar: View {
         let span: CGFloat = top.ready && barMaxX > 0 ? barMaxX - top.patterns.minX : Layout.leftColumn
         let w: CGFloat = max(40, (span - 2 * g) / 3)
         let sound: Bool = model.settings.rollSound
-        return HStack(spacing: g) {
+        return horizontalStack(spacing: g) {
             Spacer(minLength: 0)
             // Значок сетки, как в аранжировщике (решение пользователя); тап — меню, повторный — закрыть.
             ArrBarButton(on: model.rollMenuOpen, enabled: true, action: { model.rollMenuOpen.toggle() }) { c in GridIcon(color: c) }
@@ -163,9 +163,9 @@ enum RollMenu {
     static func view(_ model: AppModel) -> some View {
         let grid: Int = model.settings.rollGrid
         // Меню короткое — без прокрутки (высота по содержимому).
-        return VStack(alignment: .leading, spacing: 6) {
+        return verticalStack(alignment: .leading, spacing: 6) {
             MenuHead(title: "GRID").padding(.top, 4)
-            HStack(spacing: 6) {
+            horizontalStack(spacing: 6) {
                 ForEach(0..<Roll.grids.count, id: \.self) { k in
                     MenuItem(title: Roll.gridNames[k], current: Roll.grids[k] == grid) {
                         model.setRollGrid(Roll.grids[k])

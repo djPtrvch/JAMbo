@@ -9,10 +9,10 @@ struct SettingsPage: View {
     let back: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        verticalStack(alignment: .leading, spacing: 8) {
             MenuBackHeader(title: "SETTINGS", back: back)
             MenuScroll {
-                VStack(alignment: .leading, spacing: 8) {
+                verticalStack(alignment: .leading, spacing: 8) {
                     FieldLabel(title: "SECTIONS")
                     tabs
                     Divider().overlay(theme.line).padding(.vertical, 6)
@@ -29,9 +29,9 @@ struct SettingsPage: View {
     private var tabs: some View {
         let all: [SettingsTab] = SettingsTab.allCases
         let rows: [Int] = Array(stride(from: 0, to: all.count, by: 3))
-        return VStack(spacing: 4) {
+        return verticalStack(spacing: 4) {
             ForEach(rows, id: \.self) { r in
-                HStack(spacing: 4) {
+                horizontalStack(spacing: 4) {
                     ForEach(all[r..<min(r + 3, all.count)], id: \.self) { t in
                         MenuItem(title: t.rawValue, current: model.settingsTab == t) { model.settingsTab = t }
                     }
@@ -119,8 +119,8 @@ struct MetronomeSlider: View {
     var body: some View {
         let v: Double = model.settings.metronomeVol
         let n: Double = v / 200
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack {
+        return verticalStack(alignment: .leading, spacing: 6) {
+            horizontalStack {
                 Text("METRONOME").font(.system(size: 13, weight: .bold)).foregroundStyle(theme.text)
                 Spacer()
                 Text("\(Int(v))%").font(.system(size: 13, weight: .bold)).monospacedDigit().foregroundStyle(theme.text)
@@ -213,9 +213,9 @@ enum SidechainSettings {
 /// OUTPUT: системный выбор выхода (как в Пункте управления) и текущий выход.
 enum OutputSettings {
     static func view(_ model: AppModel) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        verticalStack(alignment: .leading, spacing: 8) {
             FieldLabel(title: "OUTPUT")
-            HStack(spacing: 8) {
+            horizontalStack(spacing: 8) {
                 RoutePicker(tint: theme.text, active: theme.accent)
                     .frame(width: 48, height: 48)
                     .background(theme.panel, in: RoundedRectangle(cornerRadius: 8))
@@ -407,7 +407,7 @@ struct MenuBackHeader: View {
     let back: () -> Void
 
     var body: some View {
-        HStack(spacing: 4) {
+        horizontalStack(spacing: 4) {
             Button(action: back) {
                 Image(systemName: "chevron.left").font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(theme.text).frame(width: 40, height: 40).contentShape(Rectangle())

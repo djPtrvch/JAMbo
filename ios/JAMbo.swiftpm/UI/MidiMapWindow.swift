@@ -13,7 +13,7 @@ struct MidiMapWindow: View {
 
     var body: some View {
         let p: CGPoint = position
-        return VStack(spacing: 0) {
+        return verticalStack(spacing: 0) {
             header
             Divider().overlay(theme.line)
             MenuScroll { MidiMapBody.view(model).padding(12) }
@@ -36,7 +36,7 @@ struct MidiMapWindow: View {
     private var header: some View {
         let page: MidiMapPage = model.midiLearn.mapPage
         let title: String = page == .main ? (model.midiLearn.mapTarget?.label ?? "") : page.title
-        return HStack(spacing: 6) {
+        return horizontalStack(spacing: 6) {
             if page == .main {
                 MenuItem(title: "Unmap", enabled: model.mapMapped, red: model.mapMapped) { model.mapUnmap() }.frame(width: 76)
             } else {
@@ -87,7 +87,7 @@ struct MidiMapLine: View {
     var go: (() -> Void)? = nil
 
     var body: some View {
-        HStack(spacing: 8) {
+        horizontalStack(spacing: 8) {
             Text(label).font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.text)
             Spacer(minLength: 8)
             Text(value).font(.system(size: 13)).foregroundStyle(theme.dim).lineLimit(1)
@@ -109,7 +109,7 @@ struct MidiMapMain: View {
         // Строки — списком (S14, объём сборки): у компилятора один тип вместо цепочки видов. Number — всегда третья
         // строка (её состояние ввода не сбивается: условные строки — ниже).
         let rows: [AnyView] = mainRows
-        return VStack(alignment: .leading, spacing: 0) {
+        return verticalStack(alignment: .leading, spacing: 0) {
             ForEach(rows.indices, id: \.self) { i in rows[i] }
         }
     }
@@ -142,7 +142,7 @@ struct MidiMapMain: View {
     }
 
     private var applyAll: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        verticalStack(alignment: .leading, spacing: 0) {
             Divider().overlay(theme.line).padding(.vertical, 6)
             Text("Apply to all pages")
                 .font(.system(size: 13, weight: .bold))
@@ -196,7 +196,7 @@ struct MidiNumberLine: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        HStack(spacing: 8) {
+        horizontalStack(spacing: 8) {
             Text("Number").font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.text)
             Spacer(minLength: 8)
             if let w = warning { Text("used by " + w).font(.system(size: 11)).foregroundStyle(theme.accent).lineLimit(1) }

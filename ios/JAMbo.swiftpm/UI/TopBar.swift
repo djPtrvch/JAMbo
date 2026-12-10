@@ -7,7 +7,7 @@ struct TopBar: View {
     @Binding var menuOpen: Bool
 
     var body: some View {
-        HStack(spacing: Layout.gap) {
+        horizontalStack(spacing: Layout.gap) {
             leftGroup
             middle
             rightGroup
@@ -16,7 +16,7 @@ struct TopBar: View {
     }
 
     private var leftGroup: some View {
-        HStack(spacing: Layout.gap) {
+        horizontalStack(spacing: Layout.gap) {
             BurgerButton { menuOpen.toggle() }.frame(width: 52)
             BpmField(model: model).midiTarget(model, MidiButtons.bpm)
             MetronomeButton(model: model).frame(width: 52).midiTarget(model, "METRONOME")
@@ -26,7 +26,7 @@ struct TopBar: View {
 
     private var middle: some View {
         let half: CGFloat = (Layout.topButton - Layout.gap) / 2
-        return HStack(spacing: Layout.gap) {
+        return horizontalStack(spacing: Layout.gap) {
             ScaleField(model: model).frame(width: Layout.topButton)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("root")) } action: { model.sampleRec.scaleFrame = $0 }
                 .topFrame(model, \.scale)
@@ -50,7 +50,7 @@ struct TopBar: View {
     }
 
     private var rightGroup: some View {
-        HStack(spacing: Layout.gap) {
+        horizontalStack(spacing: Layout.gap) {
             PatternsButton(model: model).frame(width: Layout.topButton).topFrame(model, \.patterns)
                 .midiTarget(model, "PATTERNS")
             // Запись аранжировки (решение пользователя 2.11): включена — тонкий красный контур, идёт — толстый.
@@ -77,7 +77,7 @@ struct TopBar: View {
             .topFrame(model, \.arrange)
                 .midiTarget(model, "ARRANGE")
             // Значок наушников — вровень с верхом кнопок панели (не выше).
-            ZStack(alignment: .top) {
+            layerStack(alignment: .top) {
                 CPUIndicator(meter: model.audio.core.cpu)
                 PhonesBadge(model: model)
             }
@@ -218,7 +218,7 @@ struct RecButton: View {
     var body: some View {
         let on: Bool = model.recOn
         let master: Bool = model.stemLit(StemRing.master)
-        return ZStack {
+        return layerStack {
             if master {
                 MasterRecDot(model: model, color: on ? Color.white : theme.rec)
             } else {

@@ -5,12 +5,12 @@ struct LeftColumn: View {
     let model: AppModel
 
     var body: some View {
-        VStack(spacing: Layout.gap) {
+        verticalStack(spacing: Layout.gap) {
             LeftTop(model: model)
             if model.channel == .master {
                 // По цепочке (решение пользователя): SAT снизу слева, над ним COMP,
                 // справа от него CLIP, под CLIP — LIM.
-                AnyView(VStack(spacing: Layout.gap) {
+                AnyView(verticalStack(spacing: Layout.gap) {
                     ButtonPair(left: MasterButton(model: model, module: MasterScope.comp),
                                right: MasterButton(model: model, module: MasterScope.clip))
                     ButtonPair(left: MasterButton(model: model, module: MasterScope.sat),
@@ -18,14 +18,14 @@ struct LeftColumn: View {
                 })
             } else if model.channel == .mix {
                 // MIX (10.11, 15.11): кнопки вида полос MIX — LEVEL, PAN / MASK, FREQ.
-                AnyView(VStack(spacing: Layout.gap) {
+                AnyView(verticalStack(spacing: Layout.gap) {
                     ButtonPair(left: MixModeButton(model: model, title: "LEVEL", mode: MixMode.level),
                                right: MixModeButton(model: model, title: "PAN", mode: MixMode.pan))
                     ButtonPair(left: MixModeButton(model: model, title: "MASK", mode: MixMode.mask),
                                right: MixModeButton(model: model, title: "FREQ", mode: MixMode.freq))
                 })
             } else {
-                AnyView(VStack(spacing: Layout.gap) {
+                AnyView(verticalStack(spacing: Layout.gap) {
                     ButtonPair(left: SourceButton(model: model, title: "LFO1", source: 1).midiTarget(model, "LFO1"),
                                right: SourceButton(model: model, title: "LFO2", source: 2).midiTarget(model, "LFO2"))
                     ButtonPair(left: SourceButton(model: model, title: "LFO3", source: 3).midiTarget(model, "LFO3"),
@@ -48,7 +48,7 @@ struct LeftTop: View {
     var body: some View {
         let bar: CGFloat = model.barH
         let channel: Channel = model.channel
-        return VStack(spacing: Layout.barGap) {
+        return verticalStack(spacing: Layout.barGap) {
             if channel == .track {
                 AnyView(FolderArrows(model: model).frame(height: bar))
             } else if channel == .mix {
@@ -66,13 +66,13 @@ struct RightTop: View {
     var body: some View {
         let bar: CGFloat = model.barH
         let mix: Bool = model.channel == .mix
-        return VStack(spacing: Layout.barGap) {
+        return verticalStack(spacing: Layout.barGap) {
             if mix {
                 // Скоп мастера того же размера, что при MST (решение пользователя 3.11): гониометр и осциллоскоп — только
                 // форма волны мастера, без точек съёма COMP, CLIP, LIM; пустой строки сверху нет.
                 AnyView(MasterScopeView(model: model, taps: false))
             } else {
-                AnyView(VStack(spacing: Layout.barGap) {
+                AnyView(verticalStack(spacing: Layout.barGap) {
                     PageArrows(model: model).frame(height: bar)
                     PagesColumn(model: model)
                 })
@@ -87,7 +87,7 @@ struct FolderArrows: View {
 
     var body: some View {
         let total: Int = model.track.folder.items.count
-        return HStack(spacing: Layout.gap) {
+        return horizontalStack(spacing: Layout.gap) {
             SideButton(title: "◀", enabled: total > 0).frame(width: 56)
                 .contentShape(Rectangle())
                 .onTapGesture { model.folderArrow(-1) }
@@ -108,7 +108,7 @@ struct PageArrows: View {
     let model: AppModel
 
     var body: some View {
-        HStack(spacing: Layout.gap) {
+        horizontalStack(spacing: Layout.gap) {
             arrow("◀", .left)
             arrow("▶", .right)
             arrow("▲", .up)
@@ -147,7 +147,7 @@ struct MasterRecButton: View {
 
     var body: some View {
         let on: Bool = model.stemLit(StemRing.master)
-        return HStack(spacing: 8) {
+        return horizontalStack(spacing: 8) {
             Circle().fill(on ? Color.white : theme.rec).frame(width: 10, height: 10)
             Text("MASTER").font(.system(size: 13, weight: .semibold)).tracking(1)
                 .foregroundStyle(on ? Color.white : theme.rec)
@@ -168,7 +168,7 @@ struct RightColumn: View {
     var body: some View {
         // При MST — скоп на месте миниатюр, кнопки точек съёма COMP, CLIP, LIM на месте MORPH, FX, MOD.
         if model.channel == .master {
-            AnyView(VStack(spacing: Layout.gap) {
+            AnyView(verticalStack(spacing: Layout.gap) {
                 MasterScopeView(model: model)
                 ButtonPair(left: ScopeButton(model: model, tap: MasterScope.comp),
                            right: ScopeButton(model: model, tap: MasterScope.clip))
@@ -178,7 +178,7 @@ struct RightColumn: View {
             // MIX (10.11): кнопок нет — скоп до низа колонки, под ним — осциллоскоп после лимитера того же размера, что при MST (14.11).
             AnyView(RightTop(model: model))
         } else {
-            AnyView(VStack(spacing: Layout.gap) {
+            AnyView(verticalStack(spacing: Layout.gap) {
                 RightTop(model: model)
                 // FX слева, MOD справа (решение пользователя).
                 ButtonPair(left: PageButton(model: model, title: "FX", page: .fx).midiTarget(model, "FX"),
@@ -219,7 +219,7 @@ struct ButtonPair: View {
     }
 
     var body: some View {
-        HStack(spacing: Layout.gap) {
+        horizontalStack(spacing: Layout.gap) {
             left
             right
         }

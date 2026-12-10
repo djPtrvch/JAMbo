@@ -24,9 +24,9 @@ struct LibRow: View {
     private var playable: Bool { return node.kind == .sample || node.kind == .preset }
 
     var body: some View {
-        ZStack(alignment: .trailing) {
+        layerStack(alignment: .trailing) {
             actions.opacity(offset < -1 ? 1 : 0)
-            HStack(spacing: 0) {
+            horizontalStack(spacing: 0) {
                 if playable { playButton }
                 label
                     .gesture(gesture)
@@ -54,7 +54,7 @@ struct LibRow: View {
 
     private var label: some View {
         let fg: Color = current ? theme.onAccent : theme.text
-        return HStack(spacing: 8) {
+        return horizontalStack(spacing: 8) {
             if node.id == Library.recordings {
                 Circle().fill(theme.rec).frame(width: 7, height: 7).frame(width: 22)
                 Text(node.name).font(.system(size: 13, weight: .bold)).lineLimit(1)
@@ -106,7 +106,7 @@ struct LibRow: View {
     }
 
     private var actions: some View {
-        HStack(spacing: 4) {
+        horizontalStack(spacing: 4) {
             icon("pencil", Color(hex: 0x8e8e93), width: LibRow.button) {
                 close()
                 rename()

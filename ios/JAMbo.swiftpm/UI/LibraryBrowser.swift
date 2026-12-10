@@ -47,8 +47,8 @@ struct LibraryBrowser: View {
     }
 
     private var libMain: some View {
-        VStack(spacing: Layout.gap) {
-            VStack(spacing: Layout.barGap) {
+        verticalStack(spacing: Layout.gap) {
+            verticalStack(spacing: Layout.barGap) {
                 header.frame(height: model.barH)
                 list
             }
@@ -69,7 +69,7 @@ struct LibraryBrowser: View {
         let top: TopFrames = model.topFrames
         let pathW: CGFloat = top.ready ? max(40, top.eq.minX - headerX - model.barH - 2 * Layout.gap) : 0
         let w: CGFloat? = top.ready ? nil : 96
-        return HStack(spacing: Layout.gap) {
+        return horizontalStack(spacing: Layout.gap) {
             ToolButton(title: "‹", enabled: model.libFolder != Library.root, width: model.barH) { model.libUp() }
             Text(model.libPath).font(.system(size: 13, weight: .bold)).foregroundStyle(theme.text)
                 .lineLimit(1).truncationMode(.head)
@@ -87,7 +87,7 @@ struct LibraryBrowser: View {
     @ViewBuilder
     private var list: some View {
         let items: [LibNode] = model.libItems
-        VStack(spacing: 0) {
+        verticalStack(spacing: 0) {
             if items.isEmpty {
                 Text(emptyText).font(.system(size: 12)).foregroundStyle(theme.dim)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(10)
@@ -101,7 +101,7 @@ struct LibraryBrowser: View {
     /// Строки; свои папки — удержание и перетаскивание меняют их порядок (как пресеты EQ).
     private func rows(_ items: [LibNode]) -> some View {
         let folders: [String] = model.libMovableFolders.map { $0.id }
-        return VStack(spacing: 4) {
+        return verticalStack(spacing: 4) {
             ForEach(items, id: \.id) { n in
                 row(n, folders.firstIndex(of: n.id), folders.count)
             }
@@ -122,7 +122,7 @@ struct LibraryBrowser: View {
     }
 
     private var saveBar: some View {
-        HStack(spacing: Layout.gap) {
+        horizontalStack(spacing: Layout.gap) {
             Text("NAME").font(.system(size: 9)).foregroundStyle(theme.dim).padding(.leading, 6)
             TextField("Name", text: $name)
                 .font(.system(size: 14, weight: .semibold)).foregroundStyle(theme.text)
@@ -139,7 +139,7 @@ struct LibraryBrowser: View {
     }
 
     private var pickBar: some View {
-        HStack(spacing: Layout.gap) {
+        horizontalStack(spacing: Layout.gap) {
             Text("\(model.libPicked?.count ?? 0) selected · tap " + (model.tableMode ? "tables" : "samples and presets") + " to add or remove")
                 .font(.system(size: 12)).foregroundStyle(theme.text).lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 6)

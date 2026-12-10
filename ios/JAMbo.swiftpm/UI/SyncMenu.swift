@@ -10,10 +10,10 @@ struct SyncMenuPage: View {
     private var s: SyncSettings { return model.settings.sync }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        verticalStack(alignment: .leading, spacing: 8) {
             MenuBackHeader(title: "SYNC", back: back)
             MenuScroll {
-                VStack(alignment: .leading, spacing: 8) {
+                verticalStack(alignment: .leading, spacing: 8) {
                     general
                     Divider().overlay(theme.line).padding(.vertical, 6)
                     SyncClockSection.view(model)
@@ -88,9 +88,9 @@ struct SyncOffsetRow: View {
     @State private var applied: Int? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        verticalStack(alignment: .leading, spacing: 4) {
             FieldLabel(title: title)
-            HStack(spacing: 4) {
+            horizontalStack(spacing: 4) {
                 RepeatArrow(title: "◀") { step(-1) }
                 Text((value > 0 ? "+" : "") + "\(value) ms")
                     .font(.system(size: 13, weight: .bold)).monospacedDigit().foregroundStyle(theme.text)
@@ -167,7 +167,7 @@ enum ClockOutputList {
         let s: SyncSettings = m.settings.sync
         let outs: [MidiEndpoint] = m.outputChoices
         let gone: [Int32] = s.clockOuts.filter { id in !outs.contains(where: { $0.id == id }) }
-        return VStack(alignment: .leading, spacing: 4) {
+        return verticalStack(alignment: .leading, spacing: 4) {
             MenuItem(title: "ALL OUTPUTS", current: s.clockOuts.isEmpty) { m.setSync { $0.clockOuts = [] } }
             ForEach(outs) { d in
                 MenuItem(title: d.name, current: s.clockOuts.contains(d.id)) { m.toggleClockOut(d.id) }

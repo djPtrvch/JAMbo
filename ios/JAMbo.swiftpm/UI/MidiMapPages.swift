@@ -22,14 +22,14 @@ struct MidiMapOptions: View {
                 ForEach(items) { o in MenuItem(title: o.label, current: o.current) { choose(o) } }
             }
         } else {
-            VStack(alignment: .leading, spacing: 0) {
+            verticalStack(alignment: .leading, spacing: 0) {
                 ForEach(items) { o in row(o) }
             }
         }
     }
 
     private func row(_ o: MidiOption) -> some View {
-        HStack(spacing: 8) {
+        horizontalStack(spacing: 8) {
             Text(o.label).font(.system(size: 13, weight: .semibold)).foregroundStyle(o.current ? theme.accentText : theme.text)
             Spacer(minLength: 8)
             Text(o.hint).font(.system(size: 11)).foregroundStyle(theme.dim).lineLimit(1)
@@ -165,7 +165,7 @@ struct MidiRangeEditor: View {
     @State private var end: Int? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        verticalStack(alignment: .leading, spacing: 8) {
             GeometryReader { geo in
                 Canvas { ctx, size in draw(ctx, size) }
                     .contentShape(Rectangle())
@@ -174,7 +174,7 @@ struct MidiRangeEditor: View {
             .frame(height: 150)
             Text("Min \(pct(m.min))% · Max \(pct(m.max))%" + (m.min > m.max ? " · inverted" : ""))
                 .font(.system(size: 12)).foregroundStyle(theme.dim)
-            HStack(spacing: 4) {
+            horizontalStack(spacing: 4) {
                 MenuItem(title: "Invert") {
                     let a: Double = m.min
                     let b: Double = m.max

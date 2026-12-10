@@ -26,7 +26,7 @@ struct RootView: View {
             let lowerH: CGFloat = 3 * units.unit + 2 * Layout.gap
             let piano: CGFloat = lowerH - Layout.trackHeight - Layout.seqHeight - 2 * Layout.gap
             let layout: Layout = Layout(width: geo.size.width - 24, piano: piano)
-            ZStack(alignment: .topLeading) {
+            layerStack(alignment: .topLeading) {
                 theme.bg.ignoresSafeArea()
                 screen(layout, lowerH, units.bar, geo.size.height)
                 arrangeMeter(geo.size.height)
@@ -153,9 +153,9 @@ struct RootView: View {
         // Пианоролл из аранжировщика — внутри окна аранжировщика (arrangeArea), поверх всего.
         let arrange: Bool = model.arrangeView && model.browser == nil
             && (!model.patternView || model.clipCarry?.overArrange == true)
-        return VStack(spacing: Layout.gap) {
+        return verticalStack(spacing: Layout.gap) {
             TopBar(model: model, menuOpen: $menuOpen)
-            ZStack(alignment: .top) {
+            layerStack(alignment: .top) {
                 if !arrange || carrying {
                     AnyView(main(layout, lowerH, h).opacity(arrange ? 0.001 : 1))
                 }
@@ -191,7 +191,7 @@ struct RootView: View {
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("root")).maxY } action: { trackTop = $0 }
                 .onChange(of: rows, initial: true) { _, n in model.gridRowsShown = n })
         }
-        return AnyView(VStack(spacing: Layout.gap) {
+        return AnyView(verticalStack(spacing: Layout.gap) {
             center(layout).frame(height: centerH)
             lower(layout).frame(height: lowerH)
         }
@@ -213,7 +213,7 @@ struct RootView: View {
     private func arrangeWindow(_ layout: Layout, _ lowerH: CGFloat, _ bar: CGFloat, roll: Bool) -> some View {
         let steps: Bool = !model.project.arrange.hideSteps
         return measuredView { g in
-            ZStack(alignment: .topLeading) {
+            layerStack(alignment: .topLeading) {
                 ArrangeWindow(model: model)
                     .frame(height: max(0, g.size.height - bar - Layout.barGap))
                     .offset(y: bar + Layout.barGap)
@@ -243,7 +243,7 @@ struct RootView: View {
 
     /// Строка дорожек, секвенсор и клавиатура.
     private func lower(_ layout: Layout) -> some View {
-        VStack(spacing: Layout.gap) {
+        verticalStack(spacing: Layout.gap) {
             TrackRow(model: model, layout: layout)
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("root")).minY } action: { trackTop = $0 }
             SequencerRow(model: model)
@@ -343,7 +343,7 @@ extension RootView {
     /// Меню звука — на месте левой колонки; тап мимо — закрыть.
     func soundMenu(_ m: SoundMenuState) -> some View {
         let r: CGRect = model.leftFrame
-        return ZStack(alignment: .topLeading) {
+        return layerStack(alignment: .topLeading) {
             Color.black.opacity(0.001)
                 .ignoresSafeArea()
                 .onTapGesture { model.soundMenu = nil }
@@ -362,7 +362,7 @@ extension RootView {
         let below: CGFloat = menu.y - 2
         let dy: CGFloat = below + PageMenu.height <= menu.maxY + 4 ? below : -4
         let x: CGFloat = r.midX - PageMenu.width / 2
-        return ZStack(alignment: .topLeading) {
+        return layerStack(alignment: .topLeading) {
             Color.black.opacity(0.001)
                 .ignoresSafeArea()
                 .onTapGesture { model.pageMenu = nil }
@@ -427,7 +427,7 @@ struct MainMenu: View {
     }
 
     private var mainItems: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        verticalStack(alignment: .leading, spacing: 6) {
             MenuHead(title: "PROJECT")
             MenuItem(title: "PROJECTS") { page = .projects }
             Divider().overlay(theme.line).padding(.vertical, 8)
@@ -454,7 +454,7 @@ struct WithMeter: View {
     }
 
     var body: some View {
-        HStack(spacing: Layout.gap) {
+        horizontalStack(spacing: Layout.gap) {
             content
             MeterColumn(model: model)
         }
@@ -466,7 +466,7 @@ struct MainCenter: View {
     let model: AppModel
 
     var body: some View {
-        HStack(spacing: Layout.gap) {
+        horizontalStack(spacing: Layout.gap) {
             LeftColumn(model: model).frame(width: Layout.leftColumn)
             KnobGrid(model: model)
             RightColumn(model: model).frame(width: Layout.leftColumn)

@@ -9,10 +9,10 @@ struct TrackMidiPage: View {
 
     var body: some View {
         let m: TrackMidi = model.track.midi
-        return VStack(alignment: .leading, spacing: 6) {
+        return verticalStack(alignment: .leading, spacing: 6) {
             MenuBackHeader(title: "MIDI · \(model.track.name)", caps: false, back: back)
             MenuScroll {
-                VStack(alignment: .leading, spacing: 8) {
+                verticalStack(alignment: .leading, spacing: 8) {
                     MenuHead(title: "MIDI IN")
                     FieldLabel(title: "DEVICE")
                     inDevices(m)
@@ -43,7 +43,7 @@ struct TrackMidiPage: View {
     /// ALL INPUTS, устройства, NONE; выбранное, но отключённое — серым.
     private func inDevices(_ m: TrackMidi) -> some View {
         let inputs: [MidiEndpoint] = model.midi.inputs
-        return VStack(alignment: .leading, spacing: 4) {
+        return verticalStack(alignment: .leading, spacing: 4) {
             MenuItem(title: "ALL INPUTS", current: m.inOn && m.inDevice == nil) { setIn(nil, on: true) }
             ForEach(inputs) { d in
                 MenuItem(title: d.name, current: m.inOn && m.inDevice == d.id) { setIn(d.id, on: true) }

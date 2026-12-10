@@ -14,9 +14,9 @@ struct SequencerRow: View {
         let pages: ClosedRange<Int> = model.viewPages
         let look: SeqLook = SeqLook(pages: pages.count)
         return measuredView { geo in
-            HStack(spacing: look.pageGap) {
+            horizontalStack(spacing: look.pageGap) {
                 ForEach(pages, id: \.self) { page in
-                    HStack(spacing: look.gap) {
+                    horizontalStack(spacing: look.gap) {
                         ForEach(0..<Params.stepsPerPage, id: \.self) { col in
                             StepCell(model: model, page: page, col: col, look: look)
                                 .midiMarks(model, page == pages.lowerBound ? [.button("STEP \(col + 1)")] : [])
@@ -204,7 +204,7 @@ struct StepFace: View, Equatable {
     }
 
     var body: some View {
-        ZStack(alignment: .trailing) {
+        layerStack(alignment: .trailing) {
             RoundedRectangle(cornerRadius: look.pages > 2 ? 2 : 4)
                 .fill(info.fill(theme))
                 .overlay(noteLabel(info))
@@ -235,7 +235,7 @@ struct StepFace: View, Equatable {
     private func lockDot(_ info: StepInfo) -> some View {
         // Остальные p-lock — жёлтая точка, 4-го столбца (Pan, Chance, Ratchet, Velocity; Duck, ENV) — оранжевая рядом.
         if info.manualLock || info.col4Lock {
-            HStack(spacing: look.dot * 0.5) {
+            horizontalStack(spacing: look.dot * 0.5) {
                 if info.manualLock { Circle().fill(theme.accent).frame(width: look.dot, height: look.dot) }
                 if info.col4Lock { Circle().fill(theme.gr).frame(width: look.dot, height: look.dot) }
             }

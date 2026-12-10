@@ -5,7 +5,7 @@ import SwiftUI
 enum ArpMenuSection {
     @ViewBuilder
     static func view(_ model: AppModel) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        verticalStack(alignment: .leading, spacing: 6) {
             MenuHead(title: "ARP")
             ArpGateSlider(model: model)
         }
@@ -20,8 +20,8 @@ struct ArpGateSlider: View {
         let g: Double = model.track.arp.gate
         let pct: Int = Int((g * 100).rounded())
         let n: Double = (g - Arp.gateMin) / (1 - Arp.gateMin)
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack {
+        return verticalStack(alignment: .leading, spacing: 6) {
+            horizontalStack {
                 Text("GATE").font(.system(size: 13, weight: .bold)).foregroundStyle(theme.text)
                 Spacer()
                 Text("\(pct)%").font(.system(size: 13, weight: .bold)).monospacedDigit().foregroundStyle(theme.text)

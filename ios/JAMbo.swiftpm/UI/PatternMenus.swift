@@ -7,7 +7,7 @@ struct PatternMenus: View {
     let geometry: GridGeometry
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
+        layerStack(alignment: .topLeading) {
             if let m = model.cellMenu {
                 dismiss { model.cellMenu = nil }
                 CellMenu(model: model, state: m).offset(cellOffset(m.anchor))
@@ -201,7 +201,7 @@ struct MenuChoiceRow: View {
     let items: [MenuChoice]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        verticalStack(alignment: .leading, spacing: 8) {
             FieldLabel(title: label)
             MenuChoiceButtons(items: items)
         }
@@ -221,7 +221,7 @@ struct MenuChoiceButtons: View {
     var spacing: CGFloat = 4
 
     var body: some View {
-        HStack(spacing: spacing) {
+        horizontalStack(spacing: spacing) {
             menuChoiceItems(items)
         }
     }
@@ -233,7 +233,7 @@ struct MenuChoiceColumn: View {
     var spacing: CGFloat = 6
 
     var body: some View {
-        VStack(spacing: spacing) {
+        verticalStack(spacing: spacing) {
             menuChoiceItems(items)
         }
     }
@@ -267,7 +267,7 @@ struct CellMenu: View {
             MenuChoice(title: "DELETE", enabled: filled || group, red: true, current: false,
                        action: run { if group { m.deleteSelection(sel, rows: false) } else { m.deleteClip(c) } }),
         ]
-        return VStack(spacing: 6) {
+        return verticalStack(spacing: 6) {
             MenuItem(title: "TO ARRANGE", enabled: arrange) {
                 m.cellMenu = nil
                 m.clipToArrange(c)
@@ -291,7 +291,7 @@ struct RowMenu: View {
     @State private var loaded: Bool = false
 
     var body: some View {
-        VStack(spacing: 6) {
+        verticalStack(spacing: 6) {
             TextField("name", text: $name)
                 .font(.system(size: 16))
                 .padding(.horizontal, 10)
@@ -321,7 +321,7 @@ struct RowMenu: View {
     }
 
     private var repeatsRow: some View {
-        HStack(spacing: 6) {
+        horizontalStack(spacing: 6) {
             Text("REPEATS").font(.system(size: 10)).tracking(0.8).foregroundStyle(theme.dim).frame(maxWidth: .infinity, alignment: .leading)
             MenuItem(title: "−") { reps = max(1, reps - 1) }.frame(width: 44)
             Text("×\(reps)").font(.system(size: 17)).monospacedDigit().foregroundStyle(theme.text).frame(width: 44)
@@ -371,7 +371,7 @@ enum GridMenu {
         let p: Project = model.project
         let start: Int = min(p.arrStart, p.visibleRows - 1)
         return MenuScroll {
-            VStack(alignment: .leading, spacing: 6) {
+            verticalStack(alignment: .leading, spacing: 6) {
                 title("START FROM ROW")
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 6) {
                     ForEach(0..<p.visibleRows, id: \.self) { k in

@@ -8,10 +8,10 @@ struct SongExportPage: View {
 
     var body: some View {
         let st: SongExportState = model.songExport
-        return VStack(alignment: .leading, spacing: 8) {
+        return verticalStack(alignment: .leading, spacing: 8) {
             MenuBackHeader(title: "EXPORT SONG", back: back)
             MenuScroll {
-                VStack(alignment: .leading, spacing: 8) {
+                verticalStack(alignment: .leading, spacing: 8) {
                     options.disabled(st.running).opacity(st.running ? 0.4 : 1)
                     SettingsNote(text: lengthText)
                     if st.running { running(st) } else { start }
@@ -84,9 +84,9 @@ struct SongExportPage: View {
     }
 
     private func running(_ st: SongExportState) -> some View {
-        HStack(spacing: 8) {
+        horizontalStack(spacing: 8) {
             GeometryReader { g in
-                ZStack(alignment: .leading) {
+                layerStack(alignment: .leading) {
                     RoundedRectangle(cornerRadius: 3).fill(theme.meterTrack)
                     RoundedRectangle(cornerRadius: 3).fill(theme.accent).frame(width: g.size.width * CGFloat(st.progress))
                 }

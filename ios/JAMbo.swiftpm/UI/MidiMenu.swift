@@ -51,7 +51,7 @@ struct MidiMenuPage: View {
         let back: () -> Void = self.back
         let title: String = dev ?? (devices ? "DEVICES" : "MIDI")
         let rows: [FormRow] = dev.map { deviceRows($0) } ?? (devices ? deviceList : general)
-        return VStack(alignment: .leading, spacing: 8) {
+        return verticalStack(alignment: .leading, spacing: 8) {
             MenuBackHeader(title: title, caps: dev == nil) {
                 if dev != nil {
                     m.midiLearn.device = nil
@@ -126,7 +126,7 @@ struct MidiMenuPage: View {
             r.delIcon = "arrow.counterclockwise"
             r.delTint = d.modified ? Color(hex: 0x8e8e93) : theme.meterTrack
         }
-        return AnyView(HStack(spacing: 8) {
+        return AnyView(horizontalStack(spacing: 8) {
             Toggle("", isOn: Binding(get: { d.on }, set: { m.setDeviceOn(d.name, $0) }))
                 .labelsHidden()
                 .tint(theme.accent)
@@ -182,7 +182,7 @@ struct MidiDeviceList: View {
     let pick: (Int32?) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        verticalStack(alignment: .leading, spacing: 4) {
             MenuItem(title: none, current: current == nil) { pick(nil) }
             ForEach(devices) { d in
                 MenuItem(title: d.name, current: current == d.id) { pick(d.id) }
@@ -203,8 +203,8 @@ struct MidiMapRow: View {
     let remove: () -> Void
 
     var body: some View {
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
+        horizontalStack(spacing: 8) {
+            verticalStack(alignment: .leading, spacing: 2) {
                 Text(mapping.src.label + (device.isEmpty ? "" : "  ·  " + device)).font(.system(size: 12, weight: .bold)).foregroundStyle(theme.text)
                     .lineLimit(1)
                 Text(detail).font(.system(size: 11)).foregroundStyle(theme.dim).lineLimit(1)

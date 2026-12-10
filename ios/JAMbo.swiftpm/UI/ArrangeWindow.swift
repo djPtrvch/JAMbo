@@ -9,9 +9,9 @@ struct ArrangeWindow: View {
 
     var body: some View {
         measuredView { geo in
-            ZStack(alignment: .topLeading) {
+            layerStack(alignment: .topLeading) {
                 // Заголовки вплотную к таймлайну (решение пользователя: без зазора).
-                HStack(spacing: 0) {
+                horizontalStack(spacing: 0) {
                     ArrHeaders(model: model).frame(width: ArrMetrics.headerW)
                     ArrTimeline(model: model, lift: $lift)
                     // Измеритель справа с регулятором — выбранной дорожки: на месте измерителя окна дорожки (RootView);
@@ -23,7 +23,7 @@ struct ArrangeWindow: View {
                     }
                 }
                 // Слева от линейки: время; при строке REF — A/B (S15g).
-                HStack(spacing: 0) {
+                horizontalStack(spacing: 0) {
                     ArrTotalTime(model: model)
                     if model.arrRefShown { ArrABSwitch(model: model).padding(.vertical, 5).padding(.trailing, 6) }
                 }
@@ -73,7 +73,7 @@ struct ArrABSwitch: View {
 
     var body: some View {
         let b: Bool = model.arrRefB
-        return HStack(spacing: 0) {
+        return horizontalStack(spacing: 0) {
             letter("A", !b)
             letter("B", b)
                 // Референс мимо монитор-цепочки (Headphone Monitor) — RAW.
@@ -272,7 +272,7 @@ struct ArrTimeline: View {
         return AnyView(measuredView { geo in
             let m = ArrMetrics(size: geo.size, port: port, tracks: p.tracks.count, end: model.arrViewEnd, expanded: model.settings.arrangeExpanded,
                            inset: model.arrInset, ref: model.arrRefShown)
-            ZStack(alignment: .topLeading) {
+            layerStack(alignment: .topLeading) {
                 Canvas { ctx, size in
                     // Левые углы прямые (к заголовкам дорожек), правые скруглены — решение пользователя.
                     var c = ctx

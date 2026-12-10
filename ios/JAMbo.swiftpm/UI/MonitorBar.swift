@@ -24,7 +24,7 @@ struct MonitorBar: View {
             AnyView(HeadButton(model: m)),
         ]
         let slots: [EqSlot] = MonitorBar.slots(width: width, barX: barX, top: m.topFrames)
-        return ZStack(alignment: .topLeading) {
+        return layerStack(alignment: .topLeading) {
             ForEach(items.indices, id: \.self) { i in
                 items[i].frame(width: slots[i].w, height: m.barH).offset(x: slots[i].x)
             }
@@ -94,7 +94,7 @@ struct MonitorBypass: View {
 
     var body: some View {
         let m: AppModel = model
-        return VStack(spacing: 0) {
+        return verticalStack(spacing: 0) {
             half("BYPASS\nPHONES", m.bypassCorrShown, true)
             Rectangle().fill(theme.line).frame(height: 1)
             half("BYPASS\nSPACE", m.bypassSpaceShown, false)
@@ -151,7 +151,7 @@ struct MonitorLevel: View {
     var body: some View {
         let v: Double = model.monitorComp
         let t: String = abs(v) < 0.05 ? "0.0 dB" : String(format: "%+.1f dB", v)
-        return VStack(alignment: .leading, spacing: 0) {
+        return verticalStack(alignment: .leading, spacing: 0) {
             Text("LEVEL").font(.system(size: 9)).tracking(0.8).foregroundStyle(theme.dim)
             Text(t).font(.system(size: 16)).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(theme.text)
         }
@@ -167,7 +167,7 @@ struct CurveSwitch: View {
 
     var body: some View {
         let c: Bool = model.monitor.editCorrect
-        return HStack(spacing: 0) {
+        return horizontalStack(spacing: 0) {
             half("PHONE\nCURVE", !c, false)
             Rectangle().fill(theme.line).frame(width: 1)
             half("CORRECT\nCURVE", c, true)
@@ -203,9 +203,9 @@ struct TranslationMenu: View {
         let hd: Bool = m.translationMenuHeads
         let names: [String] = hd ? m.roomHeads : m.translations.map { $0.name }
         let cur: String = hd ? (m.roomInfo?.headName ?? "") : (m.translationPreset?.name ?? "Off")
-        return ZStack(alignment: .topLeading) {
+        return layerStack(alignment: .topLeading) {
             Color.black.opacity(0.001).ignoresSafeArea().onTapGesture { m.translationMenu = nil }
-            VStack(alignment: .leading, spacing: 6) {
+            verticalStack(alignment: .leading, spacing: 6) {
                 Text(hd ? "HEAD" : "SPACE").font(.system(size: 12, weight: .bold)).tracking(1.2)
                     .foregroundStyle(theme.text)
                 Text(hd ? "SWIPE IMPORTED LEFT TO DELETE" : "HOLD TO SAVE").font(.system(size: 9)).foregroundStyle(theme.dim)
@@ -226,7 +226,7 @@ struct TranslationMenu: View {
     /// Пункты: SPACE — SpaceItem; HEAD — головы сборки SpaceItem, из пакетов — SwipeRow (свайп влево — корзина), последним
     /// — IMPORT….
     private func items(_ m: AppModel, _ names: [String], _ cur: String, _ hd: Bool) -> some View {
-        VStack(spacing: 6) {
+        verticalStack(spacing: 6) {
             ForEach(names.indices, id: \.self) { i in
                 let n: String = names[i]
                 if hd && m.headImported(n) {

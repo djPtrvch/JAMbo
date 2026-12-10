@@ -14,7 +14,7 @@ struct ArrMenus: View {
 
     var body: some View {
         if let m = model.arrMenu {
-            ZStack(alignment: .topLeading) {
+            layerStack(alignment: .topLeading) {
                 Color.black.opacity(0.001)
                     .frame(width: size.width, height: size.height)
                     .onTapGesture { model.arrMenu = nil }
@@ -183,7 +183,7 @@ struct ArrTrackMenu: View {
         let cur: Int = track < model.project.tracks.count ? model.project.tracks[track].color : ArrPalette.defaultColor
         let m: AppModel = model
         let t: Int = track
-        return VStack(spacing: 6) {
+        return verticalStack(spacing: 6) {
             MenuChoiceColumn(items: [
                 MenuChoice(title: "COPY", current: false) { m.arrMenu = nil; m.arrCopyTrack(t) },
                 MenuChoice(title: "PASTE", enabled: m.arrTrackClipboard != nil, current: false) { m.arrMenu = nil; m.arrPasteTrack(t) },
@@ -238,7 +238,7 @@ struct ArrInsertMenu: View {
     var body: some View {
         let clips: [Int] = model.arrClips(track)
         return MenuScroll {
-            VStack(spacing: 6) {
+            verticalStack(spacing: 6) {
                 ForEach(clips, id: \.self) { k in
                     MenuItem(title: model.arrClipName(k)) {
                         model.arrMenu = nil
@@ -265,7 +265,7 @@ struct ArrMarkerWindow: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        VStack(spacing: 6) {
+        verticalStack(spacing: 6) {
             TextField("name", text: $name)
                 .font(.system(size: 16))
                 .focused($focused)
@@ -330,7 +330,7 @@ struct ArrGridMenu: View {
 
     var body: some View {
         let a: Arrangement = model.project.arrange
-        return VStack(alignment: .leading, spacing: 6) {
+        return verticalStack(alignment: .leading, spacing: 6) {
             FieldLabel(title: "GRID")
             MenuChoiceButtons(items: (0..<ArrGrid.names.count).map { (k: Int) -> MenuChoice in
                 MenuChoice(title: ArrGrid.names[k], current: a.grid == k) { model.setArrGrid(k) }

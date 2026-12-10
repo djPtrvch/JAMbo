@@ -7,8 +7,8 @@ struct KeyboardPanel: View {
     let layout: Layout
 
     var body: some View {
-        HStack(spacing: Layout.stepGap) {
-            VStack(spacing: Layout.gap) {
+        horizontalStack(spacing: Layout.stepGap) {
+            verticalStack(spacing: Layout.gap) {
                 ChordButton(model: model).frame(height: layout.keyHeight(model.project.scale)).midiTarget(model, "CHORD")
                 BurgerButton { model.pianoMenuOpen.toggle() }.frame(maxHeight: .infinity)
             }
@@ -36,7 +36,7 @@ struct KeyRow: View {
         let shown: Set<Int> = model.shownNotes
         let lit: Set<Int> = model.pressedNotes.union(model.playingNotes).union(model.heldNotes)
         return measuredView { geo in
-            HStack(spacing: KeyRow.gap) {
+            horizontalStack(spacing: KeyRow.gap) {
                 ForEach(0..<count, id: \.self) { k in
                     key(k, shown: shown, lit: lit).midiMarks(model, [.button("KEY \(k + 1)")])
                 }
@@ -118,7 +118,7 @@ struct ChordButton: View {
         let k: Int = min(names.count - 1, max(0, model.chordTypeIndex))
         let word: String = model.chordWord
         let sub: String = !model.arpMode && model.styleTrack ? model.drumGrooveName : names[k]
-        return VStack(spacing: 2) {
+        return verticalStack(spacing: 2) {
             Text(word).font(.system(size: 12, weight: .semibold)).tracking(1)
             // Ударная дорожка с выключенным SETTINGS → RANDOM → DRUMS: стиля нет, слово остаётся на месте.
             Text(sub).font(.system(size: 10)).opacity(!model.arpMode && model.drumTrack && !model.settings.randomDrums ? 0 : 1)
@@ -143,7 +143,7 @@ struct OctavePair: View {
 
     var body: some View {
         measuredView { geo in
-            VStack(spacing: Layout.stepGap) {
+            verticalStack(spacing: Layout.stepGap) {
                 OctaveButton(title: "▲", lit: model.captureFlash).midiTarget(model, "OCTAVE ▲")
                 OctaveButton(title: "▼", lit: model.captureFlash).midiTarget(model, "OCTAVE ▼")
             }

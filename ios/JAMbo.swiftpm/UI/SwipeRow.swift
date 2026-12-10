@@ -50,7 +50,7 @@ struct SwipeRow: View {
     }
 
     var body: some View {
-        ZStack(alignment: .trailing) {
+        layerStack(alignment: .trailing) {
             actions.opacity(offset < -1 ? 1 : 0)
             label
                 .padding(.trailing, max(0, -offset))
@@ -69,8 +69,8 @@ struct SwipeRow: View {
     }
 
     private var label: some View {
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
+        horizontalStack(spacing: 8) {
+            verticalStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.system(size: 13, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
                 if let s = subtitle {
                     Text(s).font(.system(size: 12)).lineLimit(1)
@@ -98,7 +98,7 @@ struct SwipeRow: View {
         if let e = export { items.append(("square.and.arrow.up", Color(hex: 0x8e8e93), e)) }
         if let r = rename { items.append(("pencil", Color(hex: 0x8e8e93), r)) }
         items.append((delIcon, delTint ?? theme.rec, delete))
-        return HStack(spacing: 4) {
+        return horizontalStack(spacing: 4) {
             ForEach(items.indices, id: \.self) { k in
                 icon(items[k].0, items[k].1) {
                     close()

@@ -19,7 +19,7 @@ struct KnobGrid: View {
 
     var body: some View {
         measuredView { geo in
-            ZStack(alignment: .topLeading) {
+            layerStack(alignment: .topLeading) {
                 cells(geo.size)
                     .contentShape(Rectangle())
                     .gesture(touches(size: geo.size))
@@ -30,9 +30,9 @@ struct KnobGrid: View {
 
     private func cells(_ size: CGSize) -> some View {
         let mix: Bool = model.channel == .mix
-        return VStack(spacing: KnobGrid.spacing) {
+        return verticalStack(spacing: KnobGrid.spacing) {
             ForEach(0..<4, id: \.self) { row in
-                HStack(spacing: KnobGrid.spacing) {
+                horizontalStack(spacing: KnobGrid.spacing) {
                     ForEach(0..<4, id: \.self) { col in
                         let k: Int = row * 4 + col
                         if mix {
@@ -337,8 +337,8 @@ struct KnobView: View, Equatable {
     }
 
     var body: some View {
-        VStack(spacing: 2) {
-            ZStack {
+        verticalStack(spacing: 2) {
+            layerStack {
                 Canvas { ctx, size in draw(ctx, size) }
                 valueText
             }

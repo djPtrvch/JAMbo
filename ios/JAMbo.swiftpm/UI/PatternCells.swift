@@ -26,7 +26,7 @@ struct ClipCellView: View {
         if selected { outline = theme.text }
         if target { outline = theme.accent }
         if denied { outline = theme.rec }
-        return ZStack(alignment: .bottomLeading) {
+        return layerStack(alignment: .bottomLeading) {
             if let t = t, filled { ClipThumb(cells: ClipThumb.rows(t, cell.row)).padding(.horizontal, 6).padding(.top, 5).padding(.bottom, 7) }
             if active && model.playing { ProgressBar(fraction: progress(t)) }
             // Клип тянут на пустую ячейку — загорается «+» (встанет новый клип).
@@ -149,8 +149,8 @@ struct SceneCellView: View {
         let reps: Int = p.scenes[row].repeats
         let pass: (n: Int, frac: CGFloat) = passInfo()
         let badge: String = playing ? (p.rowLoop ? "∞" : "\(min(pass.n + 1, reps))/\(reps)") : "×\(reps)"
-        return ZStack(alignment: .bottomLeading) {
-            VStack(spacing: 2) {
+        return layerStack(alignment: .bottomLeading) {
+            verticalStack(spacing: 2) {
                 Text(p.sceneName(row)).font(.system(size: 12, weight: .semibold)).lineLimit(1)
                     .foregroundStyle(filled ? theme.text : theme.off)
                 Text(badge).font(.system(size: 10)).monospacedDigit().foregroundStyle(theme.dim)

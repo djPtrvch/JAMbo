@@ -29,14 +29,14 @@ struct SoundMenu: View {
 
     private var engines: some View {
         let steps: Bool = !state.steps.isEmpty
-        return VStack(alignment: .leading, spacing: 6) {
+        return verticalStack(alignment: .leading, spacing: 6) {
             if steps {
                 Text("STEP " + state.steps.map { String($0 + 1) }.joined(separator: ", "))
                     .font(.system(size: 10, weight: .bold)).tracking(0.4).foregroundStyle(theme.dim)
                     .lineLimit(1).minimumScaleFactor(0.7)
                     .frame(maxWidth: .infinity)
             }
-            HStack(alignment: .top, spacing: 4) {
+            horizontalStack(alignment: .top, spacing: 4) {
                 column("DRUMS", SynthEngines.drums, sampler: true, steps: steps)
                 column("SYNTH", SynthEngines.synths, sampler: false, steps: steps)
             }
@@ -58,7 +58,7 @@ struct SoundMenu: View {
     /// ids — номера движков колонки (имена — из таблицы движков).
     private func column(_ name: String, _ ids: [Int], sampler: Bool, steps: Bool) -> some View {
         let engine: Int = SynthKey.engine(model.track.sample) ?? -1
-        return VStack(spacing: 4) {
+        return verticalStack(spacing: 4) {
             title(name)
             ForEach(ids, id: \.self) { id in
                 let label: String = SynthEngines.engine(id)?.name ?? "?"
@@ -92,7 +92,7 @@ struct SoundMenu: View {
 
     private func loadGroup(_ steps: Bool) -> some View {
         let hasSample: Bool = !model.track.sample.isEmpty && SynthKey.engine(model.track.sample) == nil
-        return VStack(spacing: 4) {
+        return verticalStack(spacing: 4) {
             MenuChoiceButtons(items: [
                 MenuChoice(title: "LOAD", current: !steps && hasSample) {
                     let s = state.steps

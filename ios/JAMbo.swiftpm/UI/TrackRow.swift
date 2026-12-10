@@ -6,7 +6,7 @@ struct TrackRow: View {
     let layout: Layout
 
     var body: some View {
-        HStack(spacing: Layout.gap) {
+        horizontalStack(spacing: Layout.gap) {
             ChannelCell(model: model, title: "MIX", channel: .mix).frame(width: layout.step).midiTarget(model, "MIX")
             ForEach(0..<model.project.tracks.count, id: \.self) { i in
                 TrackCell(model: model, index: i).midiTarget(model, "T\(i + 1)")
@@ -91,7 +91,7 @@ struct TrackCell: View {
 
     /// Жёлтая точка: параметры дорожки меняли в режиме MORPH; красная мигающая — пишется стем (жёлтая — правее).
     private func morphDot(_ t: Track) -> some View {
-        HStack(spacing: 4) {
+        horizontalStack(spacing: 4) {
             StemRecDot(model: model, channel: index)
             if t.morphEdited {
                 Circle().fill(theme.accent).frame(width: 6, height: 6).padding(.leading, 7).padding(.top, 6)
@@ -139,7 +139,7 @@ struct TrackFace: View, Equatable {
     var body: some View {
         // выбранная — жёлтый контур, заглушённая — красный (перекрывает выбор) и красная заливка.
         let border: Color = mute ? theme.rec : (selected ? theme.accent : Color.clear)
-        ZStack(alignment: .topTrailing) {
+        layerStack(alignment: .topTrailing) {
             // Выбранная дорожка — имя крупнее и жирнее; невыбранные — как MIX и MST (12, semibold, разрядка); цвет — белый.
             Text(name)
                 .font(.system(size: selected ? 15 : 12, weight: selected ? .heavy : .semibold))

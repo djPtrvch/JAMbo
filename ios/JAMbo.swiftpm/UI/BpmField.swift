@@ -11,8 +11,8 @@ struct BpmField: View {
     @State private var text: String = ""
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            HStack {
+        layerStack(alignment: .bottom) {
+            horizontalStack {
                 Text("BPM").font(.system(size: 11)).tracking(0.9).foregroundStyle(theme.dim)
                 Spacer(minLength: 4)
                 Text(bpmText).font(.system(size: 19)).monospacedDigit().foregroundStyle(theme.text)
@@ -83,7 +83,7 @@ struct PhaseBar: View {
     var body: some View {
         let lit: Int = sync.phaseLit(beat: beat)
         let n: Int = sync.phaseSegments
-        return HStack(spacing: 2) {
+        return horizontalStack(spacing: 2) {
             ForEach(0..<n, id: \.self) { i in
                 Rectangle()
                     .fill(i < lit ? theme.accent : theme.meterTrack)

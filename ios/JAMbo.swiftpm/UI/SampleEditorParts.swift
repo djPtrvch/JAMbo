@@ -30,11 +30,11 @@ struct EditorBar: View {
         let midW: CGFloat = max(0, top.patterns.minX - g - midX)
         // WARP — шириной одной из шести кнопок правки: не меняется со строкой WARP; при ролях куска WARP скрыт.
         let warpW: CGFloat = max(0, (midW - 5 * g) / 6)
-        return HStack(spacing: g) {
+        return horizontalStack(spacing: g) {
             infoText.frame(width: infoW, alignment: .leading)
             playButton.frame(width: w)
             SampleRecButton(model: model).frame(width: w)
-            HStack(spacing: g) {
+            horizontalStack(spacing: g) {
                 // Роли куска (держат флажок нарезки): WARP скрыт, роли — поровну на всё место (7.11).
                 if model.roleFlag == nil || model.editorWarp { warpButton.frame(width: warpW) }
                 if model.editorWarp {
@@ -111,7 +111,7 @@ struct EditorBar: View {
         let scale: CGRect = model.sampleRec.scaleFrame
         // Имя — слева до SCALE верхней панели; от её левого края — кнопки равной ширины (✕ — квадратная).
         let infoW: CGFloat = scale.width > 0 ? max(60, scale.minX - barX - Layout.gap) : 0
-        return HStack(spacing: Layout.gap) {
+        return horizontalStack(spacing: Layout.gap) {
             Text(info)
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(theme.text)

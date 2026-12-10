@@ -57,7 +57,7 @@ struct EqView: View {
 
     /// Строка полей и поле EQ; меню COMPARE — поверх, раскладку не меняет: помещается в поле EQ (кнопки ужимаются).
     private var eqMain: some View {
-        VStack(spacing: Layout.barGap) {
+        verticalStack(spacing: Layout.barGap) {
             // Сверху: BYPASS окна коррекции выше строки (на две строки) — растёт вниз, строка не сдвигается.
             EqBar(model: model, layout: layout, plotFrame: plotFrame) { field in openInput(field) }
                 .frame(height: model.barH, alignment: .top)
@@ -183,7 +183,7 @@ struct EqBar: View {
 
     var body: some View {
         let slots: [EqSlot] = EqBar.slots(width: width, barX: barX, top: model.topFrames, phones: model.phonesShown)
-        return ZStack(alignment: .topLeading) {
+        return layerStack(alignment: .topLeading) {
             name.frame(width: EqBar.nameWidth, height: model.barH)
             ForEach(0..<EqBar.columns, id: \.self) { i in
                 item(i).frame(width: slots[i].w, height: itemHeight(i)).offset(x: slots[i].x)
@@ -421,7 +421,7 @@ struct EqField: View {
     @State private var frame: CGRect = .zero
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        verticalStack(alignment: .leading, spacing: 0) {
             Text(label).font(.system(size: 9)).tracking(0.8).foregroundStyle(theme.dim)
             Text(value).font(.system(size: 16)).lineLimit(1).minimumScaleFactor(0.7)
                 .foregroundStyle(enabled ? theme.text : theme.off)
@@ -531,7 +531,7 @@ struct EqBandMenu: View {
         let below: Bool = bottom <= r.maxY - 8
         let above: CGFloat = max(r.minY + 8, state.anchor.y - 8 - h)
         let y: CGFloat = below ? state.anchor.y + 8 : above
-        return ZStack(alignment: .topLeading) {
+        return layerStack(alignment: .topLeading) {
             Color.black.opacity(0.001).ignoresSafeArea().onTapGesture { model.eqMenu = nil }
             content
                 .padding(6)
@@ -549,7 +549,7 @@ struct EqBandMenu: View {
         let slope: Int = b?.slope ?? -1
         let cols: [GridItem] = Array(repeating: GridItem(.flexible(), spacing: 4), count: 3)
         let off: Bool = !(b?.on ?? true)
-        VStack(spacing: 4) {
+        verticalStack(spacing: 4) {
             // Типы и крутизна — отдельными сетками: id пунктов в одной сетке не повторяются.
             LazyVGrid(columns: cols, spacing: 4) {
                 ForEach(model.eqTypeOrder, id: \.self) { t in
@@ -566,7 +566,7 @@ struct EqBandMenu: View {
                     .frame(height: 44)
                 }
             }
-            HStack(spacing: 4) {
+            horizontalStack(spacing: 4) {
                 MenuItem(title: off ? "ON" : "OFF") { pick { model.toggleEqBand(state.band) } }.frame(height: 44)
                 MenuItem(title: "DELETE", red: true) { pick { model.deleteEqBand(state.band) } }.frame(height: 44)
             }
@@ -588,9 +588,9 @@ struct EqMsMenu: View {
     var body: some View {
         let ms: Int = model.selectedBand?.ms ?? -1
         let k: Int = model.eqBand
-        return ZStack(alignment: .topLeading) {
+        return layerStack(alignment: .topLeading) {
             Color.black.opacity(0.001).ignoresSafeArea().onTapGesture { model.eqMsMenu = nil }
-            VStack(alignment: .leading, spacing: 6) {
+            verticalStack(alignment: .leading, spacing: 6) {
                 Text("CHANNEL").font(.system(size: 12, weight: .bold)).tracking(1.2).foregroundStyle(theme.text)
                 ForEach(0..<EqSpec.msModes.count, id: \.self) { i in
                     MenuItem(title: EqSpec.msModes[i], current: ms == i) {

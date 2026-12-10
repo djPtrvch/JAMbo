@@ -16,9 +16,9 @@ struct EqDynMenu: View {
     var body: some View {
         let dx: CGFloat = model.eqDynShift.width + drag.width
         let dy: CGFloat = model.eqDynShift.height + drag.height
-        return ZStack(alignment: .topLeading) {
+        return layerStack(alignment: .topLeading) {
             Color.black.opacity(0.001).ignoresSafeArea().onTapGesture { model.eqDynMenu = nil }
-            VStack(alignment: .leading, spacing: 6) {
+            verticalStack(alignment: .leading, spacing: 6) {
                 head
                 list
                 fields.frame(height: 52)
@@ -32,10 +32,10 @@ struct EqDynMenu: View {
 
     /// Заголовок — ручка перетаскивания окна (полоски справа), высота 28 для пальца.
     private var head: some View {
-        HStack(spacing: 0) {
+        horizontalStack(spacing: 0) {
             Text("DYNAMIC · SOURCE").font(.system(size: 12, weight: .bold)).tracking(1.2).foregroundStyle(theme.text)
             Spacer(minLength: 8)
-            VStack(spacing: 3) {
+            verticalStack(spacing: 3) {
                 ForEach(0..<3, id: \.self) { _ in
                     RoundedRectangle(cornerRadius: 1).fill(theme.dim).frame(width: 18, height: 2)
                 }
@@ -95,7 +95,7 @@ struct EqDynMenu: View {
         let k: Int = model.eqBand
         let thr: Double = b?.thr ?? EqSpec.dynThrDef
         let range: Double = b?.range ?? EqSpec.dynRangeDef
-        return HStack(spacing: 6) {
+        return horizontalStack(spacing: 6) {
             EqField(label: "THRESHOLD", value: String(format: "%.1f dB", thr), enabled: b != nil, pxPerUnit: 3,
                     get: { ((model.selectedBand?.thr ?? EqSpec.dynThrDef) * 2).rounded() },
                     set: { v in model.setEqDynParams(k, thr: v / 2) },

@@ -34,7 +34,7 @@ struct SampleWindow: View {
 
     /// Поверх превью — картинка FX, пока регулируют ручку FX (появляется и гаснет за 0,2 с).
     private var trackView: some View {
-        ZStack {
+        layerStack {
             preview
             if model.fxPicture {
                 FxPreview(model: model)
@@ -60,12 +60,12 @@ struct SampleWindow: View {
         let key: String = model.shownSound
         let data: SampleData? = model.sample(key)
         let _ = model.samplesVersion
-        return VStack(alignment: .leading, spacing: 4) {
+        return verticalStack(alignment: .leading, spacing: 4) {
             SoundTitle(main: key.isEmpty ? "No sample" : model.sampleName(key), detail: nil)
                 .padding(.top, 6)
             // Три одинаковых промежутка (над волной, между волной и нотой, под нотой): волна ровно посередине
             // между заголовком и нотой.
-            VStack(alignment: .leading, spacing: 0) {
+            verticalStack(alignment: .leading, spacing: 0) {
                 Spacer(minLength: 8)
                 WaveStrip(model: model, key: key, data: data, cache: cache)
                     .frame(maxWidth: .infinity, maxHeight: 144)
@@ -325,7 +325,7 @@ struct WaveStrip: View {
     /// Волна и затемнение Start/End рисуются только при их изменении; каждый кадр — лишь полосы воспроизведения,
     /// пока звучат голоса (S14c: вся волна перерисовывалась 60 раз в секунду всю игру).
     var body: some View {
-        ZStack {
+        layerStack {
             wave
             GeometryReader { geo in
                 FrameTimeline(fps: 60, paused: model.headCount == 0) { _ in
@@ -348,7 +348,7 @@ struct WaveStrip: View {
     private func heads(_ size: CGSize) -> some View {
         let heads = model.playheads(track: model.selectedTrack, key: key)
         let accent: Color = theme.accent
-        return ZStack(alignment: .topLeading) {
+        return layerStack(alignment: .topLeading) {
             ForEach(0..<heads.count, id: \.self) { i in
                 Rectangle().fill(accent.opacity(heads[i].a))
                     .frame(width: 2, height: size.height)

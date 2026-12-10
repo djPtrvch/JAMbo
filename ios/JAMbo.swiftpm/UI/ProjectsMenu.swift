@@ -49,7 +49,7 @@ struct ProjectsPage: View {
     }
 
     private var projectsMain: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        verticalStack(alignment: .leading, spacing: 8) {
             header
             actions
             MenuHead(title: "PROJECTS")
@@ -65,7 +65,7 @@ struct ProjectsPage: View {
 
     /// Три ряда: NEW, SAVE, SAVE AS; EXPORT, IMPORT; EXPORT SONG.
     private var actions: some View {
-        VStack(spacing: 4) {
+        verticalStack(spacing: 4) {
             MenuChoiceButtons(items: [
                 MenuChoice(title: "NEW", current: false) {
                     close()
@@ -119,7 +119,7 @@ struct ProjectsPage: View {
 
     private var rows: some View {
         let items: [ProjectInfo] = model.projectList
-        return VStack(spacing: 4) {
+        return verticalStack(spacing: 4) {
             ForEach(items, id: \.id) { info in
                 row(info).id("\(info.id)#\(info.name)#\(info.updated)")
             }
@@ -156,7 +156,7 @@ struct ProjectsPage: View {
     @ViewBuilder
     private var openPanel: some View {
         if let info = opening {
-            ZStack {
+            layerStack {
                 Color.black.opacity(0.35).onTapGesture { opening = nil }
                 OpenProjectPanel(text: openText(info), load: {
                     opening = nil
@@ -262,7 +262,7 @@ struct OpenProjectPanel: View {
     let importRows: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        verticalStack(alignment: .leading, spacing: 8) {
             Text(text).font(.system(size: 14)).foregroundStyle(theme.text).padding(.horizontal, 6).padding(.top, 4)
             MenuChoiceButtons(items: [
                 MenuChoice(title: "LOAD", current: false, action: load),

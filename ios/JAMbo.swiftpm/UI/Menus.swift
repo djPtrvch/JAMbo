@@ -16,7 +16,7 @@ struct DragField: View {
     @State private var frame: CGRect = .zero
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        verticalStack(alignment: .leading, spacing: 0) {
             Text(label).font(.system(size: 9)).tracking(0.8).foregroundStyle(theme.dim)
             Text(value).font(.system(size: 15)).lineLimit(1).foregroundStyle(theme.text)
         }
@@ -62,7 +62,7 @@ struct ChoiceMenu: View {
         let x: CGFloat = min(max(8, state.anchor.minX), screen.width - width - 8)
         let below: Bool = state.anchor.maxY + 6 + height < screen.height
         let y: CGFloat = below ? state.anchor.maxY + 6 : max(8, state.anchor.minY - 6 - height)
-        return ZStack(alignment: .topLeading) {
+        return layerStack(alignment: .topLeading) {
             Color.black.opacity(0.001).ignoresSafeArea().onTapGesture { model.choice = nil }
             grid
                 .padding(6)
@@ -106,7 +106,7 @@ struct PianoMenu: View {
         let top: CGFloat = tracks.height > 0 ? tracks.minY : screen.height * 0.4
         let room: CGFloat = max(160, low - top - 20)
         let h: CGFloat = contentH > 0 ? min(contentH, room) : room
-        return ZStack(alignment: .bottomLeading) {
+        return layerStack(alignment: .bottomLeading) {
             Color.black.opacity(0.001).ignoresSafeArea().onTapGesture { model.pianoMenuOpen = false }
             MenuScroll {
                 content.onGeometryChange(for: CGFloat.self) { g in g.size.height } action: { v in
@@ -124,8 +124,8 @@ struct PianoMenu: View {
     }
 
     private var content: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
+        verticalStack(alignment: .leading, spacing: 8) {
+            horizontalStack(spacing: 6) {
                 InkButton(title: "1 OCTAVE", active: model.settings.pianoOctaves == 1, height: 44) {
                     model.updateSettings { $0.pianoOctaves = 1 }
                 }
@@ -170,7 +170,7 @@ struct ToggleRow: View {
 
     var body: some View {
         Toggle(isOn: Binding(get: { isOn }, set: { change($0) })) {
-            VStack(alignment: .leading, spacing: 2) {
+            verticalStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.system(size: 13, weight: .bold)).foregroundStyle(unavailable == nil ? theme.text : theme.dim)
                 if let u = unavailable { Text(u).font(.system(size: 9)).foregroundStyle(theme.dim) }
             }
@@ -190,8 +190,8 @@ struct SwingSlider: View {
     var body: some View {
         let p: ParamDef = Params.swing
         let v: Double = model.trackSwing
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack {
+        return verticalStack(alignment: .leading, spacing: 6) {
+            horizontalStack {
                 Text("SWING").font(.system(size: 13, weight: .bold)).foregroundStyle(theme.text)
                 Spacer()
                 Text(p.format(v)).font(.system(size: 13, weight: .bold)).monospacedDigit().foregroundStyle(theme.text)
@@ -226,7 +226,7 @@ struct SwingSlider: View {
 
 func menuSliderBar(_ w: CGFloat, _ n: Double) -> some View {
     let x: CGFloat = w * CGFloat(n)
-    return ZStack(alignment: .leading) {
+    return layerStack(alignment: .leading) {
         Capsule().fill(theme.meterTrack).frame(height: 6)
         Capsule().fill(theme.accent).frame(width: max(6, x), height: 6)
         Circle().fill(Color.white).frame(width: 22, height: 22)

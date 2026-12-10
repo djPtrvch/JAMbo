@@ -14,7 +14,7 @@ struct EqPresetsMenu: View {
 
     var body: some View {
         let x: CGFloat = max(8, state.anchor.maxX - EqPresetsMenu.width)
-        return ZStack(alignment: .topLeading) {
+        return layerStack(alignment: .topLeading) {
             Color.black.opacity(0.001).ignoresSafeArea().onTapGesture { model.eqPresetMenu = nil }
             content
                 .menuPanel()
@@ -33,7 +33,7 @@ struct EqPresetsMenu: View {
         let list: [EqPreset] = model.eqBook.list
         let phones: Bool = model.phonesShown
         let saved: Bool = model.defaultSaved == .eq
-        return VStack(alignment: .leading, spacing: 8) {
+        return verticalStack(alignment: .leading, spacing: 8) {
             MenuHead(title: phones ? "PHONE CURVE PRESETS" : "EQ PRESETS")
             MenuItem(title: "SAVE") {
                 model.eqPresetMenu = nil
@@ -67,7 +67,7 @@ struct EqPresetsMenu: View {
     }
 
     private func rows(_ list: [EqPreset]) -> some View {
-        VStack(spacing: 4) {
+        verticalStack(spacing: 4) {
             ForEach(0..<list.count, id: \.self) { k in
                 SwipeRow(title: list[k].name, tap: {
                     if !reorder.tapAllowed { return }

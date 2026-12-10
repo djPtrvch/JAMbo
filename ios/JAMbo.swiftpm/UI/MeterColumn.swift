@@ -21,7 +21,7 @@ struct MeterColumn: View {
     var body: some View {
         let ch: Int = model.meterChannel
         let still: Bool = paused
-        return VStack(spacing: 4) {
+        return verticalStack(spacing: 4) {
             FrameTimeline(fps: 10, paused: still) { tl in
                 top(ch, now: tl.date.timeIntervalSinceReferenceDate)
             }
@@ -38,7 +38,7 @@ struct MeterColumn: View {
     private func top(_ ch: Int, now: Double) -> some View {
         let lufs: Float = model.audio.core.levels.loudness.integrated.load()
         let clip: Bool = model.meters.clip(ch, now: now)
-        return VStack(spacing: 4) {
+        return verticalStack(spacing: 4) {
             label("LUFS\n" + MeterColumn.fmtLufs(lufs)).onTapGesture { model.resetLoudness() }
             RoundedRectangle(cornerRadius: 2).fill(clip ? theme.rec : theme.off).frame(width: 21, height: 4)
         }
@@ -78,7 +78,7 @@ struct MeterColumn: View {
         let muted: Bool = track && ch < model.project.tracks.count && !model.project.audible(ch)
         let meters: MeterState = model.meters
         return GeometryReader { geo in
-            ZStack(alignment: .topLeading) {
+            layerStack(alignment: .topLeading) {
                 FrameTimeline(fps: 60, paused: still) { _ in
                     MeterBarsView(bars: meters.bars(ch, stereo: stereo), muted: muted, height: geo.size.height)
                 }

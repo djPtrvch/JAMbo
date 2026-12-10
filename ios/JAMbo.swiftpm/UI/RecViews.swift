@@ -13,7 +13,7 @@ struct SampleRecButton: View {
         let enabled: Bool = on || model.channel == .track
         let fg: Color = on ? .white : (enabled ? theme.rec : theme.off)
         return Button { model.tapRec(frame) } label: {
-            HStack(spacing: 6) {
+            horizontalStack(spacing: 6) {
                 if on {
                     RoundedRectangle(cornerRadius: 2).fill(Color.white).frame(width: 9, height: 9)
                     Text(Capture.time(Double(rec.seconds))).monospacedDigit()
@@ -45,9 +45,9 @@ struct RecSourceMenu: View {
         let left: CGFloat = max(8, anchor.maxX - RecSourceMenu.width)
         let top: CGFloat = anchor.maxY + 4
         let room: CGFloat = max(160, bottom - top - 40)
-        return ZStack(alignment: .topLeading) {
+        return layerStack(alignment: .topLeading) {
             Color.black.opacity(0.001).ignoresSafeArea().onTapGesture { model.sampleRec.menu = nil }
-            VStack(alignment: .leading, spacing: 6) {
+            verticalStack(alignment: .leading, spacing: 6) {
                 MenuHead(title: "RECORD FROM")
                 MenuScroll { items }.frame(height: min(room, need))
             }
@@ -71,7 +71,7 @@ struct RecSourceMenu: View {
         let ports: [InputPort] = model.sampleRec.ports
         let names: [String] = model.project.tracks.map { $0.name }
         let cols: [GridItem] = Array(repeating: GridItem(.flexible(), spacing: 4), count: 2)
-        return VStack(alignment: .leading, spacing: 6) {
+        return verticalStack(alignment: .leading, spacing: 6) {
             label("INPUT")
             ForEach(ports) { p in
                 MenuItem(title: p.label) { model.beginRec(.input(uid: p.uid), name: p.name) }

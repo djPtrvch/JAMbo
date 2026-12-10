@@ -20,8 +20,8 @@ struct PagesColumn: View {
     var body: some View {
         measuredView { geo in
             let rowH: CGFloat = (geo.size.height - PagesColumn.spacing * CGFloat(PagesColumn.rows - 1)) / CGFloat(PagesColumn.rows)
-            ZStack(alignment: .topLeading) {
-                VStack(spacing: 4) {
+            layerStack(alignment: .topLeading) {
+                verticalStack(spacing: 4) {
                     ForEach(0..<PagesColumn.rows, id: \.self) { r in
                         let dragged: Bool = press?.lifting == true && press?.row == r
                         let lifted: Bool = dragged || landing?.row == r
@@ -383,7 +383,7 @@ struct PageMenu: View {
     let close: () -> Void
 
     var body: some View {
-        VStack(spacing: 6) {
+        verticalStack(spacing: 6) {
             item("duplicate", .duplicate, enabled: model.canDuplicate(page))
             item("copy", .copy, enabled: true)
             item("paste", .paste, enabled: model.pageClipboard != nil)
@@ -399,11 +399,11 @@ struct PageMenu: View {
     /// SPEED открытого клипа: 2, 1, 1/2 / 1/4, 1/8, 1/16 (выбранная — жёлтая); меню не закрывает.
     private var speed: some View {
         let cur: Int = model.seq.openClip.speed
-        return VStack(spacing: 6) {
+        return verticalStack(spacing: 6) {
             Text("SPEED").font(.system(size: 9)).foregroundStyle(theme.dim)
                 .frame(maxWidth: .infinity, alignment: .leading)
             ForEach(0..<2, id: \.self) { row in
-                HStack(spacing: 6) {
+                horizontalStack(spacing: 6) {
                     ForEach(0..<3, id: \.self) { col in
                         let k: Int = row * 3 + col
                         InkButton(title: Clip.rateNames[k], active: Clip.rates[k] == cur, height: 30) {

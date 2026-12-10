@@ -18,10 +18,10 @@ struct SynthInfo: View {
         // Звук дорожки — пресет (загружен или сохранён): его имя через тире, как detail.
         let isTrack: Bool = SynthKey.engine(model.track.sample) == engine
         let preset: String? = isTrack ? model.track.presetName : nil
-        return VStack(alignment: .leading, spacing: 4) {
+        return verticalStack(alignment: .leading, spacing: 4) {
             SoundTitle(main: e?.name ?? "", detail: table, preset: preset)
                 .padding(.top, 6)
-            VStack(alignment: .leading, spacing: 8) {
+            verticalStack(alignment: .leading, spacing: 8) {
                 // Поле иконки 64×64 — по центру своего места (сдвиг на 3 pt вниз — по проверке на iPad).
                 SynthIcon(model: model, engine: engine)
                     .frame(maxWidth: .infinity, maxHeight: 144)
@@ -38,7 +38,7 @@ struct SynthInfo: View {
     private var rows: some View {
         let grid: [ParamDef] = Params.synthGrids[engine]
         let params: [String: Double] = model.track.params
-        return VStack(alignment: .leading, spacing: 8) {
+        return verticalStack(alignment: .leading, spacing: 8) {
             ForEach(0..<4, id: \.self) { slot in
                 let p: ParamDef = AnalogMod.knob(grid[slot], engine: engine, params: params)
                 Text("\(p.label) · \(p.format(params[p.id] ?? p.def).replacingOccurrences(of: "\n", with: " "))")

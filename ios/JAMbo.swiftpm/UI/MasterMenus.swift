@@ -8,7 +8,7 @@ struct MasterMenuView: View {
     let state: MasterMenuState
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
+        layerStack(alignment: .topLeading) {
             Color.black.opacity(0.001).ignoresSafeArea().onTapGesture { model.masterMenu = nil }
             content
         }
@@ -45,7 +45,7 @@ struct MasterMenuView: View {
 enum MasterModulesMenu {
     static func view(_ model: AppModel) -> some View {
         let cur: Int = model.masterWin ?? -1
-        return VStack(spacing: 6) {
+        return verticalStack(spacing: 6) {
             ForEach(0..<4, id: \.self) { m in
                 MenuItem(title: MasterPresetBook.titles[m], current: m == cur) {
                     model.masterMenu = nil
@@ -69,7 +69,7 @@ struct MasterPresetsMenu: View {
         let list: [MasterPreset] = model.masterPresets.list(m)
         let title: String = "\(MasterPresetBook.titles[m]) PRESETS · \(list.count)"
         let saved: Bool = model.defaultSaved == .master(m)
-        return VStack(alignment: .leading, spacing: 8) {
+        return verticalStack(alignment: .leading, spacing: 8) {
             MenuHead(title: title)
             MenuItem(title: "SAVE") {
                 model.masterMenu = nil
@@ -95,7 +95,7 @@ struct MasterPresetsMenu: View {
     }
 
     private func rows(_ m: Int, _ list: [MasterPreset]) -> some View {
-        VStack(spacing: 4) {
+        verticalStack(spacing: 4) {
             ForEach(0..<list.count, id: \.self) { k in
                 SwipeRow(title: list[k].name, tap: {
                     if !reorder.tapAllowed { return }

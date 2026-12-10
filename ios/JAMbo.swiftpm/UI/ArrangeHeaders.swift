@@ -12,10 +12,10 @@ struct ArrHeaders: View {
             let m = ArrMetrics(size: CGSize(width: geo.size.width, height: geo.size.height), port: port,
                                tracks: p.tracks.count, end: model.arrViewEnd, expanded: model.settings.arrangeExpanded,
                            inset: model.arrInset, ref: model.arrRefShown)
-            ZStack(alignment: .topLeading) {
-                ZStack(alignment: .topLeading) {
+            layerStack(alignment: .topLeading) {
+                layerStack(alignment: .topLeading) {
                     // Все строки — одним столбцом с одним сдвигом (прокрутка — без отставания строк от таймлайна).
-                    VStack(spacing: ArrMetrics.gap) {
+                    verticalStack(spacing: ArrMetrics.gap) {
                         ForEach(0..<p.tracks.count, id: \.self) { t in
                             ArrHeaderRow(model: model, index: t, rowH: m.rowH)
                                 .frame(width: geo.size.width, height: m.rowH)
@@ -27,7 +27,7 @@ struct ArrHeaders: View {
                 }
                 .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
                 // Строки — только под линейкой таймлайна (и строкой REF) и в пределах окна.
-                .mask(VStack(spacing: 0) {
+                .mask(verticalStack(spacing: 0) {
                     Color.clear.frame(height: m.body)
                     Color.black
                 })
@@ -76,16 +76,16 @@ struct ArrHeaderRow: View {
         let need: CGFloat = vol ? ArrHeaderRow.volRow : ArrHeaderRow.nameH
         let pad: CGFloat = max(2, min(8, (rowH - need) / 2))
         let side: CGFloat = max(10, min(24, rowH - 2 * pad - (vol ? ArrVolume.height + ArrHeaderRow.space : 0)))
-        return VStack(spacing: 0) {
+        return verticalStack(spacing: 0) {
             if vol { ArrVolume(model: model, channel: index) }
             Spacer(minLength: vol ? ArrHeaderRow.space : 0)
-            HStack(alignment: .bottom, spacing: 5) {
+            horizontalStack(alignment: .bottom, spacing: 5) {
                 Text(t.name)
                     .font(.system(size: 12, weight: selected ? .heavy : .semibold))
                     .lineLimit(1)
                     .foregroundStyle(fg)
                     .frame(maxWidth: .infinity, alignment: .bottomLeading)
-                HStack(spacing: 4) {
+                horizontalStack(spacing: 4) {
                     ArrToggle(title: "M", on: t.mute, color: theme.rec, side: side) { model.toggleMute(index) }
                     ArrToggle(title: "S", on: t.solo, color: theme.accent, side: side) { model.toggleSolo(index) }
                 }
@@ -148,10 +148,10 @@ struct ArrRefHeader: View {
         // файла и темп в одну строку.
         let vol: Bool = rowH >= ArrHeaderRow.volRow + 8
         let pad: CGFloat = max(2, min(8, (rowH - (vol ? ArrHeaderRow.volRow : ArrHeaderRow.nameH)) / 2))
-        return VStack(spacing: 0) {
+        return verticalStack(spacing: 0) {
             if vol { ArrVolume(model: model, channel: Levels.ref) }
             Spacer(minLength: vol ? ArrHeaderRow.space : 0)
-            HStack(spacing: 6) {
+            horizontalStack(spacing: 6) {
                 Text("REF").font(.system(size: 12, weight: .heavy)).foregroundStyle(theme.text)
                 Text(name).font(.system(size: 11, weight: .semibold)).foregroundStyle(theme.dim).lineLimit(1)
                     .truncationMode(.middle)
@@ -213,10 +213,10 @@ struct ArrVolume: View {
         let track: Bool = channel < model.project.tracks.count
         let stereo: Bool = !track || model.trackStereo(channel)
         let muted: Bool = track && !model.project.audible(channel)
-        return HStack(spacing: 6) {
+        return horizontalStack(spacing: 6) {
             GeometryReader { geo in
                 let w: CGFloat = geo.size.width
-                ZStack(alignment: .topLeading) {
+                layerStack(alignment: .topLeading) {
                     // Значения кадра — параметрами вида (с временем кадра): иначе SwiftUI не перерисовывает Canvas.
                     FrameTimeline(fps: 60) { tl in
                         ArrMeter(bars: model.meters.bars(channel, stereo: stereo),

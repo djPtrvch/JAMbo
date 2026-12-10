@@ -39,9 +39,9 @@ struct PatternGrid: View {
         measuredView { geo in
             let g = GridGeometry(size: geo.size, step: layout.step, tracks: model.project.tracks.count, rows: model.gridRowsShown)
             let w = model.gridWindow
-            ZStack(alignment: .topLeading) {
+            layerStack(alignment: .topLeading) {
                 // Жест сетки — только на ячейках (колонка строк и дорожки); кнопки справа и меню — свои касания.
-                ZStack(alignment: .topLeading) {
+                layerStack(alignment: .topLeading) {
                     cells(g)
                     ghostView(g)
                     bandView
@@ -91,7 +91,7 @@ struct PatternGrid: View {
     private func rowCells(_ g: GridGeometry, _ r: Int, _ w: (rows: [Int?], plusRow: Int?, top: Int, maxTop: Int), _ group: Bool) -> AnyView {
         if let k = w.rows[r] {
             let lifted: Bool = dragRow == k && ghost != nil
-            return AnyView(ZStack(alignment: .topLeading) {
+            return AnyView(layerStack(alignment: .topLeading) {
                 SceneCellView(model: model, row: k, selected: model.gridSel.rows.contains(k)).frame(width: g.sceneW, height: g.rowH)
                     .opacity(lifted ? 0 : 1)
                     .midiMarks(model, [.button("ROW \(r + 1)")])
@@ -159,7 +159,7 @@ struct PatternGrid: View {
                 if model.project.tracks[i].clipFilled(k) { list.append((CellRef(track: i, row: k), g.origin(col: i, row: r))) }
             }
         }
-        return ZStack(alignment: .topLeading) {
+        return layerStack(alignment: .topLeading) {
             ForEach(0..<list.count, id: \.self) { n in
                 ClipCellView(model: model, cell: list[n].cell, lifted: false, target: false)
                     .frame(width: g.trackW, height: g.rowH)
@@ -177,7 +177,7 @@ struct PatternGrid: View {
             return AnyView(groupGhost(g, p))
         } else if let p = ghost, let k = dragRow {
             // Строка целиком: колонка строк и клипы всех дорожек.
-            return AnyView(ZStack(alignment: .topLeading) {
+            return AnyView(layerStack(alignment: .topLeading) {
                 SceneCellView(model: model, row: k).frame(width: g.sceneW, height: g.rowH)
                 ForEach(0..<g.tracks, id: \.self) { i in
                     ClipCellView(model: model, cell: CellRef(track: i, row: k), lifted: false, target: false)
@@ -570,7 +570,7 @@ struct GridSideButtons: View {
         measuredView { geo in
             let h: CGFloat = GridGeometry.rowH(geo.size.height, rows: rows)
             let fader: Bool = model.mix != nil && model.settings.mixCrossfader
-            VStack(spacing: PatternGrid.rowGap) {
+            verticalStack(spacing: PatternGrid.rowGap) {
                 if !fader {
                     BurgerButton { model.gridMenuOpen = true }.frame(height: h)
                     loopButton.frame(height: h)
@@ -630,7 +630,7 @@ struct MixFader: View {
             let h: CGFloat = geo.size.height
             let pos: CGFloat = CGFloat(model.mix?.pos ?? 0)
             let travel: CGFloat = max(1, h - MixFader.thumbH)
-            ZStack(alignment: .top) {
+            layerStack(alignment: .top) {
                 RoundedRectangle(cornerRadius: 6).fill(theme.panel2)
                 Capsule().fill(theme.dim.opacity(0.5)).frame(width: 3).padding(.vertical, MixFader.thumbH / 2)
                 RoundedRectangle(cornerRadius: 5).fill(theme.accent)

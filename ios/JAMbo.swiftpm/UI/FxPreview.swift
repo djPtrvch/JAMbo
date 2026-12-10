@@ -13,12 +13,12 @@ struct FxPreview: View {
 
     var body: some View {
         let col: Int = min(3, max(0, model.fxPicCol))
-        return VStack(alignment: .leading, spacing: 4) {
+        return verticalStack(alignment: .leading, spacing: 4) {
             header(col)
                 .padding(.top, 6)
             // Поле — на том же месте, что иконка движка: под ним строки ручек, как в окне синта.
-            VStack(alignment: .leading, spacing: 8) {
-                ZStack {
+            verticalStack(alignment: .leading, spacing: 8) {
+                layerStack {
                     picture(col)
                     if col < 3 { FxCutPic(cut: cut(col)).equatable() }
                 }
@@ -38,7 +38,7 @@ struct FxPreview: View {
 
     /// Под картинкой — четыре ручки её колонки «подпись · значение», как строки ручек окна синта.
     private func rows(_ col: Int) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        verticalStack(alignment: .leading, spacing: 8) {
             ForEach(0..<4, id: \.self) { r in
                 let p: ParamDef = model.fxParam(r * 4 + col)
                 Text("\(p.label) · \(p.format(model.fxShown(p.id)))")
@@ -51,7 +51,7 @@ struct FxPreview: View {
     }
 
     private func header(_ col: Int) -> some View {
-        HStack(spacing: 4) {
+        horizontalStack(spacing: 4) {
             Text(FxPreview.titles[col])
                 .font(.system(size: 13, weight: .bold))
                 .foregroundStyle(theme.text)

@@ -169,7 +169,7 @@ struct EqCompareMenu: View {
     var body: some View {
         let rows: Int = (model.project.tracks.count + 2) / 2
         let fits: Bool = EqCompareMenu.need(rows) <= height
-        return ZStack(alignment: .topLeading) {
+        return layerStack(alignment: .topLeading) {
             Color.black.opacity(0.001).onTapGesture { model.eqCompareMenu = false }
             box(rows, fits: fits)
                 .padding(.top, 48 + Layout.gap)
@@ -184,11 +184,11 @@ struct EqCompareMenu: View {
     }
 
     private func box(_ rows: Int, fits: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        verticalStack(alignment: .leading, spacing: 6) {
             Text("COMPARE").font(.system(size: 12, weight: .bold)).tracking(1.2).foregroundStyle(theme.text)
-            VStack(spacing: EqCompareMenu.gap) {
+            verticalStack(spacing: EqCompareMenu.gap) {
                 ForEach(0..<rows, id: \.self) { r in
-                    HStack(spacing: EqCompareMenu.gap) {
+                    horizontalStack(spacing: EqCompareMenu.gap) {
                         cell(2 * r - 1)
                         cell(2 * r)
                     }
