@@ -665,6 +665,21 @@ extension AppModel {
         edit { p in p.renameTrack(i, name) }
     }
 
+    func beginTrackRename(_ index: Int) {
+        guard channel == .mix, project.tracks.indices.contains(index) else { return }
+        finishTrackRename()
+        renameDraft = project.tracks[index].name
+        renaming = project.tracks[index].id
+    }
+
+    func finishTrackRename() {
+        guard let id = renaming else { return }
+        renaming = nil
+        if let index = project.tracks.firstIndex(where: { $0.id == id }) {
+            renameTrack(index, renameDraft)
+        }
+    }
+
     /// Перестановка в MIX: выбранная дорожка остаётся выбранной.
     func moveTrack(_ from: Int, _ to: Int) {
         let id = track.id

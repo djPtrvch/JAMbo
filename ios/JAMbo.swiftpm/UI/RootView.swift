@@ -13,44 +13,49 @@ struct RootView: View {
     /// Поля экрана сверху и снизу (решение пользователя: без полей; снизу — и без безопасной зоны полоски «домой»).
     static let padTop: CGFloat = 0
     static let padBottom: CGFloat = 0
+    private static let statusBarHeight: CGFloat = 24
     /// Верх меню бутерброда: под верхней панелью и зазором.
     static var menuTop: CGFloat { return padTop + Layout.topHeight + Layout.gap }
 
     var body: some View {
         measuredView { geo in
+            let top: CGFloat = max(0, RootView.statusBarHeight - geo.safeAreaInsets.top)
+            let size = CGSize(width: geo.size.width, height: max(0, geo.size.height - top))
             // Одна высота строки на весь экран (решение пользователя): окно аранжировщика (под второй строкой) —
             // линейка и 8 строк дорожек; низ (строка дорожек, секвенсор, клавиатура) — ровно 3 строки, его верх — верх
             // шестой дорожки; клавиатура — на остаток.
-            let units: (bar: CGFloat, unit: CGFloat) = RootView.units(geo.size.height)
+            let units: (bar: CGFloat, unit: CGFloat) = RootView.units(size.height)
             // Низ — три строки и два зазора: его верх — верх шестой дорожки, над ним — зазор между пятой и шестой.
             let lowerH: CGFloat = 3 * units.unit + 2 * Layout.gap
             let piano: CGFloat = lowerH - Layout.trackHeight - Layout.seqHeight - 2 * Layout.gap
-            let layout: Layout = Layout(width: geo.size.width - 24, piano: piano)
+            let layout: Layout = Layout(width: size.width - 24, piano: piano)
             layerStack(alignment: .topLeading) {
-                theme.bg.ignoresSafeArea()
-                screen(layout, lowerH, units.bar, geo.size.height)
-                arrangeMeter(geo.size.height)
+                screen(layout, lowerH, units.bar, size.height)
+                arrangeMeter(size.height)
                 overlays
                 if let c = model.choice {
-                    AnyView(ChoiceMenu(model: model, state: c, screen: geo.size))
+                    AnyView(ChoiceMenu(model: model, state: c, screen: size))
                 }
                 if model.pianoMenuOpen {
-                    AnyView(PianoMenu(model: model, layout: layout, screen: geo.size))
+                    AnyView(PianoMenu(model: model, layout: layout, screen: size))
                 }
                 if model.chordMenuOpen {
-                    AnyView(ChordMenu(model: model, layout: layout, screen: geo.size))
+                    AnyView(ChordMenu(model: model, layout: layout, screen: size))
                 }
                 if model.midiLearn.mapTarget != nil {
-                    AnyView(MidiMapWindow(model: model, screen: geo.size))
+                    AnyView(MidiMapWindow(model: model, screen: size))
                 }
                 if model.midiLearn.on {
                     AnyView(LearnBar(model: model)
-                        .flexibleFrame(maxWidth: geo.size.width - 32)
+                        .flexibleFrame(maxWidth: size.width - 32)
                         .flexibleFrame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                         .padding(.bottom, 8))
                 }
             }
+            .flexibleFrame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .coordinateSpace(name: "root")
+            .padding(.top, top)
+            .background(theme.bg.ignoresSafeArea())
         }
         // Клавиатура (имя дорожки, темп числом) не сдвигает экран: поля ввода — в верхней части.
         .ignoresSafeArea(.keyboard)

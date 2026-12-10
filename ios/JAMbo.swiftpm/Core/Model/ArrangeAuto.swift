@@ -128,6 +128,84 @@ extension Track {
         for k in blocks.indices { blocks[k].autos.removeAll { $0.param == id } }
     }
 
+    /// Ручная правка хранит каждую точку в её блоке.
+    public mutating func addAutoPoint(_ id: String, _ point: ArrAutoPoint) {
+        guard autoLane(id) != nil else { return }
+        guard var k = blocks.lastIndex(where: { Double($0.start) <= point.x && point.x <= Double($0.end) }) else { return }
+        if k > 0 && point.x == Double(blocks[k - 1].end) && blocks[k - 1].autos.contains(where: { $0.param == id }) {
+            k -= 1
+        }
+        blocks[k].pinAuto(id, x: point.x - Double(blocks[k].start), y: point.y)
+    }
+
+    public mutating func editAutoPoint(_ id: String, block k: Int, point i: Int, to point: ArrAutoPoint?) {
+        guard blocks.indices.contains(k),
+              let lane = blocks[k].autos.firstIndex(where: { $0.param == id }) else { return }
+        var points = blocks[k].autos[lane].points
+        guard points.indices.contains(i) else { return }
+        guard let point else {
+            blocks[k].autos[lane].points.remove(at: i)
+            if points.count == 1 { blocks[k].autos.remove(at: lane) }
+            return
+        }
+        let length = Double(blocks[k].length)
+        let lo = i > 0 ? max(0, points[i - 1].x) : 0
+        let hi = i + 1 < points.count ? min(length, points[i + 1].x) : length
+        var x = min(hi, max(lo, point.x - Double(blocks[k].start)))
+        let old = points[i]
+        if let seam = autoSeam(id, block: k, point: old) {
+            x = old.x
+            blocks[seam.block].autos[seam.lane].points[seam.point].y = point.y
+        }
+        points[i] = ArrAutoPoint(x: x, y: point.y)
+        blocks[k].autos[lane].points = points
+    }
+
+    private func autoSeam(_ id: String, block k: Int, point: ArrAutoPoint) -> (block: Int, lane: Int, point: Int)? {
+        let j: Int
+        let x: Double
+        if point.x == 0 && k > 0 && blocks[k - 1].end == blocks[k].start {
+            j = k - 1
+            x = Double(blocks[j].length)
+        } else if point.x == Double(blocks[k].length) && k + 1 < blocks.count && blocks[k].end == blocks[k + 1].start {
+            j = k + 1
+            x = 0
+        } else {
+            return nil
+        }
+        guard let lane = blocks[j].autos.firstIndex(where: { $0.param == id }),
+              let i = blocks[j].autos[lane].points.firstIndex(of: ArrAutoPoint(x: x, y: point.y)) else { return nil }
+        return (j, lane, i)
+    }
+
+    /// Штрих уже упрощён и отсортирован. На границах блока сохраняются значения штриха.
+    public mutating func drawAuto(_ id: String, _ stroke: [ArrAutoPoint]) {
+        guard let first = stroke.first, let last = stroke.last, autoLane(id) != nil else { return }
+        for k in blocks.indices {
+            let start: Double = Double(blocks[k].start)
+            let lo: Double = max(start, first.x)
+            let hi: Double = min(Double(blocks[k].end), last.x)
+            guard lo <= hi, let y0 = ArrAutoLane.value(stroke, at: lo) else { continue }
+            var lane = blocks[k].autos.first(where: { $0.param == id }) ?? ArrAutoLane(param: id)
+            let from: Double = first.x - start
+            let to: Double = last.x - start
+            lane.points.removeAll { $0.x >= from && $0.x <= to }
+            lane.points.append(ArrAutoPoint(x: lo - start, y: y0))
+            for pt in stroke where pt.x > lo && pt.x < hi {
+                lane.points.append(ArrAutoPoint(x: pt.x - start, y: pt.y))
+            }
+            if hi > lo, let y1 = ArrAutoLane.value(stroke, at: hi) {
+                lane.points.append(ArrAutoPoint(x: hi - start, y: y1))
+            }
+            lane.points.sort { $0.x < $1.x }
+            if let j = blocks[k].autos.firstIndex(where: { $0.param == id }) {
+                blocks[k].autos[j] = lane
+            } else {
+                blocks[k].autos.append(lane)
+            }
+        }
+    }
+
     /// Корзина: вся автоматизация дорожки (строки и точки блоков).
     public mutating func clearAllAutos() {
         autos = []

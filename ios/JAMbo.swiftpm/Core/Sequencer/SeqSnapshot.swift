@@ -36,6 +36,7 @@ public struct SeqData {
     public var noteLen: UnsafeMutablePointer<Int32>
     public var noteVel: UnsafeMutablePointer<Float>
     public var prob: UnsafeMutablePointer<Float>
+    var condition: UnsafeMutablePointer<UInt8>
     public var ratchet: UnsafeMutablePointer<Int32>
     /// P-lock Chance и Ratchet на шаге (биты 1 и 2): автоматизация их на этом шаге не трогает.
     public var probLock: UnsafeMutablePointer<UInt8>
@@ -262,7 +263,8 @@ public final class SeqSnapshot: @unchecked Sendable {
             noteCount: .allocate(capacity: steps), notes: .allocate(capacity: steps * SeqData.maxNotes),
             split: .allocate(capacity: steps), noteLen: .allocate(capacity: steps * SeqData.maxNotes),
             noteVel: .allocate(capacity: steps * SeqData.maxNotes),
-            prob: .allocate(capacity: steps), ratchet: .allocate(capacity: steps), probLock: .allocate(capacity: steps),
+            prob: .allocate(capacity: steps), condition: .allocate(capacity: steps),
+            ratchet: .allocate(capacity: steps), probLock: .allocate(capacity: steps),
             swing: .allocate(capacity: steps),
             sound: .allocate(capacity: steps), lockMask: .allocate(capacity: steps),
             lockVal: .allocate(capacity: steps * VoiceParam.count),
@@ -294,6 +296,7 @@ public final class SeqSnapshot: @unchecked Sendable {
         d.noteLen.initialize(repeating: 1, count: steps * SeqData.maxNotes)
         d.noteVel.initialize(repeating: -1, count: steps * SeqData.maxNotes)
         d.prob.initialize(repeating: 100, count: steps)
+        d.condition.initialize(repeating: 0, count: steps)
         d.ratchet.initialize(repeating: 0, count: steps)
         d.probLock.initialize(repeating: 0, count: steps)
         d.swing.initialize(repeating: 50, count: steps)
@@ -401,7 +404,7 @@ public final class SeqSnapshot: @unchecked Sendable {
         for (x, y) in zip(a.tracks, b.tracks) {
             if x.slot != y.slot || x.stopped != y.stopped || x.clips != y.clips || x.blocks != y.blocks
                 || x.autos != y.autos { return false }
-            for id in ["prob", "ratchet", "swing"] where x.params[id] != y.params[id] { return false }
+            for id in ["prob", "ratchet", "swing", TrigCondition.id] where x.params[id] != y.params[id] { return false }
         }
         return true
     }
@@ -447,6 +450,7 @@ public final class SeqSnapshot: @unchecked Sendable {
         d.clipRate[cell] = Int8(Swift.max(-4, Swift.min(1, c.speed)))
         // Ручки дорожки — один раз на клип; у шага — только его p-lock (S14: снимок строится в разы быстрее).
         let probT: Double = trackValue(track, "prob")
+        let condition = TrigCondition.code(track.params[TrigCondition.id] ?? 0)
         let ratchetT: Double = trackValue(track, "ratchet")
         let swingT: Float = Float(track.params["swing"] ?? Params.swing.def)
         let maxNotes: Int = SeqData.maxNotes
@@ -458,6 +462,7 @@ public final class SeqSnapshot: @unchecked Sendable {
                 let i = block * SeqData.maxSteps + p * Params.stepsPerPage + s
                 d.swing[i] = swingT
                 let locks: [String: Double] = step.locks
+                d.condition[i] = locks[TrigCondition.id].map { TrigCondition.code($0) } ?? condition
                 var prob: Double = probT
                 var ratchet: Double = ratchetT
                 if !locks.isEmpty {
@@ -528,6 +533,7 @@ public final class SeqSnapshot: @unchecked Sendable {
         data.noteLen.deallocate()
         data.noteVel.deallocate()
         data.prob.deallocate()
+        data.condition.deallocate()
         data.ratchet.deallocate()
         data.probLock.deallocate()
         data.swing.deallocate()

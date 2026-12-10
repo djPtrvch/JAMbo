@@ -139,6 +139,7 @@ final class AppModel {
     /// Конец таймлайна для прокрутки: аранжировка или место плейхеда при игре.
     var arrViewEnd: Int { return max(project.arrangeEnd, arrPlayEnd) }
     /// ARRANGE зажата (с тапом REC — запись аранжировки; отпустили без REC — обычный тап).
+    @ObservationIgnored var arrBlockDragging: Bool = false
     @ObservationIgnored var arrangeHeld: Bool = false
     @ObservationIgnored var arrangeHoldUsed: Bool = false
     /// Игра по таймлайну (PLAY в окне аранжировщика): сетка и аранжировщик разделены — клипы в сетке не запускаются.
@@ -420,6 +421,7 @@ final class AppModel {
     /// MIX: меню дорожки у ручки громкости, переименование, скопированная дорожка.
     @ObservationIgnored var _trackMenu: TrackMenuState? = nil
     @ObservationIgnored var _renaming: Int? = nil
+    @ObservationIgnored var renameDraft = ""
     @ObservationIgnored var trackClipboard: Track? = nil
     @ObservationIgnored var _hasTrackClip: Bool = false
     @ObservationIgnored private var _audioStarted: Bool = false
@@ -887,6 +889,7 @@ final class AppModel {
         pageMenu = nil
         soundMenu = nil
         trackMenu = nil
+        renaming = nil
         cellMenu = nil
         rowMenu = nil
         gridSel = GridSelection()
@@ -1029,7 +1032,8 @@ final class AppModel {
     }
 
     func select(track i: Int) {
-        guard i < project.tracks.count else { return }
+        guard project.tracks.indices.contains(i) else { return }
+        finishTrackRename()
         selectedTrack = i
         channel = .track
         hideMasterPopups()
@@ -1038,6 +1042,7 @@ final class AppModel {
     }
 
     func select(channel c: Channel) {
+        if c != channel { finishTrackRename() }
         channel = c
         heldSteps.removeAll()
         viewPage = min(viewPage, seq.pages.count - 1)

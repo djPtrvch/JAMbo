@@ -201,6 +201,7 @@ public enum Params {
 
     /// Swing дорожки (S12): не на сетке — ползунок в меню клавиатуры; без p-lock и LFO/ENV.
     public static let swing = ParamDef(id: "swing", label: "Swing", min: 50, max: 75, def: 50, format: Fmt.pct)
+    public static let trigCondition = stepped(TrigCondition.id, "Trig Condition", TrigCondition.labels)
 
     /// Группы ручек дорожки сэмплера — строки сетки сверху вниз (8.11, решение пользователя: прежде столбцы; у синта
     /// группа 1 — synthGrids): 1 — сэмпл, 2 — огибающая и фильтр, 3 — посылы, 4 — Pan, Velocity, Ratchet, Chance
@@ -634,6 +635,7 @@ public enum Params {
     public static let byId: [String: ParamDef] = {
         var d: [String: ParamDef] = [:]
         for p in trackGrid + synthColumn + modGrid + fxGrid + hiddenFx + masterGrid + masterExtra where !p.id.isEmpty { d[p.id] = p }
+        d[TrigCondition.id] = trigCondition
         return d
     }()
 

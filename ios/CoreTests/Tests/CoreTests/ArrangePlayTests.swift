@@ -67,6 +67,73 @@ final class ArrangePlayTests: XCTestCase {
         XCTAssertEqual(s[26], -1)
     }
 
+    func testTrigConditionRepeatsAndStepLockOverridesTrackDefault() {
+        var p = project()
+        var page = Track.emptyPage()
+        for i in 0..<4 { page[i].on = true }
+        let secondPass = Double(TrigCondition.labels.firstIndex(of: "2:3")!)
+        page[1].locks[TrigCondition.id] = 0
+        page[2].locks["prob"] = 0
+        p.tracks[0].clips[0] = Clip(pages: [page], length: 4)
+        p.tracks[0].params[TrigCondition.id] = secondPass
+        p.tracks[0].placeBlock(ArrBlock(clip: 0, start: 0, length: 16))
+        let out = run(start(p), steps: 16)
+        let fired = out.compactMap { event -> Int? in
+            if case .fired(0, let pos) = event { return pos }
+            return nil
+        }
+        XCTAssertEqual(fired, [1, 0, 1, 3, 1, 1])
+    }
+
+    func testTrigConditionUsesClipLengthAndResetsAtGridStart() {
+        var p = project()
+        var page = Track.emptyPage()
+        page[0].on = true
+        page[0].locks[TrigCondition.id] = Double(TrigCondition.labels.firstIndex(of: "2:2")!)
+        p.tracks[0].clips[0] = Clip(pages: [page], length: 4)
+        let core = AudioCore()
+        core.publish(p)
+        core.events.push(.play(true))
+        let out = run(core, steps: 18)
+        var tick = -1
+        var fired: [Int] = []
+        for e in out {
+            if case .step(0, _) = e { tick += 1 }
+            if case .fired(0, 0) = e { fired.append(tick) }
+        }
+        XCTAssertEqual(fired, [4, 12])
+    }
+
+    func testTrigConditionAndKnobModeAreIndependentPerTrack() throws {
+        var p = project()
+        var page = Track.emptyPage()
+        page[0].on = true
+        let a = Double(TrigCondition.labels.firstIndex(of: "2:2")!)
+        let b = Double(TrigCondition.labels.firstIndex(of: "1:3")!)
+        p.tracks[0].clips[0] = Clip(pages: [page], length: 4)
+        p.tracks[1].clips[0] = Clip(pages: [page], length: 3)
+        p.tracks[0].params[TrigCondition.id] = a
+        p.tracks[1].params[TrigCondition.id] = b
+        p.tracks[0].showsTrigCondition = true
+
+        let restored = try JSONDecoder().decode(Project.self, from: JSONEncoder().encode(p))
+        XCTAssertTrue(restored.tracks[0].showsTrigCondition)
+        XCTAssertFalse(restored.tracks[1].showsTrigCondition)
+        XCTAssertEqual(restored.tracks[0].params[TrigCondition.id], a)
+        XCTAssertEqual(restored.tracks[1].params[TrigCondition.id], b)
+
+        let core = AudioCore()
+        core.publish(restored)
+        core.events.push(.play(true))
+        var tick = -1
+        var fired: [[Int]] = [[], []]
+        for event in run(core, steps: 20) {
+            if case .step(0, _) = event { tick += 1 }
+            if case .fired(let track, 0) = event, fired.indices.contains(track) { fired[track].append(tick) }
+        }
+        XCTAssertEqual(fired, [[4, 12], [0, 9, 18]])
+    }
+
     func testStopsAtEndAndStartsFromCursor() {
         var p = project()
         p.tracks[0].placeBlock(ArrBlock(clip: 0, start: 0, length: 32))

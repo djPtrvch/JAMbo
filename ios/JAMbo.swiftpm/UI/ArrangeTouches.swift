@@ -25,6 +25,7 @@ final class ArrTouches {
     private var leftEdge: Bool = false
     private var edgeBase: [ArrBlock] = []
     private var edgeMoved: Bool = false
+    private var liftMoved: Bool = false
     /// Касание-счётчик (таймер удержания срабатывает только для своего касания); прошлый тап — для двойного.
     private var serial: Int = 0
     private var lastTap: (at: Date, point: CGPoint)? = nil
@@ -53,6 +54,7 @@ final class ArrTouches {
                 continue
             }
             if points.removeValue(forKey: e.id) != nil && points.isEmpty {
+                if mode == .lift && e.phase == .ended { drag(e.location, m, model, lift: lift) }
                 finish(model, m, lift: lift, ended: e.phase == .ended)
             }
         }
@@ -179,22 +181,26 @@ final class ArrTouches {
         }
     }
 
-    /// Шаг прокрутки выделения на линейке у края окна (каждые 33 мс).
-    private func rulerTick(_ model: AppModel, _ size: CGSize) {
-        if !ruler.dragging { return }
-        let pt: CGPoint = lastPoint
-        var dx: CGFloat = 0
-        if pt.x < 40 { dx = -14 } else if pt.x > size.width - 40 { dx = 14 }
-        if dx == 0 { return }
+    /// Горизонтальная прокрутка у края окна для линейки и переноса блоков.
+    private func scrollTimeAtEdge(_ model: AppModel, _ size: CGSize) -> ArrMetrics? {
+        let dx: CGFloat
+        if lastPoint.x < 40 { dx = -14 }
+        else if lastPoint.x > size.width - 40 { dx = 14 }
+        else { return nil }
         var port: ArrPort = model.arrPort
         port.x = max(0, port.x + dx)
-        let p: Project = model.project
-        let m = ArrMetrics(size: size, port: port, tracks: p.tracks.count, end: model.arrViewEnd,
+        let m = ArrMetrics(size: size, port: port, tracks: model.project.tracks.count, end: model.arrViewEnd,
                            expanded: model.settings.arrangeExpanded, inset: model.arrInset, ref: model.arrRefShown)
         port.x = m.x
-        if port == model.arrPort { return }
+        if port == model.arrPort { return nil }
         model.arrPort = port
-        ruler.move(pt, &port, m, model)
+        return m
+    }
+
+    private func rulerTick(_ model: AppModel, _ size: CGSize) {
+        guard ruler.dragging, let m = scrollTimeAtEdge(model, size) else { return }
+        var port = model.arrPort
+        ruler.move(lastPoint, &port, m, model)
     }
 
     /// Рамка до пальца: выделены блоки, которых она касается (начало — на своём месте таймлайна при прокрутке).
@@ -217,6 +223,8 @@ final class ArrTouches {
         DispatchQueue.main.asyncAfter(deadline: .now() + ArrTouches.hold) { [weak self] in
             guard let self = self, self.serial == mine, self.mode == .press, let b = self.hitBlock else { return }
             self.mode = .lift
+            self.liftMoved = false
+            model.arrBlockDragging = true
             model.arrMenu = nil
             let s = ArrSel(track: self.hitTrack, block: self.hitIndex)
             let group: Bool = model.arrInGroup(s)
@@ -230,6 +238,18 @@ final class ArrTouches {
                 lift.wrappedValue = ArrLift(track: self.hitTrack, index: self.hitIndex, block: b, at: Double(b.start),
                                             target: b.start, group: group)
             }
+            self.liftScroll(model, mine, lift: lift)
+        }
+    }
+
+    private func liftScroll(_ model: AppModel, _ mine: Int, lift: Binding<ArrLift?>) {
+        Later.every(0.033) { [weak self] in
+            guard let me = self, me.serial == mine, me.mode == .lift else { return false }
+            let size = model.arrTimelineFrame.size
+            if me.liftMoved, size.width > 0, let m = me.scrollTimeAtEdge(model, size) {
+                me.drag(me.lastPoint, m, model, lift: lift)
+            }
+            return true
         }
     }
 
@@ -249,6 +269,7 @@ final class ArrTouches {
         case .zoom:
             if p.count >= 2 { zoom(p[0], p[1], &port, m, model) }
         case .lift:
+            if abs(p[0].x - start.x) > 2 { liftMoved = true }
             drag(p[0], m, model, lift: lift)
         case .marquee:
             marquee(p[0], m, model)
@@ -265,7 +286,8 @@ final class ArrTouches {
 
     private func drag(_ p: CGPoint, _ m: ArrMetrics, _ model: AppModel, lift: Binding<ArrLift?>) {
         guard var l = lift.wrappedValue, let b = hitBlock else { return }
-        let ds: Double = Double((p.x - start.x) / m.stepW)
+        let anchor = Double((start.x + base.x) / (base.stepW ?? m.stepW))
+        let ds = m.step(at: p.x) - anchor
         l.at = max(0, Double(b.start) + ds)
         l.target = model.project.arrange.snapped(Int(l.at.rounded()))
         lift.wrappedValue = l
@@ -299,7 +321,8 @@ final class ArrTouches {
         case .ref:
             model.endGesture()
         case .lift:
-            settle(model, lift: lift)
+            model.arrBlockDragging = false
+            if ended { settle(model, lift: lift) } else { lift.wrappedValue = nil }
         case .edge:
             model.endGesture()
             // Край без сдвига — как тап по блоку (выбор, двойной — меню).
@@ -315,6 +338,16 @@ final class ArrTouches {
             break
         }
         zooming = false
+    }
+
+    /// При закрытии таймлайна незавершённый перенос отменяется.
+    func cancelLift(_ model: AppModel, lift: Binding<ArrLift?>) {
+        serial += 1
+        guard mode == .lift else { return }
+        mode = .idle
+        points.removeAll()
+        model.arrBlockDragging = false
+        lift.wrappedValue = nil
     }
 
     /// Тап: по блоку — выбор; двойной — меню блока или места на дорожке.

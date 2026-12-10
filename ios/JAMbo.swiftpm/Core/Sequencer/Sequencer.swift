@@ -325,7 +325,8 @@ public final class Sequencer {
             let len: Int = d.playLen(t, slot: k)
             let rate: Int = d.rate(t, slot: k)
             let pass: Int = d.tickLen(t, slot: k)
-            let o: Int = ((tick - launcher.trackStart[t]) % pass + pass) % pass
+            let elapsed: Int = tick - launcher.trackStart[t]
+            let o: Int = (elapsed % pass + pass) % pass
             var n: Int = o
             var count: Int = 1
             if rate > 0 {
@@ -353,7 +354,7 @@ public final class Sequencer {
                         for p in 0..<Params.modCount { modLockVal[t * Params.modCount + p] = d.modVal[i * Params.modCount + p] }
                     }
                 }
-                if i >= 0 && d.on[i] != 0 {
+                if i >= 0 && d.on[i] != 0 && TrigCondition.allows(d.condition[i], elapsed: elapsed, patternTicks: pass) {
                     trig(d, t, i, pos, at: time + Double(h) * stepDur, dur: stepDur)
                 }
                 h += 1

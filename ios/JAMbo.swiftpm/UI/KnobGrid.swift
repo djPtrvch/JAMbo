@@ -137,6 +137,15 @@ struct KnobGrid: View {
             model.beginGesture()
             return
         }
+        // SHIFT + тап переключает ручку. Повторный тап не снимает p-lock дорожки.
+        if model.knobShift && model.isTrigConditionKnob(s) {
+            lastTap[s] = nil
+            model.knobShiftTap(s)
+            turn.consumed = true
+            turns[id] = turn
+            model.beginGesture()
+            return
+        }
         if let t = lastTap[s], Date().timeIntervalSince(t) < 0.35 {
             lastTap[s] = nil
             // SHIFT + двойной тап снимает p-lock: синхронизацию, переключённую первым тапом, — обратно.
@@ -159,7 +168,8 @@ struct KnobGrid: View {
         // С зажатой SHIFT ручки не крутятся; Pitch, Start и End сэмпла — крутятся с шагом (AppModel.setKnob).
         if model.knobShift && !model.shiftTurns(s) { turn.consumed = true }
         // Удерживаемый LFO/ENV (без зажатого шага) — степень назначения −1…+1.
-        if model.heldSteps.isEmpty && model.canAssign, let src = model.heldSource {
+        if model.heldSteps.isEmpty && model.canAssign, let src = model.heldSource,
+           model.param(s)?.id != TrigCondition.id {
             turn.lfo = src
             let a = model.assign(s)
             turn.acc = a?.lfo == src ? a!.amount : 0

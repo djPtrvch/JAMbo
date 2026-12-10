@@ -91,6 +91,7 @@ extension AppModel {
             if modMode { return modParam(slot) }
             if fxMode { return fxParam(slot) }
             let p: ParamDef = Params.grid(sound: track.sample)[slot]
+            if p.id == "prob" && track.showsTrigCondition { return Params.trigCondition }
             if p.id == "rate" && rateStretch { return Params.rateTstr }
             if let k = pitchKeyDef(p) { return k }
             if stepByTap(p.id) && stepToggled(p.id) { return AppModel.stepDef(p.id) }
@@ -140,7 +141,7 @@ extension AppModel {
         }
         let am: ModAssign? = assign(slot)
         var st = KnobState(param: p, value: v, norm: p.toNorm(v), baseNorm: p.toNorm(base), locked: locked,
-                           assign: am, heldSource: canAssign ? heldSource : nil, autoNorm: autoN,
+                           assign: am, heldSource: canAssign && p.id != TrigCondition.id ? heldSource : nil, autoNorm: autoN,
                            col4: slot / 4 == 3)
         if let a = am {
             let r: (lo: Double, hi: Double) = sourceRange(a)

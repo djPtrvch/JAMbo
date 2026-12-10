@@ -264,19 +264,20 @@ struct MorphButton: View {
             )
             .rectangularHitArea()
             .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { _ in if !model.morphHeld { model.morphPress() } }
-                    .onEnded { _ in model.morphRelease() }
+                ButtonPress(
+                    enabled: !model.midiLearn.on,
+                    pressed: { if !model.morphHeld { model.morphPress() } },
+                    released: { model.morphRelease(cancelled: $0) }
+                )
             )
     }
 }
 
-/// FX и MOD: удержание или (SHIFT + двойной тап) режим toggle — тогда внутри вторая чёрная линия контура.
+/// FX и MOD: удержание или (SHIFT + тап) режим toggle — тогда внутри вторая чёрная линия контура.
 struct PageButton: View {
     let model: AppModel
     let title: String
     let page: GridPage
-    @State private var pressed = false
 
     var body: some View {
         let latch: Bool = model.latched(page)
@@ -289,17 +290,9 @@ struct PageButton: View {
             )
             .rectangularHitArea()
             .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { _ in
-                        if !pressed {
-                            pressed = true
-                            model.pagePress(page)
-                        }
-                    }
-                    .onEnded { _ in
-                        pressed = false
-                        model.pageRelease(page)
-                    }
+                ButtonPress(enabled: !model.midiLearn.on,
+                            pressed: { model.pagePress(page) },
+                            released: { _ in model.pageRelease(page) })
             )
     }
 }
@@ -317,7 +310,7 @@ struct SourceButton: View {
     }
 }
 
-/// Кнопка удержания (FX, MOD, LFO, ENV): пока зажата — белая (в светлой теме — чёрная).
+/// Кнопка удержания источника: пока зажата — белая (в светлой теме — чёрная).
 struct HoldButton: View {
     let title: String
     let held: Bool
@@ -327,9 +320,7 @@ struct HoldButton: View {
         SideButton(title: title, lit: held)
             .rectangularHitArea()
             .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { _ in if !held { set(true) } }
-                    .onEnded { _ in set(false) }
+                ButtonPress(enabled: true, pressed: { set(true) }, released: { _ in set(false) })
             )
     }
 }
@@ -342,9 +333,11 @@ struct ShiftButton: View {
         SideButton(title: "SHIFT", lit: model.shiftHeld)
             .rectangularHitArea()
             .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { _ in if !model.shiftHeld { model.shiftPressed() } }
-                    .onEnded { _ in model.shiftReleased() }
+                ButtonPress(
+                    enabled: !model.midiLearn.on,
+                    pressed: { if !model.shiftHeld { model.shiftPressed() } },
+                    released: { _ in model.shiftReleased() }
+                )
             )
             .midiTarget(model, "SHIFT")
     }

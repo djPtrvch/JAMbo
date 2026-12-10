@@ -116,11 +116,20 @@ extension AppModel {
         }
     }
 
-    /// SHIFT + тап по ручке: Dly Time и Speed LFO — по темпу или свободно, RATE — PTCH / TSTR, Filter — тип, у ANALOG — модуляция,
+    func isTrigConditionKnob(_ slot: Int) -> Bool {
+        guard let id = param(slot)?.id else { return false }
+        return id == "prob" || id == TrigCondition.id
+    }
+
+    /// SHIFT + тап по ручке: Chance / Trig Condition, Dly Time и Speed LFO — по темпу или свободно, RATE — PTCH / TSTR, Filter — тип, у ANALOG — модуляция,
     /// октава B и режим (undo — второй тап двойного: отменить первый); true — тап обработан.
     @discardableResult
     func knobShiftTap(_ slot: Int, undo: Bool = false) -> Bool {
         guard channel == .track else { return false }
+        if isTrigConditionKnob(slot) {
+            editTrack { $0.showsTrigCondition.toggle() }
+            return true
+        }
         if !modMode && !fxMode && SynthKey.engine(track.sample) == Jambo.analog, let id = param(slot)?.id,
            analogShiftTap(id, undo: undo) {
             return true
