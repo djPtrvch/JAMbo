@@ -47,13 +47,13 @@ extension Track {
 extension SampleMarks {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CaseKey.self)
-        slices = try c.decode([SliceMark].self, forKey: CaseKey("slices"))
-        warp = try c.decodeIfPresent(WarpInfo.self, forKey: CaseKey("warp"))
+        slices = try c.read([SliceMark].self, "slices")
+        warp = try c.readOptional(WarpInfo.self, "warp")
     }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CaseKey.self)
-        try c.encode(slices, forKey: CaseKey("slices"))
-        try c.encodeIfPresent(warp, forKey: CaseKey("warp"))
+        try c.write(slices, "slices")
+        try c.writeOptional(warp, "warp")
     }
 }

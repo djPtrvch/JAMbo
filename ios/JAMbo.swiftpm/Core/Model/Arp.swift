@@ -19,13 +19,13 @@ public struct TrackArp: Codable, Equatable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CaseKey.self)
-        mode = c.value(CaseKey("mode"), false)
-        on = c.value(CaseKey("on"), false)
-        dir = Arp.clampDir(c.value(CaseKey("dir"), 0))
-        rate = Arp.clampRate(c.value(CaseKey("rate"), 2))
-        octaves = Arp.clampOctaves(c.value(CaseKey("octaves"), 1))
-        gate = Arp.clampGate(c.value(CaseKey("gate"), 0.5))
-        latch = c.value(CaseKey("latch"), false)
+        mode = c.value("mode", false)
+        on = c.value("on", false)
+        dir = Arp.clampDir(c.value("dir", 0))
+        rate = Arp.clampRate(c.value("rate", 2))
+        octaves = Arp.clampOctaves(c.value("octaves", 1))
+        gate = Arp.clampGate(c.value("gate", 0.5))
+        latch = c.value("latch", false)
     }
 
     /// Арпеджио играет: режим ARP и включён.
@@ -118,12 +118,12 @@ extension TrackArp {
     /// Запись — как прежняя синтезированная, по тем же ключам (общий CaseKey; объём сборки, 18.11).
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CaseKey.self)
-        try c.encode(mode, forKey: CaseKey("mode"))
-        try c.encode(on, forKey: CaseKey("on"))
-        try c.encode(dir, forKey: CaseKey("dir"))
-        try c.encode(rate, forKey: CaseKey("rate"))
-        try c.encode(octaves, forKey: CaseKey("octaves"))
-        try c.encode(gate, forKey: CaseKey("gate"))
-        try c.encode(latch, forKey: CaseKey("latch"))
+        try c.write(mode, "mode")
+        try c.write(on, "on")
+        try c.write(dir, "dir")
+        try c.write(rate, "rate")
+        try c.write(octaves, "octaves")
+        try c.write(gate, "gate")
+        try c.write(latch, "latch")
     }
 }

@@ -16,14 +16,14 @@ public struct WarpMark: Codable, Equatable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CaseKey.self)
-        at = try c.decode(Double.self, forKey: CaseKey("at"))
-        beat = try c.decode(Double.self, forKey: CaseKey("beat"))
+        at = try c.read(Double.self, "at")
+        beat = try c.read(Double.self, "beat")
     }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CaseKey.self)
-        try c.encode(at, forKey: CaseKey("at"))
-        try c.encode(beat, forKey: CaseKey("beat"))
+        try c.write(at, "at")
+        try c.write(beat, "beat")
     }
 }
 
@@ -226,15 +226,15 @@ extension Track {
 extension WarpInfo {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CaseKey.self)
-        bpm = try c.decodeIfPresent(Double.self, forKey: CaseKey("bpm"))
-        marks = try c.decode([WarpMark].self, forKey: CaseKey("marks"))
-        off = try c.decodeIfPresent(Bool.self, forKey: CaseKey("off"))
+        bpm = try c.readOptional(Double.self, "bpm")
+        marks = try c.read([WarpMark].self, "marks")
+        off = try c.readOptional(Bool.self, "off")
     }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CaseKey.self)
-        try c.encodeIfPresent(bpm, forKey: CaseKey("bpm"))
-        try c.encode(marks, forKey: CaseKey("marks"))
-        try c.encodeIfPresent(off, forKey: CaseKey("off"))
+        try c.writeOptional(bpm, "bpm")
+        try c.write(marks, "marks")
+        try c.writeOptional(off, "off")
     }
 }

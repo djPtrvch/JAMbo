@@ -23,21 +23,21 @@ public struct MidiDevice: Codable, Equatable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CaseKey.self)
-        name = try c.decode(String.self, forKey: CaseKey("name"))
-        port = c.value(CaseKey("port"), "")
-        on = c.value(CaseKey("on"), false)
-        let maps: [LossyMapping] = c.value(CaseKey("mappings"), [])
+        name = try c.read(String.self, "name")
+        port = c.value("port", "")
+        on = c.value("on", false)
+        let maps: [LossyMapping] = c.value("mappings", [])
         mappings = maps.compactMap { $0.value }
         tag()
     }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CaseKey.self)
-        try c.encode(name, forKey: CaseKey("name"))
-        try c.encode(port, forKey: CaseKey("port"))
-        try c.encode(on, forKey: CaseKey("on"))
-        try c.encode(mappings, forKey: CaseKey("mappings"))
-        try c.encode(MidiDevice.fileTag, forKey: CaseKey("jambo"))
+        try c.write(name, "name")
+        try c.write(port, "port")
+        try c.write(on, "on")
+        try c.write(mappings, "mappings")
+        try c.write(MidiDevice.fileTag, "jambo")
     }
 
     mutating func tag() {

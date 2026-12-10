@@ -120,14 +120,14 @@ public struct MasterPresetBook: Codable, Equatable, Sendable {
 extension MasterPreset {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CaseKey.self)
-        name = try c.decode(String.self, forKey: CaseKey("name"))
-        values = try c.decode([String: Double].self, forKey: CaseKey("values"))
+        name = try c.read(String.self, "name")
+        values = try c.read([String: Double].self, "values")
     }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CaseKey.self)
-        try c.encode(name, forKey: CaseKey("name"))
-        try c.encode(values, forKey: CaseKey("values"))
+        try c.write(name, "name")
+        try c.write(values, "values")
     }
 }
 
@@ -135,11 +135,11 @@ extension MasterPreset {
 extension MasterPresetBook {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CaseKey.self)
-        lists = try c.decode([[MasterPreset]].self, forKey: CaseKey("lists"))
+        lists = try c.read([[MasterPreset]].self, "lists")
     }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CaseKey.self)
-        try c.encode(lists, forKey: CaseKey("lists"))
+        try c.write(lists, "lists")
     }
 }

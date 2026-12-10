@@ -21,8 +21,8 @@ public struct MidiSettings: Codable, Equatable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CaseKey.self)
-        devices = c.value(CaseKey("devices"), [])
-        pressTouch = c.value(CaseKey("pressTouch"), true)
+        devices = c.value("devices", [])
+        pressTouch = c.value("pressTouch", true)
         addBuiltIns()
     }
 
@@ -42,7 +42,7 @@ extension MidiSettings {
     /// Запись — как прежняя синтезированная, по тем же ключам (общий CaseKey; объём сборки, 18.11).
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CaseKey.self)
-        try c.encode(devices, forKey: CaseKey("devices"))
-        try c.encode(pressTouch, forKey: CaseKey("pressTouch"))
+        try c.write(devices, "devices")
+        try c.write(pressTouch, "pressTouch")
     }
 }

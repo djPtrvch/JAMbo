@@ -49,28 +49,28 @@ public struct LibNode: Codable, Equatable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CaseKey.self)
-        id = try c.decode(String.self, forKey: CaseKey("id"))
-        parent = try c.decode(String.self, forKey: CaseKey("parent"))
-        kind = try c.decode(LibKind.self, forKey: CaseKey("kind"))
-        name = try c.decode(String.self, forKey: CaseKey("name"))
-        key = try c.decodeIfPresent(String.self, forKey: CaseKey("key"))
-        presetBox = try c.decodeIfPresent(SynthPreset.self, forKey: CaseKey("preset")).map { [$0] } ?? []
-        system = try c.decodeIfPresent(Bool.self, forKey: CaseKey("system"))
-        updated = try c.decode(Double.self, forKey: CaseKey("updated"))
-        order = try c.decodeIfPresent(Double.self, forKey: CaseKey("order"))
+        id = try c.read(String.self, "id")
+        parent = try c.read(String.self, "parent")
+        kind = try c.read(LibKind.self, "kind")
+        name = try c.read(String.self, "name")
+        key = try c.readOptional(String.self, "key")
+        presetBox = try c.readOptional(SynthPreset.self, "preset").map { [$0] } ?? []
+        system = try c.readOptional(Bool.self, "system")
+        updated = try c.read(Double.self, "updated")
+        order = try c.readOptional(Double.self, "order")
     }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CaseKey.self)
-        try c.encode(id, forKey: CaseKey("id"))
-        try c.encode(parent, forKey: CaseKey("parent"))
-        try c.encode(kind, forKey: CaseKey("kind"))
-        try c.encode(name, forKey: CaseKey("name"))
-        try c.encodeIfPresent(key, forKey: CaseKey("key"))
-        try c.encodeIfPresent(preset, forKey: CaseKey("preset"))
-        try c.encodeIfPresent(system, forKey: CaseKey("system"))
-        try c.encode(updated, forKey: CaseKey("updated"))
-        try c.encodeIfPresent(order, forKey: CaseKey("order"))
+        try c.write(id, "id")
+        try c.write(parent, "parent")
+        try c.write(kind, "kind")
+        try c.write(name, "name")
+        try c.writeOptional(key, "key")
+        try c.writeOptional(preset, "preset")
+        try c.writeOptional(system, "system")
+        try c.write(updated, "updated")
+        try c.writeOptional(order, "order")
     }
 }
 
@@ -93,8 +93,8 @@ public struct Library: Codable, Equatable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CaseKey.self)
-        nodes = c.value(CaseKey("nodes"), [LibNode]())
-        marks = c.value(CaseKey("marks"), [String: SampleMarks]())
+        nodes = c.value("nodes", [LibNode]())
+        marks = c.value("marks", [String: SampleMarks]())
         ensureRecordings()
     }
 
@@ -359,7 +359,7 @@ extension Library {
     /// Запись — как прежняя синтезированная, по тем же ключам (общий CaseKey; объём сборки, 18.11).
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CaseKey.self)
-        try c.encode(nodes, forKey: CaseKey("nodes"))
-        try c.encode(marks, forKey: CaseKey("marks"))
+        try c.write(nodes, "nodes")
+        try c.write(marks, "marks")
     }
 }

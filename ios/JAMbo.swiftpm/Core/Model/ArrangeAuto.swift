@@ -225,14 +225,14 @@ extension Track {
 extension ArrAutoPoint {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CaseKey.self)
-        x = try c.decode(Double.self, forKey: CaseKey("x"))
-        y = try c.decode(Double.self, forKey: CaseKey("y"))
+        x = try c.read(Double.self, "x")
+        y = try c.read(Double.self, "y")
     }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CaseKey.self)
-        try c.encode(x, forKey: CaseKey("x"))
-        try c.encode(y, forKey: CaseKey("y"))
+        try c.write(x, "x")
+        try c.write(y, "y")
     }
 }
 
@@ -240,13 +240,13 @@ extension ArrAutoPoint {
 extension ArrAutoLane {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CaseKey.self)
-        param = try c.decode(String.self, forKey: CaseKey("param"))
-        points = try c.decode([ArrAutoPoint].self, forKey: CaseKey("points"))
+        param = try c.read(String.self, "param")
+        points = try c.read([ArrAutoPoint].self, "points")
     }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CaseKey.self)
-        try c.encode(param, forKey: CaseKey("param"))
-        try c.encode(points, forKey: CaseKey("points"))
+        try c.write(param, "param")
+        try c.write(points, "points")
     }
 }

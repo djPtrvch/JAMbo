@@ -113,17 +113,17 @@ public struct KnobDefaults: Codable, Equatable, Sendable {
 extension KnobDefaults {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CaseKey.self)
-        values = try c.decode([String: Double].self, forKey: CaseKey("values"))
-        eqTrack = try c.decodeIfPresent([EqBand?].self, forKey: CaseKey("eqTrack"))
-        eqMaster = try c.decodeIfPresent([EqBand?].self, forKey: CaseKey("eqMaster"))
-        filterV = try c.decodeIfPresent(Int.self, forKey: CaseKey("filterV"))
+        values = try c.read([String: Double].self, "values")
+        eqTrack = try c.readOptional([EqBand?].self, "eqTrack")
+        eqMaster = try c.readOptional([EqBand?].self, "eqMaster")
+        filterV = try c.readOptional(Int.self, "filterV")
     }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CaseKey.self)
-        try c.encode(values, forKey: CaseKey("values"))
-        try c.encodeIfPresent(eqTrack, forKey: CaseKey("eqTrack"))
-        try c.encodeIfPresent(eqMaster, forKey: CaseKey("eqMaster"))
-        try c.encodeIfPresent(filterV, forKey: CaseKey("filterV"))
+        try c.write(values, "values")
+        try c.writeOptional(eqTrack, "eqTrack")
+        try c.writeOptional(eqMaster, "eqMaster")
+        try c.writeOptional(filterV, "filterV")
     }
 }

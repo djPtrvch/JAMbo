@@ -30,14 +30,14 @@ public struct ProjectInfo: Codable, Equatable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CaseKey.self)
-        id = c.value(CaseKey("id"), "")
-        name = c.value(CaseKey("name"), "")
-        updated = c.value(CaseKey("updated"), 0)
-        projectId = c.optional(CaseKey("projectId"))
-        projectName = c.optional(CaseKey("projectName"))
-        bpm = c.value(CaseKey("bpm"), 120)
-        root = c.value(CaseKey("root"), 0)
-        scale = c.value(CaseKey("scale"), 0)
+        id = c.value("id", "")
+        name = c.value("name", "")
+        updated = c.value("updated", 0)
+        projectId = c.optional("projectId")
+        projectName = c.optional("projectName")
+        bpm = c.value("bpm", 120)
+        root = c.value("root", 0)
+        scale = c.value("scale", 0)
     }
 }
 
@@ -108,8 +108,8 @@ public enum ProjectFormat {
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CaseKey.self)
-            format = try c.decode(String.self, forKey: CaseKey("format"))
-            version = try c.decode(Int.self, forKey: CaseKey("version"))
+            format = try c.read(String.self, "format")
+            version = try c.read(Int.self, "version")
         }
     }
 }
@@ -201,8 +201,8 @@ public struct ProjectStore: Sendable {
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CaseKey.self)
-            format = try c.decode(String.self, forKey: CaseKey("format"))
-            info = try c.decode(ProjectInfo.self, forKey: CaseKey("info"))
+            format = try c.read(String.self, "format")
+            info = try c.read(ProjectInfo.self, "info")
         }
     }
 }
@@ -211,18 +211,18 @@ public struct ProjectStore: Sendable {
 extension ProjectFile {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CaseKey.self)
-        format = try c.decode(String.self, forKey: CaseKey("format"))
-        version = try c.decode(Int.self, forKey: CaseKey("version"))
-        info = try c.decode(ProjectInfo.self, forKey: CaseKey("info"))
-        doc = try c.decode(Project.self, forKey: CaseKey("doc"))
+        format = try c.read(String.self, "format")
+        version = try c.read(Int.self, "version")
+        info = try c.read(ProjectInfo.self, "info")
+        doc = try c.read(Project.self, "doc")
     }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CaseKey.self)
-        try c.encode(format, forKey: CaseKey("format"))
-        try c.encode(version, forKey: CaseKey("version"))
-        try c.encode(info, forKey: CaseKey("info"))
-        try c.encode(doc, forKey: CaseKey("doc"))
+        try c.write(format, "format")
+        try c.write(version, "version")
+        try c.write(info, "info")
+        try c.write(doc, "doc")
     }
 }
 
@@ -230,13 +230,13 @@ extension ProjectInfo {
     /// Запись — как прежняя синтезированная, по тем же ключам (общий CaseKey; объём сборки, 18.11).
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CaseKey.self)
-        try c.encode(id, forKey: CaseKey("id"))
-        try c.encode(name, forKey: CaseKey("name"))
-        try c.encode(updated, forKey: CaseKey("updated"))
-        try c.encodeIfPresent(projectId, forKey: CaseKey("projectId"))
-        try c.encodeIfPresent(projectName, forKey: CaseKey("projectName"))
-        try c.encode(bpm, forKey: CaseKey("bpm"))
-        try c.encode(root, forKey: CaseKey("root"))
-        try c.encode(scale, forKey: CaseKey("scale"))
+        try c.write(id, "id")
+        try c.write(name, "name")
+        try c.write(updated, "updated")
+        try c.writeOptional(projectId, "projectId")
+        try c.writeOptional(projectName, "projectName")
+        try c.write(bpm, "bpm")
+        try c.write(root, "root")
+        try c.write(scale, "scale")
     }
 }

@@ -129,24 +129,24 @@ public struct Arrangement: Codable, Equatable, Sendable {
 extension ArrBlock {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CaseKey.self)
-        clip = c.value(CaseKey("clip"), 0)
-        start = c.value(CaseKey("start"), 0)
-        length = c.value(CaseKey("length"), ArrGrid.stepsPerBar)
-        offset = c.value(CaseKey("offset"), 0)
-        pattern = c.optional(CaseKey("pattern"))
-        autos = c.value(CaseKey("autos"), [ArrAutoLane]())
-        legacyLink = (try? c.decodeIfPresent(Bool.self, forKey: CaseKey("autoLink"))) ?? false
+        clip = c.value("clip", 0)
+        start = c.value("start", 0)
+        length = c.value("length", ArrGrid.stepsPerBar)
+        offset = c.value("offset", 0)
+        pattern = c.optional("pattern")
+        autos = c.value("autos", [ArrAutoLane]())
+        legacyLink = (try? c.readOptional(Bool.self, "autoLink")) ?? false
     }
 
     /// Запись — как прежняя синтезированная (pattern — только если есть; legacyLink не пишется).
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CaseKey.self)
-        try c.encode(clip, forKey: CaseKey("clip"))
-        try c.encode(start, forKey: CaseKey("start"))
-        try c.encode(length, forKey: CaseKey("length"))
-        try c.encode(offset, forKey: CaseKey("offset"))
-        try c.encodeIfPresent(pattern, forKey: CaseKey("pattern"))
-        try c.encode(autos, forKey: CaseKey("autos"))
+        try c.write(clip, "clip")
+        try c.write(start, "start")
+        try c.write(length, "length")
+        try c.write(offset, "offset")
+        try c.writeOptional(pattern, "pattern")
+        try c.write(autos, "autos")
     }
 
     /// Начало блока сдвинулось на d шагов вправо (TRIM слева, правая часть разреза): точки — на прежних местах таймлайна.
@@ -183,10 +183,10 @@ extension ArrMarker {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CaseKey.self)
-        at = c.value(CaseKey("at"), 0)
-        name = c.value(CaseKey("name"), "")
-        color = c.value(CaseKey("color"), ArrPalette.defaultColor)
-        end = c.optional(CaseKey("end"))
+        at = c.value("at", 0)
+        name = c.value("name", "")
+        color = c.value("color", ArrPalette.defaultColor)
+        end = c.optional("end")
     }
 }
 
@@ -194,15 +194,15 @@ extension Arrangement {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CaseKey.self)
-        markers = c.value(CaseKey("markers"), [ArrMarker]())
-        loopFrom = c.value(CaseKey("loopFrom"), 0)
-        loopTo = c.value(CaseKey("loopTo"), 0)
-        loop = c.value(CaseKey("loop"), false)
-        grid = c.value(CaseKey("grid"), 2)
-        snap = c.value(CaseKey("snap"), true)
-        hideSteps = c.value(CaseKey("hideSteps"), false)
-        ref = c.optional(CaseKey("ref"))
-        showRef = c.value(CaseKey("showRef"), false)
+        markers = c.value("markers", [ArrMarker]())
+        loopFrom = c.value("loopFrom", 0)
+        loopTo = c.value("loopTo", 0)
+        loop = c.value("loop", false)
+        grid = c.value("grid", 2)
+        snap = c.value("snap", true)
+        hideSteps = c.value("hideSteps", false)
+        ref = c.optional("ref")
+        showRef = c.value("showRef", false)
     }
 
     /// После чтения: маркеры по порядку, в пределах; петля и сетка — в пределах.
@@ -273,20 +273,20 @@ extension Project {
 extension ArrRef {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CaseKey.self)
-        key = try c.decode(String.self, forKey: CaseKey("key"))
-        name = try c.decode(String.self, forKey: CaseKey("name"))
-        offset = try c.decode(Double.self, forKey: CaseKey("offset"))
-        gain = try c.decode(Double.self, forKey: CaseKey("gain"))
-        bpm = try c.decodeIfPresent(Double.self, forKey: CaseKey("bpm"))
+        key = try c.read(String.self, "key")
+        name = try c.read(String.self, "name")
+        offset = try c.read(Double.self, "offset")
+        gain = try c.read(Double.self, "gain")
+        bpm = try c.readOptional(Double.self, "bpm")
     }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CaseKey.self)
-        try c.encode(key, forKey: CaseKey("key"))
-        try c.encode(name, forKey: CaseKey("name"))
-        try c.encode(offset, forKey: CaseKey("offset"))
-        try c.encode(gain, forKey: CaseKey("gain"))
-        try c.encodeIfPresent(bpm, forKey: CaseKey("bpm"))
+        try c.write(key, "key")
+        try c.write(name, "name")
+        try c.write(offset, "offset")
+        try c.write(gain, "gain")
+        try c.writeOptional(bpm, "bpm")
     }
 }
 
@@ -294,10 +294,10 @@ extension ArrMarker {
     /// Запись — как прежняя синтезированная, по тем же ключам (общий CaseKey; объём сборки, 18.11).
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CaseKey.self)
-        try c.encode(at, forKey: CaseKey("at"))
-        try c.encode(name, forKey: CaseKey("name"))
-        try c.encode(color, forKey: CaseKey("color"))
-        try c.encodeIfPresent(end, forKey: CaseKey("end"))
+        try c.write(at, "at")
+        try c.write(name, "name")
+        try c.write(color, "color")
+        try c.writeOptional(end, "end")
     }
 }
 
@@ -305,14 +305,14 @@ extension Arrangement {
     /// Запись — как прежняя синтезированная, по тем же ключам (общий CaseKey; объём сборки, 18.11).
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CaseKey.self)
-        try c.encode(markers, forKey: CaseKey("markers"))
-        try c.encode(loopFrom, forKey: CaseKey("loopFrom"))
-        try c.encode(loopTo, forKey: CaseKey("loopTo"))
-        try c.encode(loop, forKey: CaseKey("loop"))
-        try c.encode(grid, forKey: CaseKey("grid"))
-        try c.encode(snap, forKey: CaseKey("snap"))
-        try c.encode(hideSteps, forKey: CaseKey("hideSteps"))
-        try c.encodeIfPresent(ref, forKey: CaseKey("ref"))
-        try c.encode(showRef, forKey: CaseKey("showRef"))
+        try c.write(markers, "markers")
+        try c.write(loopFrom, "loopFrom")
+        try c.write(loopTo, "loopTo")
+        try c.write(loop, "loop")
+        try c.write(grid, "grid")
+        try c.write(snap, "snap")
+        try c.write(hideSteps, "hideSteps")
+        try c.writeOptional(ref, "ref")
+        try c.write(showRef, "showRef")
     }
 }

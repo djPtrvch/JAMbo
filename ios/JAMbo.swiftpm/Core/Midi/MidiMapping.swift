@@ -240,18 +240,18 @@ public struct MidiMapping: Codable, Equatable, Sendable {
     /// Недостающие поля — по умолчанию; без источника или цели — ошибка (маппинг пропускается).
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CaseKey.self)
-        src = try c.decode(MidiSource.self, forKey: CaseKey("src"))
-        target = try c.decode(MidiTarget.self, forKey: CaseKey("target"))
-        control = c.value(CaseKey("control"), .momentary)
-        enc = c.value(CaseKey("enc"), .offset)
-        min = c.value(CaseKey("min"), 0)
-        max = c.value(CaseKey("max"), 1)
-        input = c.optional(CaseKey("input"))
-        cond = c.value(CaseKey("cond"), .global)
-        page = c.value(CaseKey("page"), .track)
-        port = c.value(CaseKey("port"), .standard)
-        press = c.value(CaseKey("press"), .reset)
-        place = c.optional(CaseKey("place"))
+        src = try c.read(MidiSource.self, "src")
+        target = try c.read(MidiTarget.self, "target")
+        control = c.value("control", .momentary)
+        enc = c.value("enc", .offset)
+        min = c.value("min", 0)
+        max = c.value("max", 1)
+        input = c.optional("input")
+        cond = c.value("cond", .global)
+        page = c.value("page", .track)
+        port = c.value("port", .standard)
+        press = c.value("press", .reset)
+        place = c.optional("place")
         if target.isClip && cond == .page { cond = .clip }
     }
 
@@ -347,16 +347,16 @@ enum CaseCoding {
 extension MidiSource {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CaseKey.self)
-        type = try c.decode(MidiSourceType.self, forKey: CaseKey("type"))
-        ch = try c.decode(Int.self, forKey: CaseKey("ch"))
-        num = try c.decode(Int.self, forKey: CaseKey("num"))
+        type = try c.read(MidiSourceType.self, "type")
+        ch = try c.read(Int.self, "ch")
+        num = try c.read(Int.self, "num")
     }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CaseKey.self)
-        try c.encode(type, forKey: CaseKey("type"))
-        try c.encode(ch, forKey: CaseKey("ch"))
-        try c.encode(num, forKey: CaseKey("num"))
+        try c.write(type, "type")
+        try c.write(ch, "ch")
+        try c.write(num, "num")
     }
 }
 
@@ -364,14 +364,14 @@ extension MidiSource {
 extension MidiPlace {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CaseKey.self)
-        page = try c.decode(MidiPage.self, forKey: CaseKey("page"))
-        track = try c.decode(Int.self, forKey: CaseKey("track"))
+        page = try c.read(MidiPage.self, "page")
+        track = try c.read(Int.self, "track")
     }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CaseKey.self)
-        try c.encode(page, forKey: CaseKey("page"))
-        try c.encode(track, forKey: CaseKey("track"))
+        try c.write(page, "page")
+        try c.write(track, "track")
     }
 }
 
@@ -379,17 +379,17 @@ extension MidiMapping {
     /// Запись — как прежняя синтезированная, по тем же ключам (общий CaseKey; объём сборки, 18.11).
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CaseKey.self)
-        try c.encode(src, forKey: CaseKey("src"))
-        try c.encode(target, forKey: CaseKey("target"))
-        try c.encode(control, forKey: CaseKey("control"))
-        try c.encode(enc, forKey: CaseKey("enc"))
-        try c.encode(min, forKey: CaseKey("min"))
-        try c.encode(max, forKey: CaseKey("max"))
-        try c.encodeIfPresent(input, forKey: CaseKey("input"))
-        try c.encode(cond, forKey: CaseKey("cond"))
-        try c.encode(page, forKey: CaseKey("page"))
-        try c.encode(port, forKey: CaseKey("port"))
-        try c.encode(press, forKey: CaseKey("press"))
-        try c.encodeIfPresent(place, forKey: CaseKey("place"))
+        try c.write(src, "src")
+        try c.write(target, "target")
+        try c.write(control, "control")
+        try c.write(enc, "enc")
+        try c.write(min, "min")
+        try c.write(max, "max")
+        try c.writeOptional(input, "input")
+        try c.write(cond, "cond")
+        try c.write(page, "page")
+        try c.write(port, "port")
+        try c.write(press, "press")
+        try c.writeOptional(place, "place")
     }
 }

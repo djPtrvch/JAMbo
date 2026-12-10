@@ -91,14 +91,14 @@ extension Project {
 extension EqPreset {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CaseKey.self)
-        name = try c.decode(String.self, forKey: CaseKey("name"))
-        bands = try c.decode([EqBand?].self, forKey: CaseKey("bands"))
+        name = try c.read(String.self, "name")
+        bands = try c.read([EqBand?].self, "bands")
     }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CaseKey.self)
-        try c.encode(name, forKey: CaseKey("name"))
-        try c.encode(bands, forKey: CaseKey("bands"))
+        try c.write(name, "name")
+        try c.write(bands, "bands")
     }
 }
 
@@ -106,11 +106,11 @@ extension EqPreset {
 extension EqPresetBook {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CaseKey.self)
-        list = try c.decode([EqPreset].self, forKey: CaseKey("list"))
+        list = try c.read([EqPreset].self, "list")
     }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CaseKey.self)
-        try c.encode(list, forKey: CaseKey("list"))
+        try c.write(list, "list")
     }
 }
