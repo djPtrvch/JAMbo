@@ -132,7 +132,13 @@ extension Track {
     /// страницы сдвигаются и сужаются вместе с ней.
     public mutating func deletePages(_ i: Int, single: Bool = false) -> Bool {
         let r: ClosedRange<Int> = single ? i...i : pageRange(i)
-        if r.lowerBound < 0 || r.upperBound >= pages.count || pages.count - r.count < 1 { return false }
+        if r.lowerBound < 0 || r.upperBound >= pages.count || pages.count == 1 { return false }
+        if r.count == pages.count {
+            changePages { $0 = [Track.emptyPage()] }
+            playFrom = 0
+            playTo = 0
+            return true
+        }
         let from = playFrom
         let to = playTo
         changePages { $0.removeSubrange(r) }

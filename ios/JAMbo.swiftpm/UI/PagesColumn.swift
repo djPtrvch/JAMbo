@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Миниатюры страниц (паттерны дорожки) строками, под ними «+». Белая обводка — играющие страницы,
 /// светлее — открытая в секвенсоре. Тап (через 0,3 с, если не было второго) — эта страница играет и открыта;
-/// протягивание — несколько играющих; удержание (0,45 с) — открыть страницу, не меняя играющих;
+/// протягивание — несколько играющих; удержание (0,18 с) — открыть страницу, не меняя играющих;
 /// двойной тап — меню страницы.
 struct PagesColumn: View {
     let model: AppModel
@@ -104,7 +104,7 @@ struct PagesColumn: View {
                     press = p
                     return
                 }
-                if !p.moved && abs(g.translation.height) > 8 {
+                if !p.moved && abs(g.translation.height) > 14 {
                     p.moved = true
                     press = p
                     model.beginGesture()
@@ -136,7 +136,7 @@ struct PagesColumn: View {
         press = p
         let started: Date = p.t0
         let nearEdge: Bool = edgeDistance(y, step: step) < 0.25 * (step - 4)
-        Later.run(0.45) {
+        Later.run(0.18) {
             guard var cur = press, cur.t0 == started, !cur.moved, !cur.plus, !nearEdge else { return }
             cur.held = true
             // Страница открыта в секвенсоре и поднята: протягивание переносит её.
@@ -368,8 +368,7 @@ struct PlusThumb: View {
 }
 
 /// Меню страницы: duplicate, copy, paste, clear, delete, SPEED (стрелки ◀ ▶ ▲ ▼ — над миниатюрами, PageArrows).
-/// Действуют на все играющие страницы, если страница в белой обводке, иначе только на неё; delete — всегда только на
-/// неё (и в обводке).
+/// Действуют на все играющие страницы, если страница в белой обводке, иначе только на неё.
 struct PageMenu: View {
     /// Ширина — по белой обводке миниатюр вместе с её линией (колонка и по 4 px с каждой стороны), скругление 9 —
     /// обводка под меню не видна.

@@ -120,6 +120,17 @@ final class EditTests: XCTestCase {
         XCTAssertFalse(t.deletePages(0), "одна страница остаётся")
     }
 
+    func testDeleteSelectedPagesLeavesFreshPage() {
+        var t = trackWith(pages: 3)
+        t.pages[0][0].on = true
+        t.setPlayPages(0, 2)
+        XCTAssertTrue(t.deletePages(1))
+        XCTAssertEqual(t.pages.count, 1)
+        XCTAssertFalse(t.pages[0][0].on)
+        XCTAssertEqual(t.playFrom, 0)
+        XCTAssertEqual(t.playTo, 0)
+    }
+
     /// DELETE в меню страницы — только эта страница, и в белой обводке: играющий диапазон сужается.
     func testDeleteSinglePageInsideRange() {
         var t = trackWith(pages: 4)

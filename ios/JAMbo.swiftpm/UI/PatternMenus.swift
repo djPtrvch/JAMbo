@@ -10,17 +10,17 @@ struct PatternMenus: View {
         layerStack(alignment: .topLeading) {
             if let m = model.cellMenu {
                 dismiss { model.cellMenu = nil }
-                AnyView(CellMenu(model: model, state: m).offset(cellOffset(m.anchor)))
+                CellMenu(model: model, state: m).offset(cellOffset(m.anchor))
             }
             if let k = model.rowMenu {
                 dismiss { model.rowMenu = nil }
-                AnyView(RowMenu(model: model, row: k).fixedFrame(width: menuWidth).offset(rowOffset(k)))
+                RowMenu(model: model, row: k).fixedFrame(width: menuWidth).offset(rowOffset(k))
             }
             if model.gridMenuOpen {
                 dismiss { model.gridMenuOpen = false }
-                AnyView(GridMenu.view(model)
+                GridMenu.view(model)
                     .fixedFrame(width: gridMenuWidth, height: geometry.size.height)
-                    .offset(x: gridMenuX, y: 0))
+                    .offset(x: gridMenuX, y: 0)
             }
         }
     }

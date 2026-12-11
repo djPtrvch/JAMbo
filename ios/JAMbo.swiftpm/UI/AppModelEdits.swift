@@ -414,8 +414,8 @@ extension AppModel {
             if let clip = pageClipboard { editSeq { t in t.pastePages(i, clip) } }
         case .clear: editSeq { t in t.clearPages(i) }
         case .delete:
-            // DELETE — только эта страница, и в белой обводке (решение пользователя).
-            editSeq { t in _ = t.deletePages(i, single: true) }
+            // Страница в белой рамке удаляет весь диапазон, вне рамки — только себя.
+            editSeq { t in _ = t.deletePages(i) }
             viewPage = min(viewPage, seq.pages.count - 1)
         }
     }
