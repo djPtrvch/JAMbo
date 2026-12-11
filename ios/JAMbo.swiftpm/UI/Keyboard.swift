@@ -27,7 +27,7 @@ struct KeyboardPanel: View {
 /// контур; нажатые и звучащие — белая заливка.
 struct KeyRow: View {
     let model: AppModel
-    @State private var touches: [SpatialEventCollection.Event.ID: Int] = [:]
+    @State private var input = KeyInput()
 
     static let gap: CGFloat = 3
 
@@ -70,7 +70,7 @@ struct KeyRow: View {
             .onChanged { events in
                 for e in events {
                     if case .active = e.phase {
-                        if touches[e.id] == nil { down(e, width: width, height: height, count: count) }
+                        if input.touches[e.id] == nil { down(e, width: width, height: height, count: count) }
                     } else {
                         up(e.id)
                     }
@@ -86,20 +86,20 @@ struct KeyRow: View {
         let k: Int = min(count - 1, max(0, Int(e.location.x / cell)))
         // MIDI LEARN: тап выбирает клавишу целью (нота не звучит).
         if model.midiLearn.on {
-            touches[e.id] = Int.min
+            input.touches[e.id] = Int.min
             model.learnTap(.button("KEY \(k + 1)"))
             return
         }
         guard let notes = model.keyNotes(k) else { return }
         let id: Int = e.id.hashValue
-        touches[e.id] = id
+        input.touches[e.id] = id
         // Сила (KEY VELOCITY): по толчку iPad (акселерометр); без датчика — по месту на клавише (верх — тихо, низ — громко).
         let y: Double = Double(min(1, max(0, e.location.y / max(1, height))))
         model.keyPress(id: id, notes: notes, fallback: 0.2 + 0.8 * y)
     }
 
     private func up(_ eid: SpatialEventCollection.Event.ID) {
-        guard let id = touches.removeValue(forKey: eid) else { return }
+        guard let id = input.touches.removeValue(forKey: eid) else { return }
         model.keyRelease(id: id)
     }
 }
@@ -137,7 +137,7 @@ struct ChordButton: View {
 struct OctavePair: View {
     let model: AppModel
     /// Касание → стрелка (0 — ▲, 1 — ▼).
-    @State private var touches: [SpatialEventCollection.Event.ID: Int] = [:]
+    @State private var input = KeyInput()
     /// Оба пальца уже дали Capture — отпускание октаву не меняет.
     @State private var captured: Bool = false
 
@@ -157,7 +157,7 @@ struct OctavePair: View {
             .onChanged { events in
                 for e in events {
                     if case .active = e.phase {
-                        if touches[e.id] == nil { down(e, height: height) }
+                        if input.touches[e.id] == nil { down(e, height: height) }
                     } else {
                         up(e.id)
                     }
@@ -171,19 +171,19 @@ struct OctavePair: View {
     private func down(_ e: SpatialEventCollection.Event, height: CGFloat) {
         if model.midiLearn.on { return }
         let arrow: Int = e.location.y < height / 2 ? 0 : 1
-        if touches.values.contains(1 - arrow) {
+        if input.touches.values.contains(1 - arrow) {
             captured = true
             model.captureNotes()
         }
-        touches[e.id] = arrow
+        input.touches[e.id] = arrow
     }
 
     private func up(_ eid: SpatialEventCollection.Event.ID) {
-        guard let arrow = touches.removeValue(forKey: eid) else { return }
+        guard let arrow = input.touches.removeValue(forKey: eid) else { return }
         if !captured {
             model.setOctave(model.octave + (arrow == 0 ? 1 : -1))
         }
-        if touches.isEmpty { captured = false }
+        if input.touches.isEmpty { captured = false }
     }
 }
 
@@ -197,4 +197,8 @@ struct OctaveButton: View {
             .foregroundStyle(lit ? theme.bg : theme.text)
             .tile(lit ? theme.text : theme.panel2)
     }
+}
+
+private final class KeyInput {
+    var touches: [SpatialEventCollection.Event.ID: Int] = [:]
 }
