@@ -38,15 +38,15 @@ struct PatternGrid: View {
     static let doubleTap: Double = 0.3
 
     var body: some View {
-        measuredView { geo in
+        AnyView(measuredView { geo in
             let g = GridGeometry(size: geo.size, step: layout.step, tracks: model.project.tracks.count, rows: model.gridRowsShown)
             let w = model.gridWindow
             layerStack(alignment: .topLeading) {
                 // Жест сетки — только на ячейках (колонка строк и дорожки); кнопки справа и меню — свои касания.
                 layerStack(alignment: .topLeading) {
-                    cells(g)
-                    ghostView(g)
-                    bandView
+                    AnyView(cells(g))
+                    AnyView(ghostView(g))
+                    AnyView(bandView)
                 }
                 .fixedFrame(width: g.size.width - g.sceneW - Layout.gap, height: g.size.height, alignment: .topLeading)
                 .rectangularHitArea()
@@ -54,12 +54,12 @@ struct PatternGrid: View {
                 GridSideButtons(model: model, rows: g.rows, scroll: w.maxTop > 0, canUp: w.top > 0, canDown: w.top < w.maxTop)
                     .fixedFrame(width: g.sceneW, height: g.size.height)
                     .offset(x: g.size.width - g.sceneW)
-                freeSide(g)
+                AnyView(freeSide(g))
                 PatternMenus(model: model, geometry: g)
             }
             .coordinateSpace(name: PatternGrid.space)
             .onGeometryChange(for: CGPoint.self) { $0.frame(in: .named("root")).origin } action: { rootOrigin = $0 }
-        }
+        })
     }
 
     static let space: String = "patternGrid"
