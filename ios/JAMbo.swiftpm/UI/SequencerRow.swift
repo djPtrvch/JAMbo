@@ -5,10 +5,8 @@ import SwiftUI
 /// двойной тап по другому — последний шаг паттерна (первый тап копирует, второй отменяет копию). Мультитач.
 struct SequencerRow: View {
     let model: AppModel
-    @State private var presses: [SpatialEventCollection.Event.ID: StepPress] = [:]
-    @State private var lastTap: [Int: Date] = [:]
+    @State private var input = StepInput()
     /// Последняя копия шага: куда, что там было (для отмены двойным тапом).
-    @State private var lastCopy: (index: Int, old: Step)? = nil
 
     var body: some View {
         let pages: ClosedRange<Int> = model.viewPages
@@ -47,7 +45,7 @@ struct SequencerRow: View {
     private func handle(_ e: SpatialEventCollection.Event, col: Int, first: Int) {
         switch e.phase {
         case .active:
-            if let p = presses[e.id] {
+            if let p = input.presses[e.id] {
                 move(e.id, p, to: col)
             } else {
                 down(e.id, col: col, first: first)
@@ -70,20 +68,20 @@ struct SequencerRow: View {
             return
         }
         let index: Int = first * Params.stepsPerPage + col
-        let firstHeld: Bool = presses.values.contains { $0.col == 0 }
+        let firstHeld: Bool = input.presses.values.contains { $0.col == 0 }
         let secondary: Bool = firstHeld && col != 0
         var lengthSet: Bool = false
-        if secondary, let t = lastTap[col], Date().timeIntervalSince(t) < 0.35 {
+        if secondary, let t = input.lastTap[col], Date().timeIntervalSince(t) < 0.35 {
             // Двойной тап: первый тап скопировал первый шаг — копия отменяется, шаг становится последним.
-            if let c = lastCopy, c.index == index { model.restoreStep(index, c.old) }
-            lastCopy = nil
+            if let c = input.lastCopy, c.index == index { model.restoreStep(index, c.old) }
+            input.lastCopy = nil
             model.setPatternLength(lastIndex: index)
-            for (k, v) in presses where v.col == 0 { presses[k]?.used = true }
-            lastTap[col] = nil
+            for (k, v) in input.presses where v.col == 0 { input.presses[k]?.used = true }
+            input.lastTap[col] = nil
             lengthSet = true
         }
         // Второй тап двойного (длина паттерна) больше ничего не делает: без копии первого шага на отпускании.
-        presses[id] = StepPress(col: col, index: index, t0: Date(), secondary: secondary, used: lengthSet)
+        input.presses[id] = StepPress(col: col, index: index, t0: Date(), secondary: secondary, used: lengthSet)
         model.heldSteps.insert(index)
         model.beginGesture()
     }
@@ -94,37 +92,37 @@ struct SequencerRow: View {
         if p.secondary { return }
         if col == p.col && !p.dragged { return }
         if model.paintTrack && model.settings.drumPaint {
-            presses[id]?.dragged = true
-            presses[id]?.used = true
+            input.presses[id]?.dragged = true
+            input.presses[id]?.used = true
             let base: Int = p.index - p.col
             model.paintSteps(base + min(p.col, col), base + max(p.col, col))
             return
         }
         if col < p.col { return }
-        presses[id]?.dragged = true
-        presses[id]?.used = true
+        input.presses[id]?.dragged = true
+        input.presses[id]?.used = true
         model.setNoteLength(p.index, col - p.col + 1)
     }
 
     private func finish(_ id: SpatialEventCollection.Event.ID, cancelled: Bool) {
-        guard let p = presses.removeValue(forKey: id) else { return }
+        guard let p = input.presses.removeValue(forKey: id) else { return }
         let used: Bool = p.used || model.usedSteps.contains(p.index)
-        if !presses.values.contains(where: { $0.index == p.index }) {
+        if !input.presses.values.contains(where: { $0.index == p.index }) {
             model.heldSteps.remove(p.index)
             model.usedSteps.remove(p.index)
         }
         defer { model.endGesture() }
         if cancelled { return }
         let quick: Bool = Date().timeIntervalSince(p.t0) < 0.35
-        if quick && !p.dragged { lastTap[p.col] = Date() }
+        if quick && !p.dragged { input.lastTap[p.col] = Date() }
         if !quick || p.dragged || used { return }
         // Зажат другой шаг (раньше нажатый) — копия его в этот.
-        let source: (key: SpatialEventCollection.Event.ID, value: StepPress)? = presses
+        let source: (key: SpatialEventCollection.Event.ID, value: StepPress)? = input.presses
             .filter { $0.value.index != p.index && $0.value.t0 < p.t0 }
             .min { $0.value.t0 < $1.value.t0 }
         if let src = source {
-            if let old = model.copyStep(from: src.value.index, to: p.index) { lastCopy = (p.index, old) }
-            presses[src.key]?.used = true
+            if let old = model.copyStep(from: src.value.index, to: p.index) { input.lastCopy = (p.index, old) }
+            input.presses[src.key]?.used = true
             return
         }
         if !p.secondary { model.toggleStep(p.index) }
@@ -307,4 +305,10 @@ struct StepInfo: Equatable {
         if held { return theme.text }
         return Color.clear
     }
+}
+
+private final class StepInput {
+    var presses: [SpatialEventCollection.Event.ID: StepPress] = [:]
+    var lastTap: [Int: Date] = [:]
+    var lastCopy: (index: Int, old: Step)?
 }

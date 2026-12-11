@@ -8,8 +8,7 @@ import SwiftUI
 /// удержание ручки 0,5 с без движения и протягивание — перестановка дорожек.
 struct KnobGrid: View {
     let model: AppModel
-    @State private var turns: [SpatialEventCollection.Event.ID: KnobTurn] = [:]
-    @State private var lastTap: [Int: Date] = [:]
+    @State private var input = KnobInput()
     @State private var lift: TrackLift? = nil
     @State private var gridSize: CGSize = .zero
 
@@ -96,7 +95,7 @@ struct KnobGrid: View {
                 for e in events {
                     switch e.phase {
                     case .active:
-                        if turns[e.id] == nil { down(e.id, at: e.location, size: size) } else { move(e.id, at: e.location) }
+                        if input.turns[e.id] == nil { down(e.id, at: e.location, size: size) } else { move(e.id, at: e.location) }
                     case .ended, .cancelled:
                         up(e.id)
                     @unknown default:
@@ -123,7 +122,7 @@ struct KnobGrid: View {
                 model.learnKnob(s)
             }
             turn.consumed = true
-            turns[id] = turn
+            input.turns[id] = turn
             model.beginGesture()
             return
         }
@@ -133,21 +132,21 @@ struct KnobGrid: View {
             if b == 1 { model.toggleSolo(s) }
             if b == 2 { model.stemTap(s) }
             turn.consumed = true
-            turns[id] = turn
+            input.turns[id] = turn
             model.beginGesture()
             return
         }
         // SHIFT + тап переключает ручку. Повторный тап не снимает p-lock дорожки.
         if model.knobShift && model.isTrigConditionKnob(s) {
-            lastTap[s] = nil
+            input.lastTap[s] = nil
             model.knobShiftTap(s)
             turn.consumed = true
-            turns[id] = turn
+            input.turns[id] = turn
             model.beginGesture()
             return
         }
-        if let t = lastTap[s], Date().timeIntervalSince(t) < 0.35 {
-            lastTap[s] = nil
+        if let t = input.lastTap[s], Date().timeIntervalSince(t) < 0.35 {
+            input.lastTap[s] = nil
             // SHIFT + двойной тап снимает p-lock: синхронизацию, переключённую первым тапом, — обратно.
             if model.knobShift { model.knobShiftTap(s, undo: true) }
             if model.heldSteps.isEmpty && model.canAssign, let src = model.heldSource {
@@ -157,7 +156,7 @@ struct KnobGrid: View {
             }
             turn.consumed = true
         } else {
-            lastTap[s] = Date()
+            input.lastTap[s] = Date()
             // SHIFT: короткий тап (при отпускании) — Dly Time и Speed LFO по темпу / свободно; удержание 1 с —
             // значение ручки — своё по умолчанию.
             if model.knobShift && model.channel != .mix {
@@ -178,7 +177,7 @@ struct KnobGrid: View {
             model.knobFingers.insert(s)
             model.knobTouch(s, true)
         }
-        turns[id] = turn
+        input.turns[id] = turn
         model.beginGesture()
         // С зажатым шагом ручка ставит p-lock — перестановки дорожек нет.
         if model.channel == .mix && s < model.project.tracks.count && !turn.consumed && model.heldSteps.isEmpty {
@@ -190,10 +189,10 @@ struct KnobGrid: View {
     /// не считается).
     private func armSave(_ id: SpatialEventCollection.Event.ID, _ s: Int) {
         Later.run(1.0) {
-            guard var t = turns[id], t.shiftTap, model.knobShift else { return }
+            guard var t = input.turns[id], t.shiftTap, model.knobShift else { return }
             t.shiftTap = false
-            turns[id] = t
-            lastTap[s] = nil
+            input.turns[id] = t
+            input.lastTap[s] = nil
             model.saveKnobDefault(s)
         }
     }
@@ -201,9 +200,9 @@ struct KnobGrid: View {
     /// Удержание ручки громкости 0,5 с без движения — она поднимается (перестановка дорожек).
     private func armLift(_ id: SpatialEventCollection.Event.ID, _ s: Int, _ p: CGPoint) {
         Later.run(0.5) {
-            guard var t = turns[id], !t.moved, !t.consumed, lift == nil else { return }
+            guard var t = input.turns[id], !t.moved, !t.consumed, lift == nil else { return }
             t.consumed = true
-            turns[id] = t
+            input.turns[id] = t
             lift = TrackLift(id: id, from: s, to: s, start: p, cur: p)
         }
     }
@@ -216,26 +215,26 @@ struct KnobGrid: View {
             return
         }
         let y: CGFloat = p.y
-        guard var t = turns[id], !t.consumed else { return }
+        guard var t = input.turns[id], !t.consumed else { return }
         if !t.moved {
             if abs(y - t.startY) < KnobGrid.dead { return }
             t.moved = true
             // Поворот с SHIFT — не тап и не запоминание значения по умолчанию.
             t.shiftTap = false
             t.lastY = y
-            turns[id] = t
+            input.turns[id] = t
             return
         }
         let d: Double = Double((t.lastY - y) / KnobGrid.travel)
         t.lastY = y
         if let src = t.lfo {
             t.acc = min(1, max(-1, t.acc + d))
-            turns[id] = t
+            input.turns[id] = t
             model.setAssign(t.slot, lfo: src, amount: t.acc)
             return
         }
         t.acc = min(1, max(0, t.acc + d))
-        turns[id] = t
+        input.turns[id] = t
         model.setKnob(t.slot, norm: t.acc)
     }
 
@@ -255,9 +254,9 @@ struct KnobGrid: View {
     }
 
     private func up(_ id: SpatialEventCollection.Event.ID) {
-        guard let turn = turns.removeValue(forKey: id) else { return }
+        guard let turn = input.turns.removeValue(forKey: id) else { return }
         if turn.shiftTap { model.knobShiftTap(turn.slot) }
-        if !turns.values.contains(where: { $0.slot == turn.slot }) {
+        if !input.turns.values.contains(where: { $0.slot == turn.slot }) {
             model.knobFingers.remove(turn.slot)
             model.knobTouch(turn.slot, false)
         }
@@ -460,4 +459,9 @@ struct KnobView: View, Equatable {
         path.addArc(center: c, radius: r, startAngle: .radians(a0), endAngle: .radians(a1), clockwise: false)
         return path
     }
+}
+
+private final class KnobInput {
+    var turns: [SpatialEventCollection.Event.ID: KnobTurn] = [:]
+    var lastTap: [Int: Date] = [:]
 }
