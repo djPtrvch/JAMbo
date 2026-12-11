@@ -10,7 +10,6 @@ struct KnobGrid: View {
     let model: AppModel
     @State private var input = KnobInput()
     @State private var lift: TrackLift? = nil
-    @State private var gridSize: CGSize = .zero
 
     static let travel: CGFloat = 240
     static let dead: CGFloat = 4
@@ -111,7 +110,7 @@ struct KnobGrid: View {
 
     private func down(_ id: SpatialEventCollection.Event.ID, at p: CGPoint, size: CGSize) {
         model.ensureAudio()
-        gridSize = size
+        input.gridSize = size
         let s: Int = slot(p, size: size)
         var turn = KnobTurn(slot: s, startX: p.x, startY: p.y, lastY: p.y,
                             started: Date(), acc: model.knobStart(s))
@@ -243,7 +242,7 @@ struct KnobGrid: View {
         var best = 0
         var bd = CGFloat.greatestFiniteMagnitude
         for k in 0..<min(16, model.project.tracks.count) {
-            let c = KnobGrid.center(k, gridSize)
+            let c = KnobGrid.center(k, input.gridSize)
             let d: CGFloat = (c.x - p.x) * (c.x - p.x) + (c.y - p.y) * (c.y - p.y)
             if d < bd {
                 bd = d
@@ -466,4 +465,5 @@ struct KnobView: View, Equatable {
 private final class KnobInput {
     var turns: [SpatialEventCollection.Event.ID: KnobTurn] = [:]
     var lastTap: [Int: Date] = [:]
+    var gridSize: CGSize = .zero
 }
