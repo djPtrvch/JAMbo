@@ -11,7 +11,7 @@ import SwiftUI
 struct PatternGrid: View {
     let model: AppModel
     let layout: Layout
-    @State private var presses: [SpatialEventCollection.Event.ID: GridPress] = [:]
+    @State private var input = PatternGridInput()
     /// Палец, который тянет клип (копия под пальцем — ghost, ячейка под ним — target).
     @State private var dragId: SpatialEventCollection.Event.ID? = nil
     @State private var ghost: CGPoint? = nil
@@ -30,7 +30,6 @@ struct PatternGrid: View {
     /// Левый верхний угол сетки в координатах «root» (перенос клипа на ARRANGE).
     @State private var rootOrigin: CGPoint = .zero
 
-    @State private var cellTap: (cell: CellRef, at: Date, selection: GridSelection)? = nil
 
     static let rowGap: CGFloat = 4
     static let hold: Double = 0.35
@@ -151,7 +150,7 @@ struct PatternGrid: View {
     /// Выделение рамкой под пальцем: копии видимых выделенных клипов — на своих местах со сдвигом пальца.
     private func groupGhost(_ g: GridGeometry, _ p: CGPoint) -> some View {
         let w = model.gridWindow
-        let start: CGPoint = dragId.flatMap { presses[$0]?.start } ?? p
+        let start: CGPoint = dragId.flatMap { input.presses[$0]?.start } ?? p
         let dx: CGFloat = p.x - start.x
         let dy: CGFloat = p.y - start.y
         var list: [(cell: CellRef, at: CGSize)] = []
@@ -217,34 +216,35 @@ struct PatternGrid: View {
 
     private var dragCell: CellRef? {
         guard let id = dragId else { return nil }
-        return presses[id]?.cell
+        return input.presses[id]?.cell
     }
 
     /// Строка, которую тянет палец.
     private var dragRow: Int? {
-        guard let id = dragId, let p = presses[id], case .scene(let k) = p.hit else { return nil }
+        guard let id = dragId, let p = input.presses[id], case .scene(let k) = p.hit else { return nil }
         return k
     }
 
     private func touch(_ g: GridGeometry) -> some Gesture {
         SpatialEventGesture(coordinateSpace: .named(PatternGrid.space))
-            .onChanged { events in
-                for e in events {
-                    switch e.phase {
-                    case .active:
-                        if presses[e.id] == nil { begin(g, e.id, at: e.location) } else { move(g, e.id, e.location) }
-                    case .ended:
-                        end(g, e.id, e.location, cancelled: false)
-                    case .cancelled:
-                        end(g, e.id, e.location, cancelled: true)
-                    @unknown default:
-                        break
-                    }
-                }
+            .onChanged { events in handle(events, g) }
+            .onEnded { events in handle(events, g) }
+    }
+
+    private func handle(_ events: SpatialEventCollection, _ g: GridGeometry) {
+        for e in events {
+            switch e.phase {
+            case .active:
+                if input.presses[e.id] == nil { begin(g, e.id, at: e.location) }
+                else { move(g, e.id, e.location) }
+            case .ended:
+                end(g, e.id, e.location, cancelled: false)
+            case .cancelled:
+                end(g, e.id, e.location, cancelled: true)
+            @unknown default:
+                break
             }
-            .onEnded { events in
-                for e in events { end(g, e.id, e.location, cancelled: e.phase == .cancelled) }
-            }
+        }
     }
 
     private func begin(_ g: GridGeometry, _ id: SpatialEventCollection.Event.ID, at p: CGPoint) {
@@ -258,12 +258,12 @@ struct PatternGrid: View {
         var gp = GridPress(hit: hit, t0: Date(), start: p)
         if case .cell(let c) = hit { gp.cell = c }
         gp.top0 = model.gridWindow.top
-        presses[id] = gp
+        input.presses[id] = gp
         let started = gp.t0
         Later.run(gp.cell == nil ? PatternGrid.hold : 0.18) {
-            guard var cur = presses[id], cur.t0 == started, !cur.moved, dragId != id else { return }
+            guard var cur = input.presses[id], cur.t0 == started, !cur.moved, dragId != id else { return }
             cur.held = true
-            presses[id] = cur
+            input.presses[id] = cur
             switch cur.hit {
             case .cell(let c):
                 model.holdCell(c.track, c.row)
@@ -298,11 +298,11 @@ struct PatternGrid: View {
     }
 
     private func move(_ g: GridGeometry, _ id: SpatialEventCollection.Event.ID, _ loc: CGPoint) {
-        guard var p = presses[id] else { return }
+        guard var p = input.presses[id] else { return }
         let dx: CGFloat = loc.x - p.start.x
         let dy: CGFloat = loc.y - p.start.y
         if hypot(dx, dy) > 8 { p.moved = true }
-        presses[id] = p
+        input.presses[id] = p
         if bandId == id {
             stretchBand(g, to: loc)
             return
@@ -329,7 +329,7 @@ struct PatternGrid: View {
             // Движение пальцем вверх-вниз — прокрутка окна строк.
             if !p.scrolling && p.moved && abs(dy) > abs(dx) { p.scrolling = true }
             if p.scrolling {
-                presses[id] = p
+                input.presses[id] = p
                 let pitch: CGFloat = g.rowH + PatternGrid.rowGap
                 let rows: Int = Int((-dy / pitch).rounded())
                 let w = model.gridWindow
@@ -345,7 +345,7 @@ struct PatternGrid: View {
         if !p.held {
             if -dy > abs(dx) && Date().timeIntervalSince(p.t0) < 0.28 { return }
             p.held = true
-            presses[id] = p
+            input.presses[id] = p
         }
         dragId = id
         ghost = loc
@@ -403,7 +403,7 @@ struct PatternGrid: View {
     }
 
     private func end(_ g: GridGeometry, _ id: SpatialEventCollection.Event.ID, _ loc: CGPoint, cancelled: Bool) {
-        guard let p = presses.removeValue(forKey: id) else { return }
+        guard let p = input.presses.removeValue(forKey: id) else { return }
         var dropped: CellRef? = nil
         var droppedRow: Int? = nil
         if bandId == id {
@@ -445,14 +445,14 @@ struct PatternGrid: View {
         // Тап по клипу или свободному месту снимает выделение рамкой (по строке — нет: двойной тап открывает меню строки
         // для выделенного).
         if let c = p.cell {
-            if let last = cellTap, last.cell == c, Date().timeIntervalSince(last.at) < PatternGrid.doubleTap {
+            if let last = input.cellTap, last.cell == c, Date().timeIntervalSince(last.at) < PatternGrid.doubleTap {
                 model.gridSel = last.selection
-                cellTap = nil
+                input.cellTap = nil
                 model.cellMenu = CellMenuState(cell: c, anchor: g.frame(c, window: model.gridWindow))
                 return
             }
-            cellTap = (c, Date(), model.gridSel)
-        } else { cellTap = nil }
+            input.cellTap = (c, Date(), model.gridSel)
+        } else { input.cellTap = nil }
         if (p.cell != nil || p.hit == .none) && !model.gridSel.isEmpty { model.gridSel = GridSelection() }
         // Двойной тап по строке — меню строки (первый тап уже запустил строку; ожидающий запуск отменяется).
         if case .scene(let k) = p.hit, let last = sceneTap, last.row == k,
@@ -662,4 +662,10 @@ struct MixFader: View {
             })
         }
     }
+}
+
+/// Состояние жестов хранится по ссылке: его правки сами по себе не меняют изображение сетки.
+private final class PatternGridInput {
+    var presses: [SpatialEventCollection.Event.ID: GridPress] = [:]
+    var cellTap: (cell: CellRef, at: Date, selection: GridSelection)?
 }
