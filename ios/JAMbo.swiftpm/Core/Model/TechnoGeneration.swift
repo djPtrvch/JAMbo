@@ -61,43 +61,10 @@ struct TechnoGeneration {
                              degrees: phraseDegrees, limits: limits, arp: arp, timbre: timbre, using: &rng)
             }
             Self.check(&result, lens: lens, limits: limits, harmony: harmony)
-            if let bpm = partTempo, role == .bass || role == .lead {
-                Self.shortGates(&result, limits: limits, role: role, bpm: bpm, using: &rng)
-            }
             if let avoid, Self.repeats(Self.signature(result), avoid) { continue }
             break
         }
         return result
-    }
-
-    /// Удлиняем только свободные шаги. Доля двухшаговых считается от всех атак.
-    private static func shortGates(_ pattern: inout Pattern, limits: [Int], role: TechnoRole,
-                                   bpm: Double, using rng: inout TechnoRandom) {
-        let bass = role == .bass
-        let rates = bass ? [0.15, 0.10, 0.05, 0.02, 0] : [0.20, 0.15, 0.10, 0.05, 0]
-        let tempos = [110.0, 120, 130, 135, 140]
-        var rate = rates[0]
-        for i in 1..<tempos.count where bpm > tempos[i - 1] {
-            let f = min(1, (bpm - tempos[i - 1]) / (tempos[i] - tempos[i - 1]))
-            rate = rates[i - 1] + f * (rates[i] - rates[i - 1])
-        }
-        var eligible: [(Int, Int)] = []
-        var count = 0
-        var next = Int.max
-        for p in pattern.indices.reversed() {
-            for i in pattern[p].indices.reversed() {
-                let step = p * 16 + pattern[p][i].step
-                pattern[p][i].len = 1
-                if min(next, limits[p]) - step >= 2 { eligible.append((p, i)) }
-                next = step
-                count += 1
-            }
-        }
-        guard rate > 0 else { return }
-        let target = Double(count) * rate
-        let number = Int(target) + (rng.chance(target - floor(target)) ? 1 : 0)
-        eligible.shuffle(using: &rng)
-        for (p, i) in eligible.prefix(number) { pattern[p][i].len = 2 }
     }
 
     /// Перед записью проверяем границы и высоту. Ноты кусков адресуют маркеры и проверяются отдельно.
@@ -145,15 +112,34 @@ struct TechnoGeneration {
                                               arp: arp, using: &rng)
         let contour = TechnoContour(role: role, rhythm: rhythm, pitch: pitch, profile: profile,
                                     timbre: timbre, using: &rng)
-        let gates = gateCycle(role: role, rhythm: rhythm, pitch: pitch, every: every, arp: arp, using: &rng)
+        let gates = gateCycle(role: role, rhythm: rhythm, pitch: pitch, every: every, arp: arp,
+                              positions: steps, limits: limits, using: &rng)
         return MelodyRhythm.technoRun(lens: lens, limits: limits, positions: steps, pitches: pitchPlan, role: role,
                                       rhythm: rhythm, family: pitch, harmony: harmony, context: context,
-                                      contour: contour, gates: gates, turnaround: turnaround, timbre: timbre, gear: plan.gear,
+                                      contour: contour, gates: gates, turnaround: turnaround,
+                                      shortParts: partTempo != nil && (role == .bass || role == .lead),
+                                      timbre: timbre, gear: plan.gear,
                                       using: &rng)
     }
 
     private func gateCycle(role: TechnoRole, rhythm: TechnoRhythm, pitch: TechnoPitch, every: Int,
-                           arp: TrackArp, using rng: inout TechnoRandom) -> [Int] {
+                           arp: TrackArp, positions: [Int], limits: [Int],
+                           using rng: inout TechnoRandom) -> [Int] {
+        if let bpm = partTempo, role == .bass || role == .lead {
+            let t = max(110, min(140, bpm))
+            let bass = role == .bass
+            let rate: Double
+            if t < 130 { rate = (bass ? 0.15 : 0.20) - (t - 110) * 0.005 }
+            else if t < 135 { rate = (bass ? 0.05 : 0.10) - (t - 130) * (bass ? 0.006 : 0.01) }
+            else { rate = (bass ? 0.02 : 0.05) * (140 - t) / 5 }
+            let eligible = positions.indices.filter { i in
+                let step = positions[i]
+                let next = i + 1 < positions.count ? positions[i + 1] : limits[step / 16]
+                return min(next, limits[step / 16]) - step >= 2
+            }.count
+            let chance = eligible == 0 ? 0 : min(1, Double(positions.count) * rate / Double(eligible))
+            return positions.map { _ in rng.chance(chance) ? 2 : 1 }
+        }
         if role.percussive { return [1] }
         if role == .arp { return [max(1, Int((Arp.clampGate(arp.gate) * Double(every)).rounded()))] }
         let cycles: String

@@ -61,7 +61,7 @@ extension MelodyRhythm {
     /// Циклы высоты, Velocity и Gate продвигаются только на принятых шагах ритмической ячейки.
     static func technoRun(lens: [Int], limits: [Int], positions: [Int], pitches: TechnoPitchPlan, role: TechnoRole,
                           rhythm: TechnoRhythm, family: TechnoPitch, harmony: TechnoHarmony, context: TechnoContext,
-                          contour: TechnoContour, gates: [Int], turnaround: Bool, timbre: TechnoTimbre, gear: Int,
+                          contour: TechnoContour, gates: [Int], turnaround: Bool, shortParts: Bool, timbre: TechnoTimbre, gear: Int,
                           using rng: inout TechnoRandom) -> TechnoGeneration.Pattern {
         var out = TechnoGeneration.Pattern(repeating: [], count: lens.count)
         let last = lens.lastIndex { $0 > 0 }
@@ -104,7 +104,7 @@ extension MelodyRhythm {
             let boundary = limits[page]
             let next = i + 1 < positions.count ? positions[i + 1] : boundary
             let baseGate = gates[i % gates.count]
-            let change = ending && role != .arp && !role.percussive && rng.chance(0.3) ? 1 : 0
+            let change = ending && role != .arp && !role.percussive && !shortParts && rng.chance(0.3) ? 1 : 0
             let grace = (role == .snare || role == .clap) && st != 4 && st != 12 && st != 6
             let ghost = grace || (role == .perc && contour.values[i % contour.values.count] <= 3 && rng.chance(0.45))
             let velocity = contour.velocity(role, index: i, marker: marker || ending && i % 2 == 0,
