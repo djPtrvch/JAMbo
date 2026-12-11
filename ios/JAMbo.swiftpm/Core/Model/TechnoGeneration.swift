@@ -132,13 +132,16 @@ struct TechnoGeneration {
             if t < 130 { rate = (bass ? 0.15 : 0.20) - (t - 110) * 0.005 }
             else if t < 135 { rate = (bass ? 0.05 : 0.10) - (t - 130) * (bass ? 0.006 : 0.01) }
             else { rate = (bass ? 0.02 : 0.05) * (140 - t) / 5 }
-            let eligible = positions.indices.filter { i in
+            var eligible = 0
+            for i in positions.indices {
                 let step = positions[i]
                 let next = i + 1 < positions.count ? positions[i + 1] : limits[step / 16]
-                return min(next, limits[step / 16]) - step >= 2
-            }.count
+                if min(next, limits[step / 16]) - step >= 2 { eligible += 1 }
+            }
             let chance = eligible == 0 ? 0 : min(1, Double(positions.count) * rate / Double(eligible))
-            return positions.map { _ in rng.chance(chance) ? 2 : 1 }
+            var gates: [Int] = []
+            for _ in positions { gates.append(rng.chance(chance) ? 2 : 1) }
+            return gates
         }
         if role.percussive { return [1] }
         if role == .arp { return [max(1, Int((Arp.clampGate(arp.gate) * Double(every)).rounded()))] }
