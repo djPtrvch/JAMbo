@@ -29,7 +29,6 @@ extension TechnoGeneration {
                 out = SliceRhythm.breakPattern(unassigned, lens: lens, using: &rng)
             }
             var local = self
-            local.partTempo = nil
             let count = lens.count * 16
             if local.context.frames.count < count {
                 local.context.frames += Array(repeating: TechnoContext.Frame(), count: count - local.context.frames.count)
@@ -166,8 +165,6 @@ extension Project {
             harmony.octave = oct
             harmony.root = root
             applySwing = role != .pad && role != .arp
-            var generation = generation
-            generation.partTempo = bpm
             results[id] = tracks[i].writeTechnoPart(TechnoRole(role), pages: range, harmony: harmony, single: single,
                                                      generation: generation, avoid: previous, using: &rng)
         }

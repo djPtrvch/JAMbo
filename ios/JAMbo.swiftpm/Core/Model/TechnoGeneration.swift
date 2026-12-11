@@ -6,7 +6,6 @@ struct TechnoGeneration {
     var turnaround = false
     var percussionVoice = 0
     var splitParadiddle = false
-    var partTempo: Double? = 120
 
     typealias Event = SliceRhythm.Event
     typealias Pattern = [[Event]]
@@ -46,13 +45,7 @@ struct TechnoGeneration {
         for _ in 0..<(avoid == nil ? 1 : 8) {
             let rhythm = forcedRhythm ?? (splitParadiddle && role == .perc ? .paradiddle
                 : TechnoRhythm.choose(role, profile: profile, timbre: timbre, using: &rng))
-            let pitch: TechnoPitch
-            if let forcedPitch { pitch = forcedPitch }
-            else if partTempo != nil && role == .bass && rng.chance(0.45) {
-                pitch = [.single, .moroder, .pedal][rng.integer(0, 2)]
-            } else if partTempo != nil && role == .lead && rng.chance(0.4) {
-                pitch = [.single, .ostinato, .pedal, .response][rng.integer(0, 3)]
-            } else { pitch = TechnoPitch.choose(role, profile: profile, using: &rng) }
+            let pitch = forcedPitch ?? TechnoPitch.choose(role, profile: profile, using: &rng)
             if role == .pad {
                 result = pad(lens: lens, harmony: harmony, degrees: phraseDegrees,
                              family: pitch, single: single, using: &rng)
@@ -61,43 +54,10 @@ struct TechnoGeneration {
                              degrees: phraseDegrees, limits: limits, arp: arp, timbre: timbre, using: &rng)
             }
             Self.check(&result, lens: lens, limits: limits, harmony: harmony)
-            if let bpm = partTempo, role == .bass || role == .lead {
-                Self.shortGates(&result, limits: limits, role: role, bpm: bpm, using: &rng)
-            }
             if let avoid, Self.repeats(Self.signature(result), avoid) { continue }
             break
         }
         return result
-    }
-
-    /// Удлиняем только свободные шаги. Доля двухшаговых считается от всех атак.
-    private static func shortGates(_ pattern: inout Pattern, limits: [Int], role: TechnoRole,
-                                   bpm: Double, using rng: inout TechnoRandom) {
-        let bass = role == .bass
-        let rates = bass ? [0.15, 0.10, 0.05, 0.02, 0] : [0.20, 0.15, 0.10, 0.05, 0]
-        let tempos = [110.0, 120, 130, 135, 140]
-        var rate = rates[0]
-        for i in 1..<tempos.count where bpm > tempos[i - 1] {
-            let f = min(1, (bpm - tempos[i - 1]) / (tempos[i] - tempos[i - 1]))
-            rate = rates[i - 1] + f * (rates[i] - rates[i - 1])
-        }
-        var eligible: [(Int, Int)] = []
-        var count = 0
-        var next = Int.max
-        for p in pattern.indices.reversed() {
-            for i in pattern[p].indices.reversed() {
-                let step = p * 16 + pattern[p][i].step
-                pattern[p][i].len = 1
-                if min(next, limits[p]) - step >= 2 { eligible.append((p, i)) }
-                next = step
-                count += 1
-            }
-        }
-        guard rate > 0 else { return }
-        let target = Double(count) * rate
-        let number = Int(target) + (rng.chance(target - floor(target)) ? 1 : 0)
-        eligible.shuffle(using: &rng)
-        for (p, i) in eligible.prefix(number) { pattern[p][i].len = 2 }
     }
 
     /// Перед записью проверяем границы и высоту. Ноты кусков адресуют маркеры и проверяются отдельно.
