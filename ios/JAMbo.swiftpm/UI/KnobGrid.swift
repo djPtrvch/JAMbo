@@ -5,7 +5,7 @@ import SwiftUI
 /// заводскому), SHIFT + удержание — запомнить значение по умолчанию, SHIFT + двойной тап — снять все p-lock дорожки.
 /// MST: параметры мастера (без p-lock). MIX: громкости дорожек (с зажатым шагом — p-lock на шагах MIX); справа от
 /// ручки — M, S, ● (стем — S11); двойной тап — меню дорожки (по серой — ADD TRACK), с зажатым шагом — снять p-lock;
-/// удержание ручки 0,5 с без движения и протягивание — перестановка дорожек.
+/// удержание ручки 0,5 с и движение в сторону — перестановка дорожек; вверх-вниз — громкость.
 struct KnobGrid: View {
     let model: AppModel
     @State private var input = KnobInput()
@@ -14,6 +14,7 @@ struct KnobGrid: View {
 
     static let travel: CGFloat = 240
     static let dead: CGFloat = 4
+    static let liftDrag: CGFloat = 12
     static let spacing: CGFloat = 2
 
     var body: some View {
@@ -112,7 +113,7 @@ struct KnobGrid: View {
         model.ensureAudio()
         gridSize = size
         let s: Int = slot(p, size: size)
-        var turn = KnobTurn(slot: s, startY: p.y, lastY: p.y, acc: model.knobStart(s))
+        var turn = KnobTurn(slot: s, startX: p.x, startY: p.y, lastY: p.y, acc: model.knobStart(s))
         // MIDI LEARN: тап выбирает цель — ручку (TURN / PRESS) или кнопку M, S, ● в MIX; действие не выполняется.
         if model.midiLearn.on {
             if model.channel == .mix, let b = MixLayout.button(at: p, slot: s, size: size) {
@@ -181,7 +182,7 @@ struct KnobGrid: View {
         model.beginGesture()
         // С зажатым шагом ручка ставит p-lock — перестановки дорожек нет.
         if model.channel == .mix && s < model.project.tracks.count && !turn.consumed && model.heldSteps.isEmpty {
-            armLift(id, s, p)
+            armLift(id)
         }
     }
 
@@ -197,13 +198,12 @@ struct KnobGrid: View {
         }
     }
 
-    /// Удержание ручки громкости 0,5 с без движения — она поднимается (перестановка дорожек).
-    private func armLift(_ id: SpatialEventCollection.Event.ID, _ s: Int, _ p: CGPoint) {
+    /// После удержания ждём направления движения: вертикаль крутит ручку, горизонталь переставляет дорожку.
+    private func armLift(_ id: SpatialEventCollection.Event.ID) {
         Later.run(0.5) {
             guard var t = input.turns[id], !t.moved, !t.consumed, lift == nil else { return }
-            t.consumed = true
+            t.liftReady = true
             input.turns[id] = t
-            lift = TrackLift(id: id, from: s, to: s, start: p, cur: p)
         }
     }
 
@@ -217,7 +217,24 @@ struct KnobGrid: View {
         let y: CGFloat = p.y
         guard var t = input.turns[id], !t.consumed else { return }
         if !t.moved {
-            if abs(y - t.startY) < KnobGrid.dead { return }
+            let dx: CGFloat = p.x - t.startX
+            let dy: CGFloat = y - t.startY
+            if t.liftReady && abs(dx) >= KnobGrid.liftDrag && abs(dx) > abs(dy) {
+                t.consumed = true
+                input.turns[id] = t
+                lift = TrackLift(id: id, from: t.slot, to: nearestTrack(p),
+                                 start: CGPoint(x: t.startX, y: t.startY), cur: p)
+                return
+            }
+            if abs(dy) < KnobGrid.dead {
+                // Сдвиг до удержания отменяет перестановку, даже если палец движется только в сторону.
+                if !t.liftReady && abs(dx) >= KnobGrid.liftDrag {
+                    t.moved = true
+                    t.lastY = y
+                    input.turns[id] = t
+                }
+                return
+            }
             t.moved = true
             // Поворот с SHIFT — не тап и не запоминание значения по умолчанию.
             t.shiftTap = false
@@ -280,12 +297,14 @@ struct TrackLift {
 /// Поворот ручки одним пальцем.
 struct KnobTurn {
     let slot: Int
+    let startX: CGFloat
     let startY: CGFloat
     var lastY: CGFloat
     /// Накопитель положения 0…1.
     var acc: Double
     var moved: Bool = false
     var consumed: Bool = false
+    var liftReady: Bool = false
     /// Назначение источника (1–4): накопитель — степень −1…+1.
     var lfo: Int? = nil
     /// SHIFT + касание: при отпускании до 1 с — тап (по темпу / свободно).
