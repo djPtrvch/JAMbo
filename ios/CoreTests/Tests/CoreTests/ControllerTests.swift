@@ -46,6 +46,25 @@ final class ControllerTests: XCTestCase {
         XCTAssertEqual(chr, [0x7D, 0x4A, 0x50, 0x0C, 2, 0x7F, 0x1F, 7])
     }
 
+    func testProjectSnapshotAndControlEvents() {
+        var tracks = Array(repeating: Track.channel("Test"), count: 16)
+        tracks[14].mute = true
+        var seq = Track.channel("Test")
+        seq.pages.append(Track.emptyPage())
+        seq.length = 18
+        seq.withStep(17) { $0.on = true }
+        let bytes = JamboPad.projectMessage(tracks: tracks, selected: 14, sequence: seq, page: 1, position: 17)
+        XCTAssertEqual(bytes, [0x7d, 0x4a, 0x50, 0x13, 16, 14, 0, 0, 1, 1, 2, 2, 0, 0])
+        tracks.remove(at: 6)
+        tracks.removeLast()
+        XCTAssertEqual(JamboPad.projectMessage(tracks: tracks, selected: 13, sequence: seq, page: 1, position: 15),
+                       [0x7d, 0x4a, 0x50, 0x13, 14, 13, 0, 64, 0, 127, 2, 2, 0, 0])
+        let pad = JamboPad()
+        XCTAssertEqual(pad.event(JamboPad.header + [0x68, 0]), .octave(0))
+        XCTAssertEqual(pad.event(JamboPad.header + [0x69, 16]), .length(16))
+        XCTAssertNil(pad.event(JamboPad.header + [0x69, 0]))
+    }
+
     func testMidiOutAndRoot() {
         XCTAssertEqual(JamboPad.midiOut(thru: 2, controls: true), [0x7D, 0x4A, 0x50, 0x0D, 2, 1])
         XCTAssertEqual(JamboPad.midiOut(thru: 5, controls: false), [0x7D, 0x4A, 0x50, 0x0D, 2, 0])

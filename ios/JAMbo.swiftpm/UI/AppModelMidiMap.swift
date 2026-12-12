@@ -48,11 +48,30 @@ extension AppModel {
         midiLearn.pinned = key
     }
 
-    /// APPLY TO ALL PAGES: ручки страницы маппинга окна (Current page) — на все страницы сетки ручек.
+    var mapNumberedGroup: (prefix: String, index: Int, count: Int)? {
+        guard mapMapped, let m = mapCurrent, case .button(let name) = m.target else { return nil }
+        for prefix in ["STEP ", "T", "MUTE ", "SOLO ", "ARM "] {
+            let count = prefix == "STEP " ? 16 : Params.maxTracks
+            if let index = MidiButtons.number(name, prefix: prefix), (1...count).contains(index) {
+                return (prefix, index, count)
+            }
+        }
+        return nil
+    }
+
     func mapApplyAllPages() {
-        guard let m = mapCurrent, m.cond == .page else { return }
-        let page: MidiPage = m.page
-        setMidi { s in _ = s.applyKnobsToAllPages(from: page) }
+        guard let m = mapCurrent, case .knob = m.target else { return }
+        let page = m.place?.page ?? m.page
+        let track = m.place?.track ?? selectedTrack
+        setMidi { s in _ = s.applyKnobsToAllPages(from: page, device: m.dev, track: track) }
+        midiLearn.pinned = "page:" + page.rawValue
+    }
+
+    func mapApplyNumbered() {
+        guard let m = mapCurrent, let group = mapNumberedGroup else { return }
+        setMidi { s in
+            _ = s.applyNumberedButtons(m, prefix: group.prefix, index: group.index, count: group.count)
+        }
     }
 
     func mapUnmap() {

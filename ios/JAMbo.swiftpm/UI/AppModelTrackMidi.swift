@@ -34,15 +34,22 @@ extension AppModel {
     func midiNote(_ msg: MidiMessage, source: Int32) {
         if msg.kind == .noteOff {
             for t in 0..<Params.maxTracks {
-                let id: Int = MidiSettings.keyId(track: t, channel: msg.channel, note: msg.data1)
+                let id: Int = MidiSettings.keyId(track: t, channel: msg.channel, note: msg.data1, source: source)
                 if keyHolds[id] != nil { keyUp(id: id) }
             }
             return
         }
         guard msg.kind == .noteOn else { return }
         let v: Double = MidiSettings.velocity(msg.data2, sensitive: settings.velocity)
-        for t in TrackMidi.tracks(project, source: source, channel: msg.channel, selected: selectedTrack) {
-            let id: Int = MidiSettings.keyId(track: t, channel: msg.channel, note: msg.data1)
+        var tracks = TrackMidi.tracks(project, source: source, channel: msg.channel, selected: selectedTrack)
+        let pad = JamboPad()
+        if tracks.isEmpty && settings.midi.isOn(pad.name) &&
+            pad.owns(midiPortName(source, inputs: true, none: "")) &&
+            project.tracks.indices.contains(selectedTrack) {
+            tracks = [selectedTrack]
+        }
+        for t in tracks {
+            let id: Int = MidiSettings.keyId(track: t, channel: msg.channel, note: msg.data1, source: source)
             // Повторный Note On без Note Off — прежняя нота отпускается.
             if keyHolds[id] != nil { keyUp(id: id) }
             keyDown(id: id, notes: [msg.data1], velocity: v, track: t)

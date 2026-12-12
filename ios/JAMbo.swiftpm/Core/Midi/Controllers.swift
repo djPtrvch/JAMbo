@@ -23,6 +23,8 @@ public enum ControllerEvent: Equatable, Sendable {
     /// Корневая нота 0–11 (выбрана на контроллере).
     case root(Int)
     /// Гамма — индекс в Scales.all (выбрана на контроллере).
+    case octave(Int)
+    case length(Int)
     case scale(Int)
     /// Ответ пэда на HELLO (JAMboPAD): сторона (0 RIGHT, 1 LEFT), разъём MIDI OUT (0 OFF, 1 CLOCK, 2 ALL),
     /// сообщения пэда туда же и версия прошивки (major << 16 | minor << 8 | patch).
@@ -101,6 +103,23 @@ public struct JamboPad: MidiController {
         return JamboPad.header + [JamboPad.setScale, UInt8(root), UInt8(m & 0x7F), UInt8((m >> 7) & 0x1F), UInt8(oct)]
     }
 
+    /// Снимок видимой страницы. Биты следуют экранному порядку дорожек и шагов.
+    public static func projectMessage(tracks: [Track], selected: Int, sequence: Track,
+                                      page: Int, position: Int) -> [UInt8] {
+        let start = page * 16
+        let count = min(16, tracks.count)
+        let length = sequence.pages.indices.contains(page) ? sequence.pageLen(page, from: sequence.openClip.range.lowerBound) : 0
+        var muted = 0
+        var steps = 0
+        for i in 0..<count where tracks[i].mute { muted |= 1 << i }
+        for i in 0..<length where sequence.step(start + i)?.on == true { steps |= 1 << i }
+        let head = position - start
+        return header + [0x13, UInt8(count), UInt8((0..<count).contains(selected) ? selected : 127),
+                         UInt8(muted & 127), UInt8((muted >> 7) & 127), UInt8(muted >> 14),
+                         UInt8((0..<length).contains(head) ? head : 127), UInt8(length),
+                         UInt8(steps & 127), UInt8((steps >> 7) & 127), UInt8(steps >> 14)]
+    }
+
     /// SET_MIDI_OUT: разъём MIDI OUT — 0 OFF, 1 CLOCK, 2 ALL; сообщения пэдов туда же — 0/1.
     public static func midiOut(thru: Int, controls: Bool) -> [UInt8] {
         let t: Int = min(2, max(0, thru))
@@ -148,8 +167,8 @@ public struct JamboPad: MidiController {
 
     /// Сторона пэда по имени (Bluetooth: «JAMboPAD L», «JAMboPAD R»); по USB имя одно — nil (сторона из HELLO).
     public static func side(name: String) -> Int? {
-        if name.hasSuffix(" L") { return sideLeft }
-        if name.hasSuffix(" R") { return sideRight }
+        if name.hasSuffix(" L") || name.hasSuffix(" LEFT") { return sideLeft }
+        if name.hasSuffix(" R") || name.hasSuffix(" RIGHT") { return sideRight }
         return nil
     }
 
@@ -163,6 +182,8 @@ public struct JamboPad: MidiController {
             return .pad(side: Int(sysex[9]), thru: Int(sysex[12]), controls: sysex[13] != 0, version: v)
         }
         let v: Int = Int(sysex[4])
+        if sysex[3] == 0x68 && sysex.count == 5 && v < 8 { return .octave(v) }
+        if sysex[3] == 0x69 && sysex.count == 5 && (1...16).contains(v) { return .length(v) }
         if sysex[3] == JamboPad.rootEvent { return v < 12 ? .root(v) : nil }
         if sysex[3] == JamboPad.scaleEvent { return v < Scales.all.count ? .scale(v) : nil }
         return nil

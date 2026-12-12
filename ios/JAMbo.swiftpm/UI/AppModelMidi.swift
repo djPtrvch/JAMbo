@@ -63,11 +63,23 @@ extension AppModel {
             }
             return
         }
-        let r = ms.resolve(src, input: source, owners: ms.owners(midiPortName(source, inputs: true, none: "")), midiContext)
+        let port = midiPortName(source, inputs: true, none: "")
+        let r = ms.resolve(src, input: source, owners: ms.owners(port), midiContext)
         if r.mapped {
             midiRun.feedbackHold[src] = Date.timeIntervalSinceReferenceDate
             let press: Bool = isCc ? msg.data2 >= 64 : on
-            for m in r.active { applyMapping(m, isCc: isCc, value: msg.data2, press: press) }
+            for m in r.active {
+                if isCc && JamboPad().owns(port), case .button(let name) = m.target, name.hasPrefix("STEP ") {
+                    if msg.data2 == 1 {
+                        midiRun.down.remove(name)
+                        midiButtonRelease(name, cancelled: true)
+                    } else {
+                        midiButton(name, press)
+                    }
+                } else {
+                    applyMapping(m, isCc: isCc, value: msg.data2, press: press)
+                }
+            }
             return
         }
         midiNote(msg, source: source)
@@ -132,7 +144,7 @@ extension AppModel {
     /// Значение на ручку — как палец: с зажатым шагом p-lock (внутри setKnob), с зажатым LFO/ENV — степень назначения.
     func midiKnob(_ s: Int, _ m: MidiMapping, _ input: MidiInput) {
         // GLOBAL — параметр своего места, что бы ни было на экране.
-        if let place = m.place, !place.matches(midiContext) {
+        if heldSteps.isEmpty, let place = m.place, !place.matches(midiContext) {
             ensureAudio()
             midiGesture("knob \(s) \(String(describing: m.src))")
             withKnobPlace(place) {

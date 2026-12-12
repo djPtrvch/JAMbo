@@ -132,13 +132,19 @@ struct MidiMapMain: View {
         r.append(line("Input port", model.midiPortName(m.input, inputs: true, none: "Device"), .port))
         r.append(line("Feedback port", feedbackName, .feedback))
         if allPages { r.append(AnyView(applyAll)) }
+        if let group = model.mapNumberedGroup {
+            let first = m.src.num - group.index + 1
+            r.append(AnyView(Button(group.prefix == "STEP " ? "Apply to all steps" : "Apply to all tracks") {
+                model.mapApplyNumbered()
+            }.disabled(first < 0 || first + group.count > 128)))
+        }
         return r
     }
 
     /// APPLY TO ALL PAGES — у назначенной ручки в условии Current page.
     private var allPages: Bool {
         guard case .knob = m.target else { return false }
-        return m.cond == .page && model.mapMapped
+        return m.cond != .clip && model.mapMapped
     }
 
     private var applyAll: some View {

@@ -197,6 +197,41 @@ final class MidiMapTests: XCTestCase {
 
     /// APPLY TO ALL PAGES: ручки страницы TRACK (Current page) — на всех страницах, кнопки и Global не трогаются;
     /// на другой странице копия заменяет ручку и забирает источник у другой цели.
+    func testApplySequentialButtonMappings() throws {
+        for prefix in ["STEP ", "T", "MUTE "] {
+            var s = MidiSettings()
+            let context = MidiContext(clipOpen: false, page: .track)
+            let target = MidiTarget.button(prefix + "6")
+            s.learn(target, src: MidiSource(type: .cc, ch: 13, num: 41), input: 24,
+                    continuous: false, context, pinned: nil)
+            let anchor = try XCTUnwrap(s.mapping(for: target, context))
+            XCTAssertTrue(s.applyNumberedButtons(anchor, prefix: prefix, index: 6, count: 16))
+            for i in 1...16 {
+                let t = MidiTarget.button(prefix + String(i))
+                let m = try XCTUnwrap(s.mapping(for: t, context))
+                XCTAssertEqual(m.src, MidiSource(type: .cc, ch: 13, num: 35 + i))
+                XCTAssertEqual(m.input, 24)
+            }
+            var invalid = anchor
+            invalid.src.num = 125
+            XCTAssertFalse(s.applyNumberedButtons(invalid, prefix: prefix, index: 6, count: 16))
+            XCTAssertEqual(s.mappings.count, 16)
+        }
+    }
+
+    func testCopyGlobalKnobToPageAssignments() throws {
+        var s = MidiSettings()
+        let context = MidiContext(clipOpen: false, page: .track, track: 2)
+        s.update(.knob(3), continuous: true, context) { $0.src.num = 45 }
+        let m = try XCTUnwrap(s.mapping(for: .knob(3), context))
+        XCTAssertEqual(s.applyKnobsToAllPages(from: .track, device: m.dev, track: 2), 1)
+        for page in MidiPage.allCases {
+            let other = MidiContext(clipOpen: false, page: page, track: 7)
+            XCTAssertEqual(s.mapping(for: .knob(3), other)?.cond, .page)
+            XCTAssertEqual(s.mapping(for: .knob(3), other)?.src.num, 45)
+        }
+    }
+
     func testApplyKnobsToAllPages() {
         var s = MidiSettings()
         let track = MidiContext(clipOpen: false, page: .track)

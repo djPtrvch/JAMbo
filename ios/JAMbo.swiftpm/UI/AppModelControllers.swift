@@ -19,9 +19,21 @@ extension AppModel {
     func tickControllers() {
         if !midi.started { return }
         let st: ControllerState = controllerState
-        if st == midiRun.controllerState && midi.generation == midiRun.controllerGen { return }
+
         let fresh: Bool = midi.generation != midiRun.controllerGen
         if fresh { addMidiPorts() }
+        let pad = JamboPad()
+        if settings.midi.isOn(pad.name) {
+            let frame = JamboPad.projectMessage(tracks: project.tracks, selected: selectedTrack,
+                sequence: seq, page: viewPages.lowerBound, position: playing ? rawOpenPlayPos : -1)
+            if fresh || frame != midiRun.padProject {
+                midi.sendSysEx(frame, to: controllerOutputs(pad))
+                midiRun.padProject = frame
+            }
+        } else {
+            midiRun.padProject = []
+        }
+        if !fresh && st == midiRun.controllerState { return }
         midiRun.controllerState = st
         midiRun.controllerGen = midi.generation
         let all: [Int32] = midi.outputs.map { $0.id }
@@ -63,6 +75,8 @@ extension AppModel {
             switch e {
             case .root(let r): setRoot(r)
             case .scale(let k): setScale(k)
+            case .octave(let o): setOctave(o)
+            case .length(let n): setPatternLength(lastIndex: viewPages.lowerBound * 16 + n - 1)
             case .pad: break
             }
             return

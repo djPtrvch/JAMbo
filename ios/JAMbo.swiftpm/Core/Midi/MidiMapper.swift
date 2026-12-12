@@ -149,21 +149,53 @@ extension MidiSettings {
     /// заменяет маппинг той же ручки на странице и маппинги других целей с тем же источником в её условии.
     /// Возвращает число скопированных ручек.
     @discardableResult
-    public mutating func applyKnobsToAllPages(from page: MidiPage) -> Int {
-        let knobs: [MidiMapping] = mappings.filter { m in
-            guard case .knob = m.target else { return false }
-            return m.cond == .page && m.page == page
+    public mutating func applyKnobsToAllPages(from page: MidiPage, device: String? = nil,
+                                               track: Int? = nil) -> Int {
+        let source = mappings.filter { m in
+            guard case .knob = m.target, device == nil || m.dev == device else { return false }
+            if m.cond == .page { return m.page == page }
+            guard m.cond == .global, let track else { return false }
+            guard let place = m.place else { return true }
+            return place.matches(MidiContext(clipOpen: false, page: page, track: track))
         }
-        for pg in MidiPage.allCases where pg != page {
-            for k in knobs {
-                var c: MidiMapping = k
-                c.page = pg
-                c.place = nil
-                mappings.removeAll { x in (x.target == c.target && x.condKey == c.condKey && x.dev == c.dev) || x.clashes(c) }
-                mappings.append(c)
+        let knobs = source.filter { m in
+            m.cond == .page || !source.contains { $0.cond == .page && $0.target == m.target && $0.dev == m.dev }
+        }
+        var result = mappings
+        for pg in MidiPage.allCases {
+            for k in knobs where pg != page || k.cond != .page {
+                var copy = k
+                copy.cond = .page
+                copy.page = pg
+                copy.place = nil
+                result.removeAll { x in
+                    (x.target == copy.target && x.condKey == copy.condKey && x.dev == copy.dev) || x.clashes(copy)
+                }
+                result.append(copy)
             }
         }
+        mappings = result
         return knobs.count
+    }
+
+    /// Разворачивает последовательный ряд Note/CC по всем позициям группы.
+    @discardableResult
+    public mutating func applyNumberedButtons(_ mapping: MidiMapping, prefix: String, index: Int, count: Int) -> Bool {
+        let first = mapping.src.num - index + 1
+        guard first >= 0, first + count <= 128 else { return false }
+        var result = mappings
+        for i in 0..<count {
+            var copy = mapping
+            copy.target = .button(prefix + String(i + 1))
+            copy.src.num = first + i
+            result.removeAll { x in
+                (x.target == copy.target && x.condKey == copy.condKey && x.dev == copy.dev && x.input == copy.input)
+                    || x.clashes(copy)
+            }
+            result.append(copy)
+        }
+        mappings = result
+        return true
     }
 
     /// Снять маппинг цели в нынешнем контексте (UNMAP).

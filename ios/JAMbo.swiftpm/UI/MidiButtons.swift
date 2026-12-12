@@ -56,8 +56,14 @@ extension AppModel {
         if midiPressFixed(name) { return }
         if let (t, r) = MidiButtons.cell(name) {
             let rows: [Int?] = gridWindow.rows
-            guard t < project.tracks.count, r < rows.count, let k = rows[r] else { return }
-            tapCell(t, k)
+            guard project.tracks.indices.contains(t), rows.indices.contains(r), let k = rows[r] else { return }
+            let hold = DispatchWorkItem { [weak self] in
+                guard let self, self.midiRun.cellDown.removeValue(forKey: name) != nil else { return }
+                self.select(track: t)
+                self.setEditSlot(t, k)
+            }
+            midiRun.cellDown[name] = (t, k, hold)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: hold)
             return
         }
         if let n = MidiButtons.number(name, prefix: "ROW ") {
@@ -86,12 +92,16 @@ extension AppModel {
         if let n = MidiButtons.number(name, prefix: "STEP "), n >= 1 && n <= 16 {
             let index: Int = viewPages.lowerBound * 16 + n - 1
             heldSteps.insert(index)
-            midiRun.stepDown[index] = Date.timeIntervalSinceReferenceDate
+            midiRun.stepDown[name] = (index, Date.timeIntervalSinceReferenceDate)
             beginGesture()
         }
     }
 
-    func midiButtonRelease(_ name: String) {
+    func midiButtonRelease(_ name: String, cancelled: Bool = false) {
+        if let cell = midiRun.cellDown.removeValue(forKey: name) {
+            cell.hold.cancel()
+            if !cancelled { tapCell(cell.track, cell.slot) }
+        }
         switch name {
         case "LFO1": setSource(1, held: false)
         case "LFO2": setSource(2, held: false)
@@ -105,11 +115,10 @@ extension AppModel {
         }
         if name.hasPrefix("KEY ") { keyUp(id: midiKeyId(name)) }
         if let n = MidiButtons.number(name, prefix: "PAGE ") { midiRun.pagesDown.removeAll { $0 == n - 1 } }
-        if let n = MidiButtons.number(name, prefix: "STEP "), n >= 1 && n <= 16 {
-            let index: Int = viewPages.lowerBound * 16 + n - 1
-            guard let t0 = midiRun.stepDown.removeValue(forKey: index) else { return }
-            let quick: Bool = Date.timeIntervalSinceReferenceDate - t0 < 0.35
-            if quick && !usedSteps.contains(index) { toggleStep(index) }
+        if let step = midiRun.stepDown.removeValue(forKey: name) {
+            let index = step.index
+            let quick = Date.timeIntervalSinceReferenceDate - step.at < 0.35
+            if !cancelled && quick && heldSteps.contains(index) && !usedSteps.contains(index) { toggleStep(index) }
             heldSteps.remove(index)
             usedSteps.remove(index)
             endGesture()

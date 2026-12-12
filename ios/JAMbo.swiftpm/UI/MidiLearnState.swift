@@ -164,7 +164,8 @@ struct MidiRuntime {
     /// Чей поворот идёт (энкодер) — другой начинает новую запись UNDO.
     var gestureKey: String = ""
     /// STEP n: момент нажатия по индексу шага (быстрое отпускание ставит или снимает триг).
-    var stepDown: [Int: Double] = [:]
+    var stepDown: [String: (index: Int, at: Double)] = [:]
+    var cellDown: [String: (track: Int, slot: Int, hold: DispatchWorkItem)] = [:]
     /// PAGE n: зажатые страницы (по порядку нажатия) — диапазон играющих.
     var pagesDown: [Int] = []
     /// Последнее нажатие ручки по позиции (двойное — двойной тап).
@@ -178,6 +179,7 @@ struct MidiRuntime {
     var feedbackHold: [MidiSource: Double] = [:]
     var feedbackGen: Int = -1
     /// Контроллеры (JAMboPAD): отправленное состояние и поколение выходов при отправке.
+    var padProject: [UInt8] = []
     var controllerState: ControllerState? = nil
     var controllerGen: Int = -1
     /// Сторона пэда по uniqueID выхода (из ответа HELLO на входе той же сущности).

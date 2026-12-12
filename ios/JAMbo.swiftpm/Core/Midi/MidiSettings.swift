@@ -28,8 +28,8 @@ public struct MidiSettings: Codable, Equatable, Sendable {
 
     /// Касание клавиши для ноты с MIDI на дорожке track (id клавиши в модели): отрицательные, не пересекаются
     /// с касаниями пальцев; одна нота может играть на нескольких дорожках.
-    public static func keyId(track: Int, channel: Int, note: Int) -> Int {
-        return Int.min + 1 + (track * 16 + channel) * 128 + note
+    public static func keyId(track: Int, channel: Int, note: Int, source: Int32 = 0) -> Int {
+        return Int.min + 1_000_000 + Int(UInt32(bitPattern: source)) * 32768 + (track * 16 + channel) * 128 + note
     }
 
     /// Сила ноты 0…1 (с VELOCITY; без него — полная).
