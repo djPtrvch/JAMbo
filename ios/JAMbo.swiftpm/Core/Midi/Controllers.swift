@@ -199,9 +199,12 @@ public struct JamboPad: MidiController {
     /// кнопки — любые кнопки JAMbo: здесь — пример). Каналы — с нуля (канал 1 — 0). Обратная связь — на все пэды:
     /// номера и каналы у двух пэдов не пересекаются
     /// (обратная связь standard — выходы устройства).
-    /// Заводской диапазон CC. Явный маппинг всегда разрешается первым.
+    /// Заводской диапазон CC. Sequencer позволяет обоим пэдам пользоваться одной парой канал/CC.
+    /// Явный маппинг всегда разрешается первым.
     public static func defaultPadTarget(_ src: MidiSource, side: Int) -> String? {
-        let mode = src.ch - (side == sideLeft ? 10 : 13)
+        let ownBase = side == sideLeft ? 10 : 13
+        let otherBase = side == sideLeft ? 13 : 10
+        let mode = src.ch == otherBase ? 0 : src.ch - ownBase
         let slot = src.num - 35
         guard src.type == .cc, (0..<3).contains(mode), (1...16).contains(slot) else { return nil }
         return ["STEP ", "MUTE ", "T"][mode] + String(slot)

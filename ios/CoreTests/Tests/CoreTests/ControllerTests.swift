@@ -101,13 +101,29 @@ final class ControllerTests: XCTestCase {
                     let channel = (side == JamboPad.sideLeft ? 10 : 13) + mode
                     let msg = MidiSource(type: .cc, ch: channel, num: 36 + index)
                     XCTAssertEqual(JamboPad.defaultPadTarget(msg, side: side), prefix + String(index + 1))
-                    XCTAssertNil(JamboPad.defaultPadTarget(msg, side: 1 - side))
+                    XCTAssertEqual(JamboPad.defaultPadTarget(msg, side: 1 - side),
+                                   mode == 0 ? prefix + String(index + 1) : nil)
                 }
             }
         }
         let pad = JamboPad()
         XCTAssertEqual(pad.event([0x7D, 0x4A, 0x50, 0x69, 12, 5]), .pageLength(12, context: 5))
         XCTAssertNil(pad.event([0x7D, 0x4A, 0x50, 0x69, 17, 5]))
+    }
+
+    func testTrackEditorSelectionFollowsPlaybackOnlyWhenEntering() {
+        var track = Track(index: 0)
+        track.putEmptyClip(2, scale: nil, root: nil)
+        track.putEmptyClip(4, scale: nil, root: nil)
+        track.slot = 4
+        track.open = 2
+        XCTAssertEqual(track.editorSlotOnSelection(playingSlot: 4), 4)
+        XCTAssertEqual(track.editorSlotOnSelection(playingSlot: nil), 2)
+        XCTAssertEqual(track.editorSlotOnSelection(playingSlot: 99), 2)
+        XCTAssertEqual(track.slot, 4)
+        XCTAssertEqual(track.open, 2)
+        track.open = 99
+        XCTAssertEqual(track.editorSlotOnSelection(playingSlot: nil), 0)
     }
 
     /// Маппинги по таблице раскладки: источники не повторяются, цели — существующие, обратная связь — на выходы устройства.

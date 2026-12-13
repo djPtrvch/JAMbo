@@ -135,9 +135,16 @@ struct PagesColumn: View {
         p.to0 = model.seq.playTo
         press = p
         let started: Date = p.t0
+        let trackID = model.track.id
+        let channel = model.channel
+        let slot = model.editSlot
         Later.run(0.45) {
             guard var cur = press, cur.t0 == started, !cur.moved, r < n,
                   cur.row < model.seq.pages.count else { return }
+            guard model.channel == channel, model.track.id == trackID, model.editSlot == slot else {
+                press = nil
+                return
+            }
             cur.held = true
             // Страница открыта в секвенсоре и поднята: протягивание переносит её.
             cur.lifting = true
@@ -246,8 +253,17 @@ struct PagesColumn: View {
         }
         lastTap = (r, Date())
         tapTask?.cancel()
+        let trackID = model.track.id
+        let channel = model.channel
+        let slot = model.editSlot
         tapTask = Later.run(0.3) {
+            guard model.channel == channel, model.track.id == trackID, model.editSlot == slot,
+                  model.seq.pages.indices.contains(r) else { return }
             model.playPages(r, r)
+            if channel == .track && model.seq.editedBlock == nil &&
+                (model.track.slot != slot || model.track.stopped) {
+                model.queueClip(model.selectedTrack, slot)
+            }
         }
     }
 }

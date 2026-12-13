@@ -8,6 +8,12 @@ extension Track {
         return k >= 0 && k < clips.count && clips[k] != nil
     }
 
+    /// Клип для редактора при входе на дорожку. Источник playingSlot — фактический ход секвенсора.
+    public func editorSlotOnSelection(playingSlot: Int?) -> Int {
+        if let k = playingSlot, clipFilled(k) { return k }
+        return clips.indices.contains(open) ? open : 0
+    }
+
     /// Сделать ячейку k активной; открытый клип идёт за активным, если был им. Клип со своим звуком (src: клип PREV
     /// перехода MIX, импортированный клип) приносит его, клип без своего — звук дорожки (moveSlot).
     public mutating func activate(_ k: Int) {

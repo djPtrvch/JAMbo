@@ -59,6 +59,7 @@ final class AppModel {
         set { put(\._channel, newValue, observedChanged(_channel, newValue)) }
     }
     @ObservationIgnored var _viewPage: Int = 0
+    @ObservationIgnored private var lastTrackPage: [Int: (slot: Int, page: Int)] = [:]
     /// Секвенсор показывает все играющие страницы (если открытая среди них); удержание миниатюры — одну.
     @ObservationIgnored var _spanView: Bool = true
     @ObservationIgnored private var _playing: Bool = false
@@ -902,6 +903,7 @@ final class AppModel {
         gridMenuOpen = false
         history.reset()
         refreshHistory()
+        lastTrackPage.removeAll()
         selectedTrack = 0
         channel = .track
         viewPage = 0
@@ -1038,16 +1040,47 @@ final class AppModel {
 
     func select(track i: Int) {
         guard project.tracks.indices.contains(i) else { return }
+        let entering = channel != .track || selectedTrack != i
+        if entering { rememberTrackPage() }
         finishTrackRename()
         selectedTrack = i
         channel = .track
         hideMasterPopups()
         heldSteps.removeAll()
-        viewPage = min(viewPage, project.tracks[i].pages.count - 1)
+        if entering && seq.editedBlock == nil {
+            showTrackPattern(i)
+        } else {
+            viewPage = min(viewPage, seq.pages.count - 1)
+        }
+    }
+
+    private func rememberTrackPage() {
+        guard channel == .track, project.tracks.indices.contains(selectedTrack), track.editedBlock == nil else { return }
+        lastTrackPage[track.id] = (track.open, viewPage)
+    }
+
+    private func showTrackPattern(_ i: Int) {
+        let t = project.tracks[i]
+        let liveSlot: Int? = playing && !timelineLock ? live.cell[i] : nil
+        let k = t.editorSlotOnSelection(playingSlot: liveSlot)
+        openClip(i, k)
+        let prior = lastTrackPage[t.id]
+        let clip = project.tracks[i].openClip
+        var page = prior?.slot == k ? (prior?.page ?? 0) : 0
+        if liveSlot == k {
+            let position = live.playPos[i]
+            let activePage = position / Params.stepsPerPage
+            page = position >= 0 && clip.range.contains(activePage) ? activePage : clip.playFrom
+        }
+        viewPage = min(page, clip.pages.count - 1)
+        spanView = false
     }
 
     func select(channel c: Channel) {
-        if c != channel { finishTrackRename() }
+        if c != channel {
+            rememberTrackPage()
+            finishTrackRename()
+        }
         channel = c
         heldSteps.removeAll()
         viewPage = min(viewPage, seq.pages.count - 1)
