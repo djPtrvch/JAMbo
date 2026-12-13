@@ -36,11 +36,11 @@ public enum MidiInput: Equatable, Sendable {
 extension MidiSettings {
     /// Маппинг цели: в закреплённом окном MIDI MAP условии (pinned), иначе в самом точном действующем.
     /// dev — только маппинг этого устройства (у цели в каждом устройстве свой).
-    public func mapping(for t: MidiTarget, _ ctx: MidiContext, pinned: String? = nil, dev: String? = nil) -> MidiMapping? {
+    public func mapping(for t: MidiTarget, _ ctx: MidiContext, pinned: String? = nil, dev: String? = nil, input: Int32? = nil) -> MidiMapping? {
         let conds: [String] = pinned.map { [$0] } ?? ctx.conds
         let maps: [MidiMapping] = mappings
         for c in conds {
-            if let m = maps.first(where: { $0.target == t && $0.condKey == c && $0.fits(ctx) && (dev == nil || $0.dev == dev) }) { return m }
+            if let m = maps.first(where: { $0.target == t && $0.condKey == c && $0.fits(ctx) && (dev == nil || $0.dev == dev) && (input == nil || $0.input == input) }) { return m }
         }
         return nil
     }
@@ -64,9 +64,8 @@ extension MidiSettings {
         return (true, [])
     }
 
-    /// Совпавший CC второго JAMboPAD наследует активный STEP, закреплённый за входом первого.
-    /// Вызывается только при отсутствии собственного назначения; неоднозначные цели не наследуются.
-    public func sharedPadStepTarget(_ src: MidiSource, peers: [(Int32, [String])], _ ctx: MidiContext) -> String? {
+    /// Один диапазон CC для обоих JAMboPAD. Собственное назначение всегда имеет приоритет.
+    public func sharedPadTarget(_ src: MidiSource, peers: [(Int32, [String])], _ ctx: MidiContext) -> String? {
         var targets: Set<String> = []
         for (input, ports) in peers {
             var owners = ports
@@ -74,10 +73,17 @@ extension MidiSettings {
             if !owners.contains(pad) { owners.append(pad) }
             let match = resolve(src, input: input, owners: owners, ctx)
             guard let m = match.active.first, m.input == input,
-                  case .button(let name) = m.target, name.hasPrefix("STEP ") else { continue }
+                  case .button(let name) = m.target, Self.isPadButton(name) else { continue }
             targets.insert(name)
         }
         return targets.count == 1 ? targets.first : nil
+    }
+
+    public static func isPadButton(_ name: String) -> Bool {
+        for prefix in ["STEP ", "MUTE ", "T"] where name.hasPrefix(prefix) {
+            if let index = Int(name.dropFirst(prefix.count)), (1...16).contains(index) { return true }
+        }
+        return false
     }
 
     /// Условие нового маппинга: ячейки и строки сетки — Clip launcher (или GLOBAL, закреплённое окном); кроссфейдер —
@@ -124,8 +130,8 @@ extension MidiSettings {
     /// условия получившегося маппинга.
     @discardableResult
     public mutating func update(_ t: MidiTarget, continuous: Bool, _ ctx: MidiContext, pinned: String? = nil,
-                                dev: String? = nil, _ change: (inout MidiMapping) -> Void) -> String {
-        let cur: MidiMapping? = mapping(for: t, ctx, pinned: pinned, dev: dev)
+                                dev: String? = nil, input: Int32? = nil, _ change: (inout MidiMapping) -> Void) -> String {
+        let cur: MidiMapping? = mapping(for: t, ctx, pinned: pinned, dev: dev, input: input)
         var m: MidiMapping = cur ?? draft(t, continuous: continuous, ctx, pinned: pinned)
         change(&m)
         m.target = t
@@ -133,11 +139,15 @@ extension MidiSettings {
         m.fixPlace(ctx, force: false)
         let all: [MidiMapping] = mappings
         let curIndex: Int? = cur.flatMap { c in all.firstIndex(where: { $0 == c }) }
+        let perInput: Bool
+        if case .button(let name) = t { perInput = Self.isPadButton(name) }
+        else { perInput = false }
         var kept: [MidiMapping] = []
         var i: Int = 0
         while i < all.count {
             let x: MidiMapping = all[i]
-            let mine: Bool = x.target == t && (i == curIndex || (x.condKey == m.condKey && x.place == m.place && x.dev == m.dev))
+            let sameInput = !perInput && input == nil || x.input == m.input
+            let mine = x.target == t && (i == curIndex || (sameInput && x.condKey == m.condKey && x.place == m.place && x.dev == m.dev))
             if !mine && !x.clashes(m) { kept.append(x) }
             i += 1
         }
@@ -150,8 +160,11 @@ extension MidiSettings {
     /// по виду сообщения: CC на непрерывную цель — ABSOLUTE, иначе — кнопка).
     public mutating func learn(_ t: MidiTarget, src: MidiSource, input: Int32, dev: String? = nil, continuous: Bool,
                                _ ctx: MidiContext, pinned: String? = nil) {
-        let had: Bool = mapping(for: t, ctx, pinned: pinned, dev: dev) != nil
-        update(t, continuous: continuous, ctx, pinned: pinned, dev: dev) { m in
+        let matchInput: Int32?
+        if case .button(let name) = t, Self.isPadButton(name) { matchInput = input }
+        else { matchInput = nil }
+        let had = mapping(for: t, ctx, pinned: pinned, dev: dev, input: matchInput) != nil
+        update(t, continuous: continuous, ctx, pinned: pinned, dev: dev, input: matchInput) { m in
             m.src = src
             m.input = input
             if let d = dev { m.dev = d }
@@ -217,8 +230,8 @@ extension MidiSettings {
     }
 
     /// Снять маппинг цели в нынешнем контексте (UNMAP).
-    public mutating func unmap(_ t: MidiTarget, _ ctx: MidiContext, pinned: String? = nil) {
-        guard let cur = mapping(for: t, ctx, pinned: pinned), let i = mappings.firstIndex(of: cur) else { return }
+    public mutating func unmap(_ t: MidiTarget, _ ctx: MidiContext, pinned: String? = nil, input: Int32? = nil) {
+        guard let cur = mapping(for: t, ctx, pinned: pinned, input: input), let i = mappings.firstIndex(of: cur) else { return }
         mappings.remove(at: i)
     }
 }

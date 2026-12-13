@@ -78,6 +78,8 @@ final class MidiLearnState {
         get { access(keyPath: \._mapTarget); return _mapTarget }
         set { put(\._mapTarget, newValue, observedChanged(_mapTarget, newValue)) }
     }
+    var mapInput: Int32? = nil
+
     @ObservationIgnored private var _pinned: String? = nil
     var pinned: String? {
         get { access(keyPath: \._pinned); return _pinned }
@@ -185,7 +187,12 @@ struct MidiStepPress {
     let at: Double
     let page: PadPage
     var consumed = false
-    var holdsStep = true
+}
+
+struct MidiPagePress {
+    let context: PagePreviewContext
+    let at: Double
+    var held = false
 }
 
 struct MidiStepCopy {
@@ -207,8 +214,7 @@ struct MidiRuntime {
     var stepDown: [MidiStepKey: MidiStepPress] = [:]
     var lengthCopies: [Int32: MidiStepCopy] = [:]
     var cellDown: [String: (trackID: Int, slot: Int, hold: DispatchWorkItem)] = [:]
-    /// PAGE n: зажатые страницы (по порядку нажатия) — диапазон играющих.
-    var pagesDown: [Int] = []
+    var pagesDown: [Int: MidiPagePress] = [:]
     /// Последнее нажатие ручки по позиции (двойное — двойной тап).
     var pressTap: [Int: Double] = [:]
     /// Нажатия ручек с SHIFT (режим TOUCH, 18.11): отпустили без поворота — SHIFT + тап; держат 1 с — значение по

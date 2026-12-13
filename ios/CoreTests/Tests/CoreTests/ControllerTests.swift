@@ -100,9 +100,7 @@ final class ControllerTests: XCTestCase {
                 for index in 0..<16 {
                     let channel = (side == JamboPad.sideLeft ? 10 : 13) + mode
                     let msg = MidiSource(type: .cc, ch: channel, num: 36 + index)
-                    XCTAssertEqual(JamboPad.defaultPadTarget(msg, side: side), prefix + String(index + 1))
-                    XCTAssertEqual(JamboPad.defaultPadTarget(msg, side: 1 - side),
-                                   mode == 0 ? prefix + String(index + 1) : nil)
+                    XCTAssertEqual(JamboPad.defaultPadTarget(msg), prefix + String(index + 1))
                 }
             }
         }

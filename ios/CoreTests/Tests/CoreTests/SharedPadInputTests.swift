@@ -12,8 +12,8 @@ final class SharedPadInputTests: XCTestCase {
 
         XCTAssertEqual(settings.resolve(src, input: 101, owners: [pad], ctx).active.first?.target, .button("STEP 6"))
         XCTAssertFalse(settings.resolve(src, input: 202, owners: [pad], ctx).mapped)
-        XCTAssertEqual(settings.sharedPadStepTarget(src, peers: [(101, [pad])], ctx), "STEP 6")
-        XCTAssertNil(settings.sharedPadStepTarget(src, peers: [(999, [pad])], ctx))
+        XCTAssertEqual(settings.sharedPadTarget(src, peers: [(101, [pad])], ctx), "STEP 6")
+        XCTAssertNil(settings.sharedPadTarget(src, peers: [(999, [pad])], ctx))
 
         settings.learn(.button("MUTE 4"), src: src, input: 202, dev: pad, continuous: false, ctx)
         XCTAssertEqual(settings.resolve(src, input: 202, owners: [pad], ctx).active.first?.target, .button("MUTE 4"))
@@ -24,10 +24,49 @@ final class SharedPadInputTests: XCTestCase {
         for channel in [10, 13] {
             for step in 1...16 {
                 let cc = MidiSource(type: .cc, ch: channel, num: 35 + step)
-                XCTAssertEqual(JamboPad.defaultPadTarget(cc, side: nil), "STEP \(step)")
+                XCTAssertEqual(JamboPad.defaultPadTarget(cc), "STEP \(step)")
             }
         }
-        XCTAssertNil(JamboPad.defaultPadTarget(MidiSource(type: .cc, ch: 11, num: 36), side: nil))
+        XCTAssertNil(JamboPad.defaultPadTarget(MidiSource(type: .cc, ch: 9, num: 36)))
+    }
+
+    func testApplyToBothPadInputsKeepsEachTrackAndStepBinding() {
+        let pad = JamboPad().name
+        let ctx = MidiContext(clipOpen: false, page: .track)
+        for prefix in ["STEP ", "T"] {
+            let target = MidiTarget.button(prefix + "3")
+            var settings = MidiSettings()
+            settings.setOn(pad, true)
+            let shared = MidiSource(type: .cc, ch: 7, num: 66)
+            for input: Int32 in [101, 202] {
+                settings.learn(target, src: shared, input: input, dev: pad, continuous: false, ctx)
+                let mapping = settings.mapping(for: target, ctx, dev: pad, input: input)!
+                XCTAssertTrue(settings.applyNumberedButtons(mapping, prefix: prefix, index: 3, count: 16))
+                if input == 101 {
+                    XCTAssertEqual(settings.sharedPadTarget(shared, peers: [(input, [pad])], ctx), prefix + "3")
+                }
+            }
+            for input: Int32 in [101, 202] {
+                for slot in 1...16 {
+                    let src = MidiSource(type: .cc, ch: 7, num: 63 + slot)
+                    XCTAssertEqual(settings.resolve(src, input: input, owners: [pad], ctx).active.first?.target,
+                                   .button(prefix + String(slot)))
+                }
+            }
+        }
+    }
+
+    func testBothPadsBindingRespectsAnExistingPortOverride() {
+        let pad = JamboPad().name
+        let ctx = MidiContext(clipOpen: false, page: .track)
+        let src = MidiSource(type: .cc, ch: 7, num: 66)
+        var settings = MidiSettings()
+        settings.setOn(pad, true)
+        settings.learn(.button("T8"), src: src, input: 101, dev: pad, continuous: false, ctx)
+        settings.update(.button("T3"), continuous: false, ctx, dev: pad) { $0.src = src; $0.dev = pad }
+        XCTAssertEqual(settings.resolve(src, input: 101, owners: [pad], ctx).active.first?.target, .button("T8"))
+        XCTAssertEqual(settings.resolve(src, input: 202, owners: [pad], ctx).active.first?.target, .button("T3"))
+        XCTAssertFalse(settings.resolve(src, input: 303, owners: [], ctx).mapped)
     }
 
     func testOctaveTapAndCaptureReleaseOrder() {

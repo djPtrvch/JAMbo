@@ -129,12 +129,13 @@ struct MidiMapMain: View {
         if case .press = m.target { r.append(actionLine) }
         r.append(line("Condition", MidiMapOptions.condName(m), .cond))
         r.append(AnyView(Divider().overlay(theme.line).padding(.vertical, 6)))
-        r.append(line("Input port", model.midiPortName(m.input, inputs: true, none: "Device"), .port))
+        let defaultPort = m.dev == JamboPad().name ? "Both JAMboPADs" : "Device"
+        r.append(line("Input port", model.midiPortName(m.input, inputs: true, none: defaultPort), .port))
         r.append(line("Feedback port", feedbackName, .feedback))
         if allPages { r.append(AnyView(applyAll)) }
         if let group = model.mapNumberedGroup {
             let first = m.src.num - group.index + 1
-            r.append(AnyView(Button(group.prefix == "STEP " ? "Apply to all steps" : "Apply to all tracks") {
+            r.append(AnyView(applyButton(group.prefix == "STEP " ? "Apply to all steps" : "Apply to all tracks") {
                 model.mapApplyNumbered()
             }.disabled(first < 0 || first + group.count > 128)))
         }
@@ -150,14 +151,13 @@ struct MidiMapMain: View {
     private var applyAll: some View {
         verticalStack(alignment: .leading, spacing: 0) {
             Divider().overlay(theme.line).padding(.vertical, 6)
-            Text("Apply to all pages")
-                .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(theme.accentText)
-                .flexibleFrame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-                .rectangularHitArea()
-                .onTapGesture { model.mapApplyAllPages() }
+            applyButton("Apply to all pages") { model.mapApplyAllPages() }
             SettingsNote(text: "All 16 knobs mapped on this page get the same controls on TRACK, FX, MOD, MIX and MST; on each page they set that page's parameters.")
         }
+    }
+
+    private func applyButton(_ title: String, action: @escaping () -> Void) -> some View {
+        InkButton(title: title, height: 40, action: action)
     }
 
     private var continuous: Bool { return model.midiContinuous(m.target) }

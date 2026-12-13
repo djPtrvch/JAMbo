@@ -63,21 +63,24 @@ extension AppModel {
         if (midiLearn.on || midiLearn.mapTarget != nil) && (isCc || on) {
             midiLearn.last = src.label
             if let t = midiLearn.mapTarget ?? midiLearn.target {
+                if !press && !midiContinuous(t) { return }
                 // Тот же источник уже назначен — без записи настроек на каждое сообщение (поток CC при повороте).
                 if let had = midiMapping(t), had.src == src && had.input == source { return }
                 let ctx: MidiContext = midiContext
                 let cont: Bool = midiContinuous(t)
                 let pin: String? = t == midiLearn.mapTarget ? midiLearn.pinned : nil
                 // Маппинг — в устройство входа (свой профиль; нет — новый, по имени входа).
-                let name: String = midiPortName(source, inputs: true, none: "")
-                var key: String = ""
+                var condition = ""
                 setMidi { s in
-                    s.addPort(name)
-                    let dev: String? = s.owners(name).first
+                    if fromPad { s.setOn(pad.name, true) } else { s.addPort(port) }
+                    let dev = fromPad ? pad.name : s.owners(port).first
                     s.learn(t, src: src, input: source, dev: dev, continuous: cont, ctx, pinned: pin)
-                    key = s.mapping(for: t, ctx, pinned: pin, dev: dev)?.condKey ?? ""
+                    condition = s.mapping(for: t, ctx, pinned: pin, dev: dev, input: source)?.condKey ?? ""
                 }
-                if t == midiLearn.mapTarget && !key.isEmpty { midiLearn.pinned = key }
+                if t == midiLearn.mapTarget && !condition.isEmpty {
+                    midiLearn.pinned = condition
+                    midiLearn.mapInput = source
+                }
             }
             return
         }
@@ -89,8 +92,8 @@ extension AppModel {
             midiRun.feedbackHold[src] = Date.timeIntervalSinceReferenceDate
             if case .button(let name) = m.target, !midiContinuous(m.target) {
                 traceMidi(port, src, msg.data2, name)
-                if (fromPad && isCc && (name.hasPrefix("STEP ") || name.hasPrefix("MUTE ") ||
-                    MidiButtons.number(name, prefix: "T") != nil)) || m.control == .momentary ||
+                if (fromPad && isCc && MidiSettings.isPadButton(name)) ||
+                    MidiButtons.number(name, prefix: "PAGE ") != nil || m.control == .momentary ||
                     name == "OCTAVE ▲" || name == "OCTAVE ▼" {
                     if press { midiEdge(name, key: key, down: true) }
                     return
@@ -100,16 +103,15 @@ extension AppModel {
             return
         }
         if r.mapped { return }
-        let side = midiRun.padInputSide[source] ?? JamboPad.side(name: port)
         if padEnabled, isCc, press {
             let peers = midi.inputs.filter { $0.id != source && isJamboPadInput($0.id, port: $0.name) }
-            if let shared = ms.sharedPadStepTarget(src, peers: peers.map { ($0.id, ms.owners($0.name)) }, midiContext) {
+            if let shared = ms.sharedPadTarget(src, peers: peers.map { ($0.id, ms.owners($0.name)) }, midiContext) {
                 traceMidi(port, src, msg.data2, shared)
                 midiEdge(shared, key: key, down: true)
                 return
             }
         }
-        if padEnabled, let name = JamboPad.defaultPadTarget(src, side: side) {
+        if padEnabled, let name = JamboPad.defaultPadTarget(src) {
             traceMidi(port, src, msg.data2, name)
             if press { midiEdge(name, key: key, down: true) }
             return
@@ -127,6 +129,16 @@ extension AppModel {
 
     private func midiEdge(_ name: String, key: MidiButtonInput, down: Bool,
                           cancelled: Bool = false, lengthGesture: Bool = false) {
+        if MidiSettings.isPadButton(name) && !name.hasPrefix("STEP ") {
+            if down {
+                guard midiRun.heldInputs[key] == nil else { return }
+                midiRun.heldInputs[key] = name
+                midiButtonPress(name)
+            } else {
+                midiRun.heldInputs[key] = nil
+            }
+            return
+        }
         if name.hasPrefix("STEP ") {
             if down {
                 guard midiRun.heldInputs[key] == nil else { return }
@@ -423,6 +435,7 @@ extension AppModel {
     /// Маппинг цели сейчас (метки в LEARN; у цели окна MIDI MAP — в закреплённом условии).
     func midiMapping(_ t: MidiTarget) -> MidiMapping? {
         let pin: String? = t == midiLearn.mapTarget ? midiLearn.pinned : nil
-        return settings.midi.mapping(for: t, midiContext, pinned: pin)
+        let input = t == midiLearn.mapTarget ? midiLearn.mapInput : nil
+        return settings.midi.mapping(for: t, midiContext, pinned: pin, input: input)
     }
 }

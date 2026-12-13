@@ -3,7 +3,7 @@ import SwiftUI
 /// Миниатюры страниц (паттерны дорожки) строками, под ними «+». Белая обводка — играющие страницы,
 /// светлее — открытая в секвенсоре. Тап (через 0,3 с, если не было второго) — эта страница играет и открыта;
 /// протягивание — несколько играющих; удержание (0,45 с) — открыть страницу, не меняя играющих;
-/// двойной тап — меню страницы.
+/// двойной тап — удалить паттерн с рамкой редактирования или открыть меню другой страницы.
 struct PagesColumn: View {
     let model: AppModel
     @State private var press: PagePress? = nil
@@ -94,8 +94,6 @@ struct PagesColumn: View {
         return max(0, Int(y / step))
     }
 
-    private static let holdTime = 0.45
-
     /// Один палец владеет жестом от первого события до окончания или отмены.
     private func touches(step: CGFloat) -> some Gesture {
         SpatialEventGesture(coordinateSpace: .local)
@@ -124,8 +122,11 @@ struct PagesColumn: View {
         let context = PagePreviewContext(model.padPage)
         let now = ProcessInfo.processInfo.systemUptime
         let double = lastTap.map { $0.row == row && $0.context == context && now - $0.at < 0.3 } ?? false
-        // Второе касание может стать удержанием. Первый тап больше не может запустить воспроизведение.
+        // Тап другой миниатюры уже завершён. Выполняем его до начала нового жеста, а не во время удержания.
         tapTask?.cancel()
+        if let last = lastTap, last.row != row, last.context == context, !model.midiLearn.on {
+            model.playPreviewPages(last.row, last.row, context: last.context)
+        }
         lastTap = nil
         var p = PagePress(id: event.id, row: min(row, n), context: context, started: now)
         if model.midiLearn.on {
@@ -144,7 +145,7 @@ struct PagesColumn: View {
         p.to0 = model.seq.playTo
         press = p
         if row < n {
-            Later.run(Self.holdTime) { recognizeHold(id: event.id, started: now) }
+            Later.run(PagePreviewContext.holdTime) { recognizeHold(id: event.id, started: now) }
         }
     }
 
@@ -155,8 +156,7 @@ struct PagesColumn: View {
         p.liftTo = p.row
         p.liftY = p.y0
         withAnimation(.easeOut(duration: 0.12)) { press = p }
-        model.viewPage = p.row
-        model.spanView = false
+        model.editPreviewPage(p.row, context: p.context)
     }
 
     private func move(_ event: SpatialEventCollection.Event, step: CGFloat) {
@@ -167,11 +167,9 @@ struct PagesColumn: View {
             p.liftTo = min(model.seq.pages.count - 1, rowAt(y, step: step))
             if abs(y - p.y0) > 8 { p.moved = true }
         } else if !p.plus {
-            // Пока палец в той же миниатюре, его движение не становится жестом смены диапазона.
-            // Это важно у края: небольшого смещения уже хватает, чтобы расчёт предложил другую рамку.
-            let crossesRow = rowAt(y, step: step) != rowAt(p.y0, step: step)
-            let withinHold = ProcessInfo.processInfo.systemUptime - p.started < Self.holdTime
-            if p.moved || withinHold && crossesRow && abs(y - p.y0) >= step / 2 {
+            // У края рамки диапазон меняется при проходе трети миниатюры, в том числе внутри её строки.
+            let withinHold = ProcessInfo.processInfo.systemUptime - p.started < PagePreviewContext.holdTime
+            if p.moved || withinHold && abs(y - p.y0) >= max(8, step / 5) {
                 let next = range(for: p, y: y, step: step)
                 if p.moved || next.lowerBound != p.from0 || next.upperBound != p.to0 {
                     p.moved = true
@@ -246,16 +244,15 @@ struct PagesColumn: View {
         if p.moved {
             // Пока палец двигается, меняется только рамка.
             if let range = p.range, range.lowerBound != p.from0 || range.upperBound != p.to0 {
-                model.playPages(range.lowerBound, range.upperBound)
+                model.playPreviewPages(range.lowerBound, range.upperBound, context: p.context)
             }
             return
         }
-        if p.plus && elapsed < Self.holdTime {
+        if p.plus && elapsed < PagePreviewContext.holdTime {
             model.addPage()
         } else if model.seq.pages.indices.contains(p.row) {
-            if elapsed >= Self.holdTime {
-                model.viewPage = p.row
-                model.spanView = false
+            if elapsed >= PagePreviewContext.holdTime {
+                model.editPreviewPage(p.row, context: p.context)
             } else if !p.moved {
                 tap(p)
             }
@@ -278,27 +275,29 @@ struct PagesColumn: View {
         }
     }
 
-    /// Тап: второй за 0,3 с — меню страницы; иначе через 0,3 с — эта страница играет.
+    /// Двойной тап в рамке редактирования удаляет только выделенную страницу.
     private func tap(_ p: PagePress) {
         let r = p.row
         if p.double {
-            model.pageMenu = PageMenuState(page: r, y: CGFloat(r + 1) * rowStep, maxY: columnHeight)
+            if !model.spanView && model.viewPage == r && model.canDelete(r) {
+                model.pageAction(.delete, page: r)
+            } else {
+                model.pageMenu = PageMenuState(page: r, y: CGFloat(r + 1) * rowStep, maxY: columnHeight)
+            }
             return
         }
         lastTap = (r, p.context, ProcessInfo.processInfo.systemUptime)
         tapTask = Later.run(0.3) {
             guard press == nil, matches(p.context), model.seq.pages.indices.contains(r) else { return }
             lastTap = nil
-            model.playPages(r, r)
-            if p.context.channel == .track && p.context.block == nil &&
-                (model.track.slot != p.context.slot || model.track.stopped) {
-                model.queueClip(model.selectedTrack, p.context.slot)
-            }
+            model.playPreviewPages(r, r, context: p.context)
         }
     }
 }
 
-private struct PagePreviewContext: Equatable {
+struct PagePreviewContext: Equatable {
+    static let holdTime = 0.45
+
     let channel: Channel
     let trackID: Int
     let slot: Int
@@ -355,6 +354,11 @@ struct PageThumb: View {
         return Canvas { ctx, size in PageThumb.draw(ctx, size, cells, pos, colors) }
             .padding(4)
             .background(current ? theme.panel2 : theme.panel, in: RoundedRectangle(cornerRadius: 6))
+            .overlay {
+                if current && !model.spanView {
+                    RoundedRectangle(cornerRadius: 6).strokeBorder(theme.accent, lineWidth: 1)
+                }
+            }
     }
 
     static func draw(_ ctx: GraphicsContext, _ size: CGSize, _ cells: [ThumbCell], _ pos: Int, _ c: ThumbColors) {

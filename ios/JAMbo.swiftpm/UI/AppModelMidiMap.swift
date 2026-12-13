@@ -7,6 +7,7 @@ extension AppModel {
     func openMap(_ t: MidiTarget, cond: String? = nil, back: Bool = false) {
         if midiLearn.mapTarget != t { midiLearn.mapPage = .main }
         let m: MidiMapping? = settings.midi.mapping(for: t, midiContext, pinned: cond)
+        midiLearn.mapInput = nil
         midiLearn.pinned = m?.condKey ?? cond
         midiLearn.mapTarget = t
         midiLearn.target = t
@@ -16,6 +17,7 @@ extension AppModel {
     func closeMap() {
         guard midiLearn.mapTarget != nil else { return }
         midiLearn.mapTarget = nil
+        midiLearn.mapInput = nil
         midiLearn.pinned = nil
         if !midiLearn.on { midiLearn.target = nil }
         if midiLearn.mapBack {
@@ -44,7 +46,11 @@ extension AppModel {
         let cont: Bool = midiContinuous(t)
         let pin: String? = midiLearn.pinned
         var key: String = ""
-        setMidi { s in key = s.update(t, continuous: cont, ctx, pinned: pin, change) }
+        let input = midiLearn.mapInput
+        setMidi { s in key = s.update(t, continuous: cont, ctx, pinned: pin, input: input, change) }
+        if let input, settings.midi.mapping(for: t, ctx, pinned: key, input: input) == nil {
+            midiLearn.mapInput = nil
+        }
         midiLearn.pinned = key
     }
 
@@ -78,7 +84,8 @@ extension AppModel {
         guard let t = midiLearn.mapTarget else { return }
         let ctx: MidiContext = midiContext
         let pin: String? = midiLearn.pinned
-        setMidi { $0.unmap(t, ctx, pinned: pin) }
+        let input = midiLearn.mapInput
+        setMidi { $0.unmap(t, ctx, pinned: pin, input: input) }
         closeMap()
     }
 
@@ -93,6 +100,7 @@ extension AppModel {
     /// Открыть окно из списка маппингов устройства (меню закрывается, после окна — снова меню).
     func openMapFromList(_ m: MidiMapping) {
         openMap(m.target, cond: m.condKey, back: true)
+        midiLearn.mapInput = m.input
     }
 
     // MARK: — устройства (MIDI → DEVICES)

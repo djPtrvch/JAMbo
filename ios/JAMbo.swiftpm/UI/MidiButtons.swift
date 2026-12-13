@@ -115,7 +115,7 @@ extension AppModel {
         default: break
         }
         if name.hasPrefix("KEY ") { keyUp(id: midiKeyId(name)) }
-        if let n = MidiButtons.number(name, prefix: "PAGE ") { midiRun.pagesDown.removeAll { $0 == n - 1 } }
+        if let n = MidiButtons.number(name, prefix: "PAGE ") { midiPageRelease(n - 1, cancelled: cancelled) }
         midiStepRelease(.virtual(name), cancelled: cancelled)
     }
 
@@ -125,39 +125,19 @@ extension AppModel {
         let index = page.page * Params.stepsPerPage + n - 1
         guard index < seq.length, seq.step(index) != nil else { return }
         let at = Date.timeIntervalSinceReferenceDate
-        var press = MidiStepPress(index: index, at: at, page: page)
+        let press = MidiStepPress(index: index, at: at, page: page)
 
         if let endpoint = key.endpoint, n == 1 {
             midiRun.lengthCopies[endpoint] = nil
             midiRun.lengthBlocked.remove(endpoint)
         }
-        let source = midiRun.stepDown
-            .filter { $0.value.holdsStep && $0.value.page == page && $0.value.index != index &&
-                heldSteps.contains($0.value.index) && seq.step($0.value.index)?.on == true }
-            .min { $0.value.at < $1.value.at }
-        if let source, let step = seq.step(source.value.index) {
-            press.consumed = true
-            press.holdsStep = false
-            midiRun.stepDown[source.key]?.consumed = true
-            if seq.step(index)?.on == false, let old = copyStep(from: source.value.index, to: index) {
-                if let endpoint = key.endpoint, endpoint == source.key.endpoint,
-                   source.value.index % Params.stepsPerPage == 0 {
-                    // Второй тап по тому же пэду меняет длину вместо копирования.
-                    midiRun.lengthCopies[endpoint] = MidiStepCopy(index: index, page: page, old: old, copied: step)
-                }
-            }
-        }
+        if midiRun.stepDown.isEmpty { beginGesture() }
         midiRun.stepDown[key] = press
-        if press.holdsStep {
-            if !midiRun.stepDown.contains(where: { $0.key != key && $0.value.holdsStep }) {
-                beginGesture()
-            }
-            heldSteps.insert(index)
-        }
+        heldSteps.insert(index)
     }
 
     func midiStepRelease(_ key: MidiStepKey, cancelled: Bool, lengthGesture: Bool = false) {
-        guard let step = midiRun.stepDown.removeValue(forKey: key), step.holdsStep else { return }
+        guard let step = midiRun.stepDown.removeValue(forKey: key) else { return }
         let index = step.index
         let used = usedSteps.contains(index)
         let current = step.page == padPage && heldSteps.contains(index)
@@ -170,13 +150,25 @@ extension AppModel {
         }
         let quick = Date.timeIntervalSinceReferenceDate - step.at < 0.35
         if !cancelled && current && quick && !step.consumed && !used {
-            toggleStep(index)
+            if let source = midiRun.stepDown.filter({
+                $0.value.page == step.page && $0.value.index != index && $0.value.at < step.at &&
+                    heldSteps.contains($0.value.index)
+            }).min(by: { $0.value.at < $1.value.at }) {
+                midiRun.stepDown[source.key]?.consumed = true
+                if let old = copyStep(from: source.value.index, to: index),
+                   let endpoint = key.endpoint, endpoint == source.key.endpoint,
+                   source.value.index % Params.stepsPerPage == 0, let copied = seq.step(index) {
+                    midiRun.lengthCopies[endpoint] = MidiStepCopy(index: index, page: step.page, old: old, copied: copied)
+                }
+            } else {
+                toggleStep(index)
+            }
         }
-        if !midiRun.stepDown.values.contains(where: { $0.holdsStep && $0.index == index && $0.page == step.page }) {
+        if !midiRun.stepDown.values.contains(where: { $0.index == index && $0.page == step.page }) {
             heldSteps.remove(index)
             usedSteps.remove(index)
         }
-        if !midiRun.stepDown.values.contains(where: { $0.holdsStep }) { endGesture() }
+        if midiRun.stepDown.isEmpty { endGesture() }
     }
 
     func midiPatternLength(_ n: Int, source: Int32) {
@@ -232,16 +224,34 @@ extension AppModel {
         return true
     }
 
-    /// PAGE n (миниатюры страниц, 16.11): одна кнопка — эта страница играет и открыта; зажаты несколько — играют
-    /// страницы от первой до последней зажатой (две соседние — две, первая и четвёртая — все четыре).
+    /// PAGE n: тот же выбор для правки по удержанию и запуск по тапу, что у миниатюр.
     private func midiPagePress(_ r: Int) {
-        let n: Int = seq.pages.count
-        guard r < n else { return }
-        if !midiRun.pagesDown.contains(r) { midiRun.pagesDown.append(r) }
-        let held: [Int] = midiRun.pagesDown.filter { $0 < n }
-        let lo: Int = held.min() ?? r
-        let hi: Int = held.max() ?? r
-        playPages(lo, hi)
+        guard seq.pages.indices.contains(r) else { return }
+        let press = MidiPagePress(context: PagePreviewContext(padPage), at: ProcessInfo.processInfo.systemUptime)
+        midiRun.pagesDown[r] = press
+        Later.run(PagePreviewContext.holdTime) { [weak self] in
+            guard let self, self.midiRun.pagesDown[r]?.at == press.at,
+                  self.midiRun.pagesDown[r]?.held == false else { return }
+            self.midiRun.pagesDown[r]?.held = true
+            self.editPreviewPage(r, context: press.context)
+        }
+    }
+
+    private func midiPageRelease(_ r: Int, cancelled: Bool) {
+        guard let press = midiRun.pagesDown.removeValue(forKey: r), !cancelled, !press.held,
+              press.context == PagePreviewContext(padPage) else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        if now - press.at >= PagePreviewContext.holdTime {
+            editPreviewPage(r, context: press.context)
+            return
+        }
+        let peers = midiRun.pagesDown.filter { _, peer in
+            peer.context == press.context && !peer.held && now - peer.at < PagePreviewContext.holdTime
+        }
+        for row in peers.keys { midiRun.pagesDown[row]?.held = true }
+        let first = min(r, peers.keys.min() ?? r)
+        let last = max(r, peers.keys.max() ?? r)
+        playPreviewPages(first, last, context: press.context)
     }
 
     /// MUTE n, SOLO n, ARM n (кнопки M, S, ● в MIX; работают и вне MIX).

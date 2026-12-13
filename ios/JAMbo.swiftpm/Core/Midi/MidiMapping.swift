@@ -276,8 +276,13 @@ public struct MidiMapping: Codable, Equatable, Sendable {
     /// Маппинги делят источник: то же устройство, тот же источник, то же условие и пересекающиеся входы.
     public func clashes(_ o: MidiMapping) -> Bool {
         guard dev == o.dev && src == o.src && condKey == o.condKey else { return false }
-        guard let a = input, let b = o.input else { return true }
-        return a == b
+        if let a = input, let b = o.input { return a == b }
+        // Общая раскладка пэдов допускает более точные маппинги отдельных входов.
+        if dev == JamboPad().name, (input == nil) != (o.input == nil) {
+            let shared = input == nil ? target : o.target
+            if case .button(let name) = shared, MidiSettings.isPadButton(name) { return false }
+        }
+        return true
     }
 
     /// Шаг энкодера (RELATIVE) в долях хода ручки: 1/128 на щелчок, с учётом Invert.

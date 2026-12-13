@@ -386,6 +386,21 @@ extension AppModel {
         spanView = true
     }
 
+    func editPreviewPage(_ page: Int, context: PagePreviewContext) {
+        guard context == PagePreviewContext(padPage), seq.pages.indices.contains(page) else { return }
+        viewPage = page
+        spanView = false
+    }
+
+    func playPreviewPages(_ first: Int, _ last: Int, context: PagePreviewContext) {
+        guard context == PagePreviewContext(padPage),
+              seq.pages.indices.contains(first), seq.pages.indices.contains(last) else { return }
+        playPages(first, last)
+        if context.channel == .track && context.block == nil && (track.slot != context.slot || track.stopped) {
+            queueClip(selectedTrack, context.slot)
+        }
+    }
+
     enum PageAction { case left, right, up, down, noteUp, noteDown, duplicate, copy, paste, clear, delete }
 
     /// Скорость открытого клипа выбранной дорожки (меню страницы, S14): Clip.rates — 2, 1, 1/2…1/16 (UNDO).
