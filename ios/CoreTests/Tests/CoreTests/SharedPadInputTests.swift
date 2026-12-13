@@ -24,7 +24,7 @@ final class SharedPadInputTests: XCTestCase {
         for channel in [10, 13] {
             for step in 1...16 {
                 let cc = MidiSource(type: .cc, ch: channel, num: 35 + step)
-                XCTAssertEqual(JamboPad.defaultPadTarget(cc, side: nil), "STEP \\(step)")
+                XCTAssertEqual(JamboPad.defaultPadTarget(cc, side: nil), "STEP \(step)")
             }
         }
         XCTAssertNil(JamboPad.defaultPadTarget(MidiSource(type: .cc, ch: 11, num: 36), side: nil))
