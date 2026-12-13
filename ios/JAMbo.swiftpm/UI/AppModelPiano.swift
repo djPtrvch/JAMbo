@@ -38,6 +38,16 @@ extension AppModel {
         if n != project.root { edit { p in p.root = n; writeLead(&p) } }
     }
 
+    func octavePress(_ arrow: Int) {
+        if octaveChord.press(arrow) { captureNotes() }
+    }
+
+    func octaveRelease(_ arrow: Int, cancelled: Bool = false) {
+        if let delta = octaveChord.release(arrow, cancelled: cancelled) {
+            setOctave(octave + delta)
+        }
+    }
+
     func setOctave(_ o: Int) {
         let o2 = min(topOctave, max(Scales.octaveMin, o))
         if o2 == octave { return }

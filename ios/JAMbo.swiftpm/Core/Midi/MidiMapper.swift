@@ -64,6 +64,22 @@ extension MidiSettings {
         return (true, [])
     }
 
+    /// Совпавший CC второго JAMboPAD наследует активный STEP, закреплённый за входом первого.
+    /// Вызывается только при отсутствии собственного назначения; неоднозначные цели не наследуются.
+    public func sharedPadStepTarget(_ src: MidiSource, peers: [(Int32, [String])], _ ctx: MidiContext) -> String? {
+        var targets: Set<String> = []
+        for (input, ports) in peers {
+            var owners = ports
+            let pad = JamboPad().name
+            if !owners.contains(pad) { owners.append(pad) }
+            let match = resolve(src, input: input, owners: owners, ctx)
+            guard let m = match.active.first, m.input == input,
+                  case .button(let name) = m.target, name.hasPrefix("STEP ") else { continue }
+            targets.insert(name)
+        }
+        return targets.count == 1 ? targets.first : nil
+    }
+
     /// Условие нового маппинга: ячейки и строки сетки — Clip launcher (или GLOBAL, закреплённое окном); кроссфейдер —
     /// Global; закреплённое окном; в сетке паттернов — Clip launcher, иначе Global.
     func defaultCond(_ t: MidiTarget, _ ctx: MidiContext, pinned: String?) -> (MidiCond, MidiPage) {

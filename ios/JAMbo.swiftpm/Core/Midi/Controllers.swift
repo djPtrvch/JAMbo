@@ -201,12 +201,13 @@ public struct JamboPad: MidiController {
     /// (обратная связь standard — выходы устройства).
     /// Заводской диапазон CC. Sequencer позволяет обоим пэдам пользоваться одной парой канал/CC.
     /// Явный маппинг всегда разрешается первым.
-    public static func defaultPadTarget(_ src: MidiSource, side: Int) -> String? {
-        let ownBase = side == sideLeft ? 10 : 13
-        let otherBase = side == sideLeft ? 13 : 10
-        let mode = src.ch == otherBase ? 0 : src.ch - ownBase
+    public static func defaultPadTarget(_ src: MidiSource, side: Int?) -> String? {
         let slot = src.num - 35
-        guard src.type == .cc, (0..<3).contains(mode), (1...16).contains(slot) else { return nil }
+        guard src.type == .cc, (1...16).contains(slot) else { return nil }
+        if src.ch == 10 || src.ch == 13 { return "STEP " + String(slot) }
+        guard let side else { return nil }
+        let mode = src.ch - (side == sideLeft ? 10 : 13)
+        guard (1..<3).contains(mode) else { return nil }
         return ["STEP ", "MUTE ", "T"][mode] + String(slot)
     }
 

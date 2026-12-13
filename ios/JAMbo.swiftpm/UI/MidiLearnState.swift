@@ -170,6 +170,31 @@ struct PadPage: Equatable {
     let page: Int
 }
 
+enum MidiStepKey: Hashable {
+    case input(MidiButtonInput)
+    case virtual(String)
+
+    var endpoint: Int32? {
+        if case .input(let key) = self { return key.endpoint }
+        return nil
+    }
+}
+
+struct MidiStepPress {
+    let index: Int
+    let at: Double
+    let page: PadPage
+    var consumed = false
+    var holdsStep = true
+}
+
+struct MidiStepCopy {
+    let index: Int
+    let page: PadPage
+    let old: Step
+    let copied: Step
+}
+
 struct MidiRuntime {
     var toggles = MidiToggles()
     var down: Set<String> = []
@@ -179,7 +204,8 @@ struct MidiRuntime {
     /// Чей поворот идёт (энкодер) — другой начинает новую запись UNDO.
     var gestureKey: String = ""
     /// STEP n: момент нажатия по индексу шага (быстрое отпускание ставит или снимает триг).
-    var stepDown: [String: (index: Int, at: Double, page: PadPage)] = [:]
+    var stepDown: [MidiStepKey: MidiStepPress] = [:]
+    var lengthCopies: [Int32: MidiStepCopy] = [:]
     var cellDown: [String: (trackID: Int, slot: Int, hold: DispatchWorkItem)] = [:]
     /// PAGE n: зажатые страницы (по порядку нажатия) — диапазон играющих.
     var pagesDown: [Int] = []
@@ -203,7 +229,7 @@ struct MidiRuntime {
     /// Сторона пэда по uniqueID выхода (из ответа HELLO на входе той же сущности).
     var padSide: [Int32: Int] = [:]
     var padInputSide: [Int32: Int] = [:]
-    var lengthBlockedContext: UInt8? = nil
+    var lengthBlocked: Set<Int32> = []
     /// MIDI-клок (S13e): SEND — планировщик; RECEIVE — входящий клок, шаг последней поправки фазы, игра на
     /// прошлом кадре (старт своей кнопкой — шаг 0 на ближайшем тике).
     var clockPlan = ClockPlan()

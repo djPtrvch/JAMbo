@@ -136,48 +136,47 @@ final class MidiHost {
         for id in ids { send(words, to: id) }
     }
 
-    /// Поток CoreMIDI: разбор пакетов, сообщения — на главный поток одним блоком.
+    private enum InputEvent {
+        case message(MidiMessage, Double)
+        case sysex([UInt8])
+    }
+
+    /// Поток CoreMIDI: CC и SysEx передаются на главный поток в порядке получения.
     private func receive(_ list: UnsafePointer<MIDIEventList>, _ ref: UnsafeMutableRawPointer?) {
         let source: Int32 = Int32(truncatingIfNeeded: Int(bitPattern: ref))
         let clock = HostClock()
-        var msgs: [(MidiMessage, Double)] = []
-        var sysex: [[UInt8]] = []
+        var events: [InputEvent] = []
         for packet in list.unsafeSequence() {
-            // Метка 0 — «сейчас».
             let stamp: UInt64 = packet.pointee.timeStamp
             let at: Double = stamp > 0 ? clock.nanoseconds(stamp) / 1e9 : clock.now()
             let count: Int = Int(packet.pointee.wordCount)
             var words = packet.pointee.words
             withUnsafeBytes(of: &words) { raw in
                 let all = raw.bindMemory(to: UInt32.self)
-                let used = UnsafeBufferPointer<UInt32>(rebasing: all[0..<min(count, all.count)])
-                for m in MidiMessage.parse(words: used) { msgs.append((m, at)) }
-                readSysEx(used, source, &sysex)
+                let end = min(count, all.count)
+                var i = 0
+                while i < end {
+                    let word = all[i]
+                    if let message = MidiMessage.parse(word) {
+                        events.append(.message(message, at))
+                    } else if word >> 28 == 0x3 && i + 1 < end {
+                        var reader = sysexReaders[source] ?? SysExReader()
+                        if let bytes = reader.feed(word, all[i + 1]) { events.append(.sysex(bytes)) }
+                        sysexReaders[source] = reader
+                    }
+                    i += MidiMessage.wordCount(word)
+                }
             }
         }
-        if msgs.isEmpty && sysex.isEmpty { return }
+        if events.isEmpty { return }
         DispatchQueue.main.async { [weak self] in
-            guard let self = self else { return }
-            if let handler = self.onMessage {
-                for (msg, at) in msgs { handler(msg, source, at) }
+            guard let self else { return }
+            for event in events {
+                switch event {
+                case .message(let message, let at): self.onMessage?(message, source, at)
+                case .sysex(let bytes): self.onSysEx?(bytes, source)
+                }
             }
-            if let handler = self.onSysEx {
-                for b in sysex { handler(b, source) }
-            }
-        }
-    }
-
-    /// SysEx (UMP тип 0x3) из слов пакета: сборка по входу, готовые — в out.
-    private func readSysEx(_ words: UnsafeBufferPointer<UInt32>, _ source: Int32, _ out: inout [[UInt8]]) {
-        var i: Int = 0
-        while i < words.count {
-            let w: UInt32 = words[i]
-            if w >> 28 == 0x3 && i + 1 < words.count {
-                var r: SysExReader = sysexReaders[source] ?? SysExReader()
-                if let b = r.feed(w, words[i + 1]) { out.append(b) }
-                sysexReaders[source] = r
-            }
-            i += MidiMessage.wordCount(w)
         }
     }
 

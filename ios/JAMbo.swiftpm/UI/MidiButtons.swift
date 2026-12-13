@@ -91,14 +91,7 @@ extension AppModel {
             chooseChordType(n - 1)
             return
         }
-        if let n = MidiButtons.number(name, prefix: "STEP "), n >= 1 && n <= 16 {
-            let index: Int = viewPages.lowerBound * 16 + n - 1
-            guard seq.pages.indices.contains(index / 16), index < seq.length else { return }
-            heldSteps.insert(index)
-            if n == 1 { midiRun.lengthBlockedContext = nil }
-            midiRun.stepDown[name] = (index, Date.timeIntervalSinceReferenceDate, padPage)
-            beginGesture()
-        }
+        midiStepPress(name, key: .virtual(name))
     }
 
     func midiButtonRelease(_ name: String, cancelled: Bool = false) {
@@ -117,23 +110,85 @@ extension AppModel {
         case "MOD": pageRelease(.mod)
         case "MORPH": morphRelease(cancelled: cancelled)
         case "SHIFT": shiftReleased()
+        case "OCTAVE ▲": octaveRelease(0, cancelled: cancelled)
+        case "OCTAVE ▼": octaveRelease(1, cancelled: cancelled)
         default: break
         }
         if name.hasPrefix("KEY ") { keyUp(id: midiKeyId(name)) }
         if let n = MidiButtons.number(name, prefix: "PAGE ") { midiRun.pagesDown.removeAll { $0 == n - 1 } }
-        if let step = midiRun.stepDown.removeValue(forKey: name) {
-            let index = step.index
-            let quick = Date.timeIntervalSinceReferenceDate - step.at < 0.35
-            if cancelled && index % 16 == 0 && usedSteps.contains(index) {
-                midiRun.lengthBlockedContext = midiRun.padContext
+        midiStepRelease(.virtual(name), cancelled: cancelled)
+    }
+
+    func midiStepPress(_ name: String, key: MidiStepKey) {
+        guard let n = MidiButtons.number(name, prefix: "STEP "), (1...16).contains(n) else { return }
+        let page = padPage
+        let index = page.page * Params.stepsPerPage + n - 1
+        guard index < seq.length, seq.step(index) != nil else { return }
+        let at = Date.timeIntervalSinceReferenceDate
+        var press = MidiStepPress(index: index, at: at, page: page)
+
+        if let endpoint = key.endpoint, n == 1 {
+            midiRun.lengthCopies[endpoint] = nil
+            midiRun.lengthBlocked.remove(endpoint)
+        }
+        let source = midiRun.stepDown
+            .filter { $0.value.holdsStep && $0.value.page == page && $0.value.index != index &&
+                heldSteps.contains($0.value.index) && seq.step($0.value.index)?.on == true }
+            .min { $0.value.at < $1.value.at }
+        if let source, let step = seq.step(source.value.index) {
+            press.consumed = true
+            press.holdsStep = false
+            midiRun.stepDown[source.key]?.consumed = true
+            if seq.step(index)?.on == false, let old = copyStep(from: source.value.index, to: index) {
+                if let endpoint = key.endpoint, endpoint == source.key.endpoint,
+                   source.value.index % Params.stepsPerPage == 0 {
+                    // Второй тап по тому же пэду меняет длину вместо копирования.
+                    midiRun.lengthCopies[endpoint] = MidiStepCopy(index: index, page: page, old: old, copied: step)
+                }
             }
-            if !cancelled && quick && step.page == padPage && heldSteps.contains(index) && !usedSteps.contains(index) {
-                toggleStep(index)
+        }
+        midiRun.stepDown[key] = press
+        if press.holdsStep {
+            if !midiRun.stepDown.contains(where: { $0.key != key && $0.value.holdsStep }) {
+                beginGesture()
             }
+            heldSteps.insert(index)
+        }
+    }
+
+    func midiStepRelease(_ key: MidiStepKey, cancelled: Bool, lengthGesture: Bool = false) {
+        guard let step = midiRun.stepDown.removeValue(forKey: key), step.holdsStep else { return }
+        let index = step.index
+        let used = usedSteps.contains(index)
+        let current = step.page == padPage && heldSteps.contains(index)
+        if let endpoint = key.endpoint, index % Params.stepsPerPage == 0 {
+            if lengthGesture && current {
+                if used { midiRun.lengthBlocked.insert(endpoint) }
+            } else {
+                midiRun.lengthCopies[endpoint] = nil
+            }
+        }
+        let quick = Date.timeIntervalSinceReferenceDate - step.at < 0.35
+        if !cancelled && current && quick && !step.consumed && !used {
+            toggleStep(index)
+        }
+        if !midiRun.stepDown.values.contains(where: { $0.holdsStep && $0.index == index && $0.page == step.page }) {
             heldSteps.remove(index)
             usedSteps.remove(index)
-            endGesture()
         }
+        if !midiRun.stepDown.values.contains(where: { $0.holdsStep }) { endGesture() }
+    }
+
+    func midiPatternLength(_ n: Int, source: Int32) {
+        let copy = midiRun.lengthCopies.removeValue(forKey: source)
+        guard midiRun.lengthBlocked.remove(source) == nil else { return }
+        let index = padPage.page * Params.stepsPerPage + n - 1
+        beginGesture()
+        if let copy, copy.page == padPage, copy.index == index, seq.step(index) == copy.copied {
+            restoreStep(index, copy.old)
+        }
+        setPatternLength(lastIndex: index)
+        endGesture()
     }
 
     /// Постоянные кнопки (верхняя панель, клавиатура, колонки, MIX, MST): true — нажатие обработано.
@@ -154,8 +209,8 @@ extension AppModel {
         case "REDO": redo()
         case "METRONOME": toggleMetronome()
         case "CHORD": chordTap()
-        case "OCTAVE ▲": setOctave(octave + 1)
-        case "OCTAVE ▼": setOctave(octave - 1)
+        case "OCTAVE ▲": octavePress(0)
+        case "OCTAVE ▼": octavePress(1)
         case "FX": pagePress(.fx)
         case "MOD": pagePress(.mod)
         case "MORPH": morphPress()

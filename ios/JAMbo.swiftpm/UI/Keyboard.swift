@@ -138,8 +138,6 @@ struct OctavePair: View {
     let model: AppModel
     /// Касание → стрелка (0 — ▲, 1 — ▼).
     @State private var touches: [SpatialEventCollection.Event.ID: Int] = [:]
-    /// Оба пальца уже дали Capture — отпускание октаву не меняет.
-    @State private var captured: Bool = false
 
     var body: some View {
         measuredView { geo in
@@ -150,41 +148,47 @@ struct OctavePair: View {
             .rectangularHitArea()
             .gesture(fingers(height: geo.size.height))
         }
+        .onDisappear {
+            for arrow in Set(touches.values) { model.octaveRelease(arrow, cancelled: true) }
+            touches = [:]
+        }
     }
 
     private func fingers(height: CGFloat) -> some Gesture {
         SpatialEventGesture(coordinateSpace: .local)
             .onChanged { events in
-                for e in events {
-                    if case .active = e.phase {
-                        if touches[e.id] == nil { down(e, height: height) }
-                    } else {
-                        up(e.id)
-                    }
-                }
+                updateTouches(events, height: height)
             }
             .onEnded { events in
-                for e in events { up(e.id) }
+                for e in events { up(e.id, cancelled: e.phase == .cancelled) }
             }
+    }
+
+    private func updateTouches(_ events: SpatialEventCollection, height: CGFloat) {
+        // Один пакет может содержать отпускание и нажатие: сохраняем порядок фаз.
+        for e in events {
+            switch e.phase {
+            case .active:
+                if touches[e.id] == nil { down(e, height: height) }
+            case .ended: up(e.id, cancelled: false)
+            case .cancelled: up(e.id, cancelled: true)
+            @unknown default: break
+            }
+        }
     }
 
     private func down(_ e: SpatialEventCollection.Event, height: CGFloat) {
         if model.midiLearn.on { return }
         let arrow: Int = e.location.y < height / 2 ? 0 : 1
-        if touches.values.contains(1 - arrow) {
-            captured = true
-            model.captureNotes()
-        }
+        if !touches.values.contains(arrow) { model.octavePress(arrow) }
         touches[e.id] = arrow
     }
 
-    private func up(_ eid: SpatialEventCollection.Event.ID) {
-        guard let arrow = touches.removeValue(forKey: eid) else { return }
-        if !captured {
-            model.setOctave(model.octave + (arrow == 0 ? 1 : -1))
-        }
-        if touches.isEmpty { captured = false }
+    private func up(_ eid: SpatialEventCollection.Event.ID, cancelled: Bool) {
+        guard let arrow = touches.removeValue(forKey: eid), !touches.values.contains(arrow) else { return }
+        model.octaveRelease(arrow, cancelled: cancelled)
     }
+
 }
 
 struct OctaveButton: View {

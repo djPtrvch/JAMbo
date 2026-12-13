@@ -37,9 +37,11 @@ extension AppModel {
             if page != midiRun.padPage {
                 midiRun.padContext = (midiRun.padContext + 1) % 127
                 let previous = midiRun.stepDown
-                for (name, step) in previous where step.page != page {
-                    midiButtonRelease(name, cancelled: true)
+                for (key, step) in previous where step.page != page {
+                    midiStepRelease(key, cancelled: true)
                 }
+                midiRun.lengthCopies.removeAll()
+                midiRun.lengthBlocked.removeAll()
                 midiRun.padPage = page
             }
             let frame = JamboPad.projectMessage(tracks: project.tracks, selected: selectedTrack,
@@ -67,7 +69,7 @@ extension AppModel {
     }
 
     private func sendPadProject(_ frame: [UInt8]) {
-        for output in midi.outputs where JamboPad().owns(output.name) {
+        for output in midi.outputs where JamboPad().owns(output.name) || midiRun.padSide[output.id] != nil {
             let version = midiRun.padSide[output.id].flatMap { midiLearn.pads[$0]?.version } ?? 0
             let bytes = version >= 0x000900 ? frame + [midiRun.padContext] : frame
             midi.sendSysEx(bytes, to: [output.id])
@@ -101,17 +103,18 @@ extension AppModel {
         }
         let port = midiPortName(source, inputs: true, none: "")
         let ms: MidiSettings = settings.midi
-        for c in Controllers.all where ms.isOn(c.name) && c.owns(port) {
+        for c in Controllers.all where ms.isOn(c.name) {
+            let fromPad = c.name == JamboPad().name && midiRun.padInputSide[source] != nil
+            guard fromPad || c.owns(port) else { continue }
             guard let e = c.event(bytes) else { continue }
             switch e {
             case .root(let r): setRoot(r)
             case .scale(let k): setScale(k)
             case .octave(let o): setOctave(o)
-            case .length(let n): setPatternLength(lastIndex: viewPages.lowerBound * 16 + n - 1)
+            case .length(let n): midiPatternLength(n, source: source)
             case .pageLength(let n, let context):
-                guard padPage == midiRun.padPage, context == midiRun.padContext,
-                      midiRun.lengthBlockedContext != context else { return }
-                setPatternLength(lastIndex: viewPages.lowerBound * 16 + n - 1)
+                guard padPage == midiRun.padPage, context == midiRun.padContext else { return }
+                midiPatternLength(n, source: source)
             case .pad: break
             }
             return

@@ -10,7 +10,7 @@ struct PagesColumn: View {
     /// Отпущенная перенесённая страница: уже на новом месте, плавно встаёт из-под пальца (сдвиг dy → 0).
     @State private var landing: (row: Int, dy: CGFloat)? = nil
     @State private var tapTask: LaterTask? = nil
-    @State private var lastTap: (row: Int, at: Date)? = nil
+    @State private var lastTap: (row: Int, context: PagePreviewContext, at: Double)? = nil
     @State private var rowStep: CGFloat = 50
     @State private var columnHeight: CGFloat = 400
 
@@ -39,7 +39,7 @@ struct PagesColumn: View {
                 outline(rowH: rowH)
             }
             .rectangularHitArea()
-            .gesture(drag(rowH: rowH + 4))
+            .gesture(touches(step: rowH + 4))
             .onAppear {
                 rowStep = rowH + 4
                 columnHeight = geo.size.height
@@ -48,6 +48,11 @@ struct PagesColumn: View {
                 columnHeight = h
                 rowStep = (h - 4 * CGFloat(PagesColumn.rows - 1)) / CGFloat(PagesColumn.rows) + 4
             }
+        }
+        .onDisappear {
+            tapTask?.cancel()
+            press = nil
+            lastTap = nil
         }
         .onGeometryChange(for: CGRect.self) { g in g.frame(in: .named("root")) } action: { r in
             if model.pagesFrame != r { model.pagesFrame = r }
@@ -63,8 +68,10 @@ struct PagesColumn: View {
 
     private func outline(rowH: CGFloat) -> some View {
         let t: Track = model.seq
-        let top: CGFloat = CGFloat(t.playFrom) * (rowH + 4) - 3
-        let h: CGFloat = CGFloat(t.playTo - t.playFrom + 1) * (rowH + 4) - 4 + 6
+        let from = press?.range?.lowerBound ?? t.playFrom
+        let to = press?.range?.upperBound ?? t.playTo
+        let top: CGFloat = CGFloat(from) * (rowH + 4) - 3
+        let h: CGFloat = CGFloat(to - from + 1) * (rowH + 4) - 4 + 6
         return RoundedRectangle(cornerRadius: 8)
             .stroke(theme.text, lineWidth: 1)
             .fixedFrame(height: h)
@@ -87,73 +94,92 @@ struct PagesColumn: View {
         return max(0, Int(y / step))
     }
 
-    /// Касание у границы обводки (0,4 высоты страницы по обе стороны) берёт этот край; в середине обводки —
-    /// перенос её целиком; снаружи — новые страницы от и до. Сдвиг больше 8 px — уже не тап.
-    private func drag(rowH: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 0)
-            .onChanged { g in
-                if press == nil { begin(g.startLocation.y, step: rowH) }
-                guard var p = press else { return }
-                if p.learn { return }
-                // Удержание страницы (она поднята) и протягивание — перенос: миниатюра идёт за пальцем, соседи сдвигаются.
-                if p.lifting {
-                    p.liftY = g.location.y
-                    let n: Int = model.seq.pages.count
-                    p.liftTo = min(n - 1, max(0, Int(g.location.y / rowH)))
-                    if abs(g.translation.height) > 8 { p.moved = true }
-                    press = p
-                    return
+    private static let holdTime = 0.45
+
+    /// Один палец владеет жестом от первого события до окончания или отмены.
+    private func touches(step: CGFloat) -> some Gesture {
+        SpatialEventGesture(coordinateSpace: .local)
+            .onChanged { events in
+                for event in events {
+                    switch event.phase {
+                    case .active:
+                        if press == nil { begin(event, step: step) }
+                        else { move(event, step: step) }
+                    case .ended: end(event.id, cancelled: false)
+                    case .cancelled: end(event.id, cancelled: true)
+                    @unknown default: break
+                    }
                 }
-                if !p.moved && abs(g.translation.height) > 8 {
-                    p.moved = true
-                    press = p
-                    model.beginGesture()
-                }
-                if p.moved && !p.plus && !p.held { follow(&p, y: g.location.y, step: rowH) }
             }
-            .onEnded { _ in end() }
+            .onEnded { events in
+                for event in events { end(event.id, cancelled: event.phase == .cancelled) }
+            }
     }
 
-    private func begin(_ y: CGFloat, step: CGFloat) {
+    private func begin(_ event: SpatialEventCollection.Event, step: CGFloat) {
         model.ensureAudio()
-        let n: Int = model.seq.pages.count
-        let r: Int = rowAt(y, step: step)
-        // MIDI LEARN: тап по миниатюре выбирает цель PAGE n (страница не трогается).
+        let n = model.seq.pages.count
+        let y = event.location.y
+        let row = rowAt(y, step: step)
+        let context = PagePreviewContext(model.padPage)
+        let now = ProcessInfo.processInfo.systemUptime
+        let double = lastTap.map { $0.row == row && $0.context == context && now - $0.at < 0.3 } ?? false
+        // Второе касание может стать удержанием. Первый тап больше не может запустить воспроизведение.
+        tapTask?.cancel()
+        lastTap = nil
+        var p = PagePress(id: event.id, row: min(row, n), context: context, started: now)
         if model.midiLearn.on {
-            if r < PagesColumn.rows { model.learnTap(.button("PAGE \(r + 1)")) }
-            var l = PagePress(row: r, plus: false)
-            l.learn = true
-            press = l
+            if row < PagesColumn.rows { model.learnTap(.button("PAGE \(row + 1)")) }
+            p.learn = true
+            press = p
             return
         }
-        let mode: PageDragMode = dragMode(y, step: step)
-        if r > n && mode == .range { return }
-        var p = PagePress(row: min(r, n), plus: r == n && mode == .range)
+        let mode = dragMode(y, step: step)
+        if row > n && mode == .range { return }
         p.mode = mode
+        p.plus = row == n && mode == .range
+        p.double = double
         p.y0 = y
         p.from0 = model.seq.playFrom
         p.to0 = model.seq.playTo
         press = p
-        let started: Date = p.t0
-        let trackID = model.track.id
-        let channel = model.channel
-        let slot = model.editSlot
-        Later.run(0.45) {
-            guard var cur = press, cur.t0 == started, !cur.moved, r < n,
-                  cur.row < model.seq.pages.count else { return }
-            guard model.channel == channel, model.track.id == trackID, model.editSlot == slot else {
-                press = nil
-                return
-            }
-            cur.held = true
-            // Страница открыта в секвенсоре и поднята: протягивание переносит её.
-            cur.lifting = true
-            cur.liftTo = cur.row
-            cur.liftY = cur.y0
-            withAnimation(.easeOut(duration: 0.12)) { press = cur }
-            model.viewPage = cur.row
-            model.spanView = false
+        if row < n {
+            Later.run(Self.holdTime) { recognizeHold(id: event.id, started: now) }
         }
+    }
+
+    private func recognizeHold(id: SpatialEventCollection.Event.ID, started: Double) {
+        guard var p = press, p.id == id, p.started == started, !p.moved, !p.lifting,
+              matches(p.context), model.seq.pages.indices.contains(p.row) else { return }
+        p.lifting = true
+        p.liftTo = p.row
+        p.liftY = p.y0
+        withAnimation(.easeOut(duration: 0.12)) { press = p }
+        model.viewPage = p.row
+        model.spanView = false
+    }
+
+    private func move(_ event: SpatialEventCollection.Event, step: CGFloat) {
+        guard var p = press, p.id == event.id, !p.learn, matches(p.context) else { return }
+        let y = event.location.y
+        if p.lifting {
+            p.liftY = y
+            p.liftTo = min(model.seq.pages.count - 1, rowAt(y, step: step))
+            if abs(y - p.y0) > 8 { p.moved = true }
+        } else if !p.plus && (p.moved || abs(y - p.y0) > 8 &&
+                  ProcessInfo.processInfo.systemUptime - p.started < Self.holdTime) {
+            let next = range(for: p, y: y, step: step)
+            // Пока рамка осталась на месте, небольшое смещение не отменяет удержание.
+            if p.moved || next.lowerBound != p.from0 || next.upperBound != p.to0 {
+                p.moved = true
+                p.range = next
+            }
+        }
+        press = p
+    }
+
+    private func matches(_ context: PagePreviewContext) -> Bool {
+        PagePreviewContext(model.padPage) == context
     }
 
     private func dragMode(_ y: CGFloat, step: CGFloat) -> PageDragMode {
@@ -178,11 +204,11 @@ struct PagesColumn: View {
 
     /// Протягивание: край идёт за пальцем (страница берётся или отпускается, когда край зашёл в неё на треть),
     /// обводка целиком — сдвигом на целые страницы, снаружи — диапазон от первой страницы до пальца.
-    private func follow(_ p: inout PagePress, y: CGFloat, step: CGFloat) {
+    private func range(for p: PagePress, y: CGFloat, step: CGFloat) -> ClosedRange<Int> {
         let n: Int = model.seq.pages.count
         let rowH: CGFloat = step - 4
-        var from: Int = model.seq.playFrom
-        var to: Int = model.seq.playTo
+        var from = p.range?.lowerBound ?? p.from0
+        var to = p.range?.upperBound ?? p.to0
         switch p.mode {
         case .top:
             while from < to && y > CGFloat(from) * step + rowH / 3 { from += 1 }
@@ -201,30 +227,35 @@ struct PagesColumn: View {
             from = min(a, r)
             to = max(a, r)
         }
-        if from != model.seq.playFrom || to != model.seq.playTo { model.playPages(from, to) }
+        return from...to
     }
 
-    private func end() {
-        guard let p = press else { return }
-        if p.learn {
-            press = nil
-            return
-        }
+    private func end(_ id: SpatialEventCollection.Event.ID, cancelled: Bool) {
+        guard let p = press, p.id == id else { return }
+        defer { press = nil }
+        guard !cancelled, !p.learn, matches(p.context) else { return }
         if p.lifting {
-            if p.liftTo == p.row { press = nil } else { land(p) }
+            if p.moved && p.liftTo != p.row { land(p) }
             return
         }
-        press = nil
+        let elapsed = ProcessInfo.processInfo.systemUptime - p.started
         if p.moved {
-            model.endGesture()
+            // Пока палец двигается, меняется только рамка.
+            if let range = p.range, range.lowerBound != p.from0 || range.upperBound != p.to0 {
+                model.playPages(range.lowerBound, range.upperBound)
+            }
             return
         }
-        if p.held { return }
-        if p.plus {
+        if p.plus && elapsed < Self.holdTime {
             model.addPage()
-            return
+        } else if model.seq.pages.indices.contains(p.row) {
+            if elapsed >= Self.holdTime {
+                model.viewPage = p.row
+                model.spanView = false
+            } else if !p.moved {
+                tap(p)
+            }
         }
-        if p.row < model.seq.pages.count { tap(p.row) }
     }
 
     /// Отпустили перенесённую страницу: страницы встают на новые места без анимации (соседи уже там), а сама
@@ -244,46 +275,56 @@ struct PagesColumn: View {
     }
 
     /// Тап: второй за 0,3 с — меню страницы; иначе через 0,3 с — эта страница играет.
-    private func tap(_ r: Int) {
-        if let last = lastTap, last.row == r, Date().timeIntervalSince(last.at) < 0.3 {
-            tapTask?.cancel()
-            lastTap = nil
+    private func tap(_ p: PagePress) {
+        let r = p.row
+        if p.double {
             model.pageMenu = PageMenuState(page: r, y: CGFloat(r + 1) * rowStep, maxY: columnHeight)
             return
         }
-        lastTap = (r, Date())
-        tapTask?.cancel()
-        let trackID = model.track.id
-        let channel = model.channel
-        let slot = model.editSlot
+        lastTap = (r, p.context, ProcessInfo.processInfo.systemUptime)
         tapTask = Later.run(0.3) {
-            guard model.channel == channel, model.track.id == trackID, model.editSlot == slot,
-                  model.seq.pages.indices.contains(r) else { return }
+            guard press == nil, matches(p.context), model.seq.pages.indices.contains(r) else { return }
+            lastTap = nil
             model.playPages(r, r)
-            if channel == .track && model.seq.editedBlock == nil &&
-                (model.track.slot != slot || model.track.stopped) {
-                model.queueClip(model.selectedTrack, slot)
+            if p.context.channel == .track && p.context.block == nil &&
+                (model.track.slot != p.context.slot || model.track.stopped) {
+                model.queueClip(model.selectedTrack, p.context.slot)
             }
         }
     }
 }
 
-struct PagePress {
+private struct PagePreviewContext: Equatable {
+    let channel: Channel
+    let trackID: Int
+    let slot: Int
+    let block: Int?
+
+    init(_ page: PadPage) {
+        channel = page.channel
+        trackID = page.trackID
+        slot = page.slot
+        block = page.block
+    }
+}
+
+private struct PagePress {
+    let id: SpatialEventCollection.Event.ID
     let row: Int
-    let plus: Bool
-    /// Касание в MIDI LEARN (выбор цели PAGE n) — больше ничего не делает.
-    var learn: Bool = false
-    let t0: Date = Date()
-    var moved: Bool = false
-    var held: Bool = false
-    /// Перенос страницы (удержание и протягивание): идёт ли, куда встанет, где палец.
-    var lifting: Bool = false
-    var liftTo: Int = 0
+    let context: PagePreviewContext
+    let started: Double
+    var plus = false
+    var learn = false
+    var double = false
+    var moved = false
+    var lifting = false
+    var liftTo = 0
     var liftY: CGFloat = 0
     var mode: PageDragMode = .range
     var y0: CGFloat = 0
-    var from0: Int = 0
-    var to0: Int = 0
+    var from0 = 0
+    var to0 = 0
+    var range: ClosedRange<Int>? = nil
 }
 
 /// Что тянет палец по миниатюрам: верхний или нижний край обводки, обводку целиком или новый диапазон.

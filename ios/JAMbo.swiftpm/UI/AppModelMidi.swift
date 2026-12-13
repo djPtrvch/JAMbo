@@ -50,11 +50,12 @@ extension AppModel {
         }
         let port = midiPortName(source, inputs: true, none: "")
         let pad = JamboPad()
-        let fromPad = pad.owns(port)
+        let fromPad = isJamboPadInput(source, port: port)
         let press = isCc ? msg.data2 >= 64 : on
         if !press, let target = midiRun.heldInputs[key] {
             traceMidi(port, src, msg.data2, target)
-            midiEdge(target, key: key, down: false, cancelled: fromPad && isCc && msg.data2 == 1 && target.hasPrefix("STEP "))
+            midiEdge(target, key: key, down: false, cancelled: fromPad && isCc && msg.data2 == 1 && target.hasPrefix("STEP "),
+                     lengthGesture: fromPad && isCc && msg.data2 == 1)
             return
         }
         // LEARN и открытое окно MIDI MAP: движение контроллера назначает источник цели (Number, Channel, Event type,
@@ -80,13 +81,17 @@ extension AppModel {
             }
             return
         }
-        let r = ms.resolve(src, input: source, owners: ms.owners(port), midiContext)
+        let padEnabled = fromPad && ms.isOn(pad.name)
+        var owners = ms.owners(port)
+        if padEnabled && !owners.contains(pad.name) { owners.append(pad.name) }
+        let r = ms.resolve(src, input: source, owners: owners, midiContext)
         if let m = r.active.first {
             midiRun.feedbackHold[src] = Date.timeIntervalSinceReferenceDate
             if case .button(let name) = m.target, !midiContinuous(m.target) {
                 traceMidi(port, src, msg.data2, name)
                 if (fromPad && isCc && (name.hasPrefix("STEP ") || name.hasPrefix("MUTE ") ||
-                    MidiButtons.number(name, prefix: "T") != nil)) || m.control == .momentary {
+                    MidiButtons.number(name, prefix: "T") != nil)) || m.control == .momentary ||
+                    name == "OCTAVE ▲" || name == "OCTAVE ▼" {
                     if press { midiEdge(name, key: key, down: true) }
                     return
                 }
@@ -95,8 +100,16 @@ extension AppModel {
             return
         }
         if r.mapped { return }
-        if fromPad, ms.isOn(pad.name), let side = midiRun.padInputSide[source] ?? JamboPad.side(name: port),
-           let name = JamboPad.defaultPadTarget(src, side: side) {
+        let side = midiRun.padInputSide[source] ?? JamboPad.side(name: port)
+        if padEnabled, isCc, press {
+            let peers = midi.inputs.filter { $0.id != source && isJamboPadInput($0.id, port: $0.name) }
+            if let shared = ms.sharedPadStepTarget(src, peers: peers.map { ($0.id, ms.owners($0.name)) }, midiContext) {
+                traceMidi(port, src, msg.data2, shared)
+                midiEdge(shared, key: key, down: true)
+                return
+            }
+        }
+        if padEnabled, let name = JamboPad.defaultPadTarget(src, side: side) {
             traceMidi(port, src, msg.data2, name)
             if press { midiEdge(name, key: key, down: true) }
             return
@@ -108,7 +121,24 @@ extension AppModel {
         midiTrace.debug("\(port, privacy: .public) \(src.label, privacy: .public) = \(value) → \(target, privacy: .public)")
     }
 
-    private func midiEdge(_ name: String, key: MidiButtonInput, down: Bool, cancelled: Bool = false) {
+    func isJamboPadInput(_ source: Int32, port: String) -> Bool {
+        midiRun.padInputSide[source] != nil || JamboPad().owns(port)
+    }
+
+    private func midiEdge(_ name: String, key: MidiButtonInput, down: Bool,
+                          cancelled: Bool = false, lengthGesture: Bool = false) {
+        if name.hasPrefix("STEP ") {
+            if down {
+                guard midiRun.heldInputs[key] == nil else { return }
+                midiRun.heldInputs[key] = name
+                ensureAudio()
+                midiStepPress(name, key: .input(key))
+            } else {
+                midiRun.heldInputs[key] = nil
+                midiStepRelease(.input(key), cancelled: cancelled, lengthGesture: lengthGesture)
+            }
+            return
+        }
         if down {
             guard midiRun.heldInputs[key] == nil else { return }
             let first = !midiRun.heldInputs.values.contains(name)
@@ -142,7 +172,8 @@ extension AppModel {
         midiRun.gesture?.cancel()
         midiRun.gesture = nil
         midiRun.padPage = nil
-        midiRun.lengthBlockedContext = nil
+        midiRun.lengthBlocked.removeAll()
+        midiRun.lengthCopies.removeAll()
         midiRun.padProject = []
         midiRun.feedback.reset()
         midiRun.feedbackHold.removeAll()
