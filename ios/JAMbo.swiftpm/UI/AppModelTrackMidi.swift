@@ -32,7 +32,9 @@ extension AppModel {
 
     /// Нота с входа source (не назначенная): как клавиша на каждой дорожке, вход которой её принимает.
     func midiNote(_ msg: MidiMessage, source: Int32) {
+        let key = MidiButtonInput(endpoint: source, message: MidiSource(type: .note, ch: msg.channel, num: msg.data1))
         if msg.kind == .noteOff {
+            midiRun.noteInputs.remove(key)
             for t in 0..<Params.maxTracks {
                 let id: Int = MidiSettings.keyId(track: t, channel: msg.channel, note: msg.data1, source: source)
                 if keyHolds[id] != nil { keyUp(id: id) }
@@ -48,6 +50,7 @@ extension AppModel {
             project.tracks.indices.contains(selectedTrack) {
             tracks = [selectedTrack]
         }
+        if !tracks.isEmpty { midiRun.noteInputs.insert(key) }
         for t in tracks {
             let id: Int = MidiSettings.keyId(track: t, channel: msg.channel, note: msg.data1, source: source)
             // Повторный Note On без Note Off — прежняя нота отпускается.

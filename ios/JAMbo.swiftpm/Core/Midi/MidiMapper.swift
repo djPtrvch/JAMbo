@@ -57,7 +57,9 @@ extension MidiSettings {
         if all.isEmpty { return (false, []) }
         for c in ctx.conds {
             let maps: [MidiMapping] = all.filter { $0.condKey == c }
-            if !maps.isEmpty { return (true, maps) }
+            if let exact = maps.last(where: { $0.input == input }) { return (true, [exact]) }
+            // Импортированные профили могут пересекаться. Один вход вызывает одну цель.
+            if let matching = maps.last { return (true, [matching]) }
         }
         return (true, [])
     }

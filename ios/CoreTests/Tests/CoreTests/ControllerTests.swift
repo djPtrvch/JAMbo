@@ -94,6 +94,22 @@ final class ControllerTests: XCTestCase {
         XCTAssertFalse(pad.owns("Launchpad X"))
     }
 
+    func testPadCCsAndLengthContext() {
+        for side in [JamboPad.sideLeft, JamboPad.sideRight] {
+            for (mode, prefix) in ["STEP ", "MUTE ", "T"].enumerated() {
+                for index in 0..<16 {
+                    let channel = (side == JamboPad.sideLeft ? 10 : 13) + mode
+                    let msg = MidiSource(type: .cc, ch: channel, num: 36 + index)
+                    XCTAssertEqual(JamboPad.defaultPadTarget(msg, side: side), prefix + String(index + 1))
+                    XCTAssertNil(JamboPad.defaultPadTarget(msg, side: 1 - side))
+                }
+            }
+        }
+        let pad = JamboPad()
+        XCTAssertEqual(pad.event([0x7D, 0x4A, 0x50, 0x69, 12, 5]), .pageLength(12, context: 5))
+        XCTAssertNil(pad.event([0x7D, 0x4A, 0x50, 0x69, 17, 5]))
+    }
+
     /// Маппинги по таблице раскладки: источники не повторяются, цели — существующие, обратная связь — на выходы устройства.
     func testMappings() throws {
         let maps: [MidiMapping] = JamboPad().mappings
@@ -103,7 +119,7 @@ final class ControllerTests: XCTestCase {
         func target(_ t: MidiSourceType, _ ch: Int, _ n: Int) -> MidiTarget? {
             return maps.first { $0.src == MidiSource(type: t, ch: ch, num: n) }?.target
         }
-        XCTAssertEqual(target(.cc, 0, 6), .knob(6))
+        XCTAssertEqual(target(.cc, 1, 6), .knob(6))
         XCTAssertEqual(maps.first { $0.target == .knob(6) }?.control, .abs)
         XCTAssertEqual(target(.note, 1, 36), .button("STEP 1"))
         XCTAssertEqual(target(.note, 4, 51), .button("MUTE 16"))
@@ -123,7 +139,7 @@ final class ControllerTests: XCTestCase {
         XCTAssertFalse(s.isOn("JAMboPAD"))
         XCTAssertTrue(s.mappings.isEmpty)
         let ctx = MidiContext(clipOpen: false, page: .track)
-        let cc6 = MidiSource(type: .cc, ch: 0, num: 6)
+        let cc6 = MidiSource(type: .cc, ch: 1, num: 6)
         s.setOn("JAMboPAD", true)
         XCTAssertEqual(s.mappings.count, 96)
         XCTAssertEqual(s.resolve(cc6, input: 1, owners: s.owners("SMC-PAD"), ctx).active.map { $0.target }, [.knob(6)])

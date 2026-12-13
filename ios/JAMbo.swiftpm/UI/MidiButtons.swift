@@ -57,12 +57,14 @@ extension AppModel {
         if let (t, r) = MidiButtons.cell(name) {
             let rows: [Int?] = gridWindow.rows
             guard project.tracks.indices.contains(t), rows.indices.contains(r), let k = rows[r] else { return }
+            let trackID = project.tracks[t].id
             let hold = DispatchWorkItem { [weak self] in
-                guard let self, self.midiRun.cellDown.removeValue(forKey: name) != nil else { return }
-                self.select(track: t)
-                self.setEditSlot(t, k)
+                guard let self, self.midiRun.cellDown.removeValue(forKey: name) != nil,
+                      let i = self.project.tracks.firstIndex(where: { $0.id == trackID }) else { return }
+                self.select(track: i)
+                self.setEditSlot(i, k)
             }
-            midiRun.cellDown[name] = (t, k, hold)
+            midiRun.cellDown[name] = (trackID, k, hold)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: hold)
             return
         }
@@ -91,6 +93,7 @@ extension AppModel {
         }
         if let n = MidiButtons.number(name, prefix: "STEP "), n >= 1 && n <= 16 {
             let index: Int = viewPages.lowerBound * 16 + n - 1
+            guard seq.pages.indices.contains(index / 16), index < seq.length else { return }
             heldSteps.insert(index)
             midiRun.stepDown[name] = (index, Date.timeIntervalSinceReferenceDate)
             beginGesture()
@@ -100,7 +103,9 @@ extension AppModel {
     func midiButtonRelease(_ name: String, cancelled: Bool = false) {
         if let cell = midiRun.cellDown.removeValue(forKey: name) {
             cell.hold.cancel()
-            if !cancelled { tapCell(cell.track, cell.slot) }
+            if !cancelled, let i = project.tracks.firstIndex(where: { $0.id == cell.trackID }) {
+                tapCell(i, cell.slot)
+            }
         }
         switch name {
         case "LFO1": setSource(1, held: false)
@@ -109,7 +114,7 @@ extension AppModel {
         case "ENV": setSource(4, held: false)
         case "FX": pageRelease(.fx)
         case "MOD": pageRelease(.mod)
-        case "MORPH": morphRelease()
+        case "MORPH": morphRelease(cancelled: cancelled)
         case "SHIFT": shiftReleased()
         default: break
         }

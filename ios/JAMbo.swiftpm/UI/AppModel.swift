@@ -873,9 +873,14 @@ final class AppModel {
 
     /// Другой проект (LOAD, NEW, MIX): окна и меню закрываются, UNDO сбрасывается, выбрана первая дорожка.
     func resetForProject() {
+        resetMidiProject()
         endRecTake()
         morphGlide = nil
         morph = false
+        morphHeld = false
+        morphAllHeld = false
+        morphOffOnRelease = false
+        shiftHeld = false
         closeEditor()
         closeMasterWindow()
         closeRoll()

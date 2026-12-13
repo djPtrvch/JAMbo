@@ -14,6 +14,11 @@ extension AppModel {
         return midi.outputs.filter { c.owns($0.name) }.map { $0.id }
     }
 
+    var padPage: PadPage {
+        PadPage(channel: channel, trackID: track.id, slot: seq.open,
+                block: seq.editedBlock, page: viewPages.lowerBound)
+    }
+
     /// Каждый кадр: состояние изменилось или выходы переподключились — слать контроллерам. После переподключения —
     /// HELLO пэдам JAMboPAD (сторона и настройка MIDI OUT каждого).
     func tickControllers() {
@@ -21,19 +26,32 @@ extension AppModel {
         let st: ControllerState = controllerState
 
         let fresh: Bool = midi.generation != midiRun.controllerGen
-        if fresh { addMidiPorts() }
+        if fresh {
+            releaseMidiInputs(except: Set(midi.inputs.map { $0.id }))
+            addMidiPorts()
+            helloPads()
+        }
         let pad = JamboPad()
         if settings.midi.isOn(pad.name) {
+            let page = padPage
+            if page != midiRun.padPage {
+                midiRun.padContext = (midiRun.padContext + 1) % 127
+                midiRun.padPage = page
+            }
             let frame = JamboPad.projectMessage(tracks: project.tracks, selected: selectedTrack,
-                sequence: seq, page: viewPages.lowerBound, position: playing ? rawOpenPlayPos : -1)
+                sequence: seq, page: page.page, position: playing ? rawOpenPlayPos : -1)
             if fresh || frame != midiRun.padProject {
-                midi.sendSysEx(frame, to: controllerOutputs(pad))
+                sendPadProject(frame)
                 midiRun.padProject = frame
             }
         } else {
             midiRun.padProject = []
+            midiRun.padPage = nil
+            midiRun.scaleSent = false
         }
-        if !fresh && st == midiRun.controllerState { return }
+        if !fresh && st == midiRun.controllerState &&
+            (midiRun.scaleSent || !settings.midi.isOn(pad.name)) { return }
+        midiRun.scaleSent = settings.midi.isOn(pad.name)
         midiRun.controllerState = st
         midiRun.controllerGen = midi.generation
         let all: [Int32] = midi.outputs.map { $0.id }
@@ -42,7 +60,14 @@ extension AppModel {
             guard let b = c.stateSysEx(st) else { continue }
             midi.sendSysEx(b, to: c.stateToAll ? all : controllerOutputs(c))
         }
-        if fresh { helloPads() }
+    }
+
+    private func sendPadProject(_ frame: [UInt8]) {
+        for output in midi.outputs where JamboPad().owns(output.name) {
+            let version = midiRun.padSide[output.id].flatMap { midiLearn.pads[$0]?.version } ?? 0
+            let bytes = version >= 0x000900 ? frame + [midiRun.padContext] : frame
+            midi.sendSysEx(bytes, to: [output.id])
+        }
     }
 
     /// HELLO всем пэдам (если JAMboPAD включён); стороны по Bluetooth — сразу по имени.
@@ -69,14 +94,18 @@ extension AppModel {
             padHello(source, side: side, out: PadOut(thru: thru, controls: controls, version: version))
             return
         }
+        let port = midiPortName(source, inputs: true, none: "")
         let ms: MidiSettings = settings.midi
-        for c in Controllers.all where ms.isOn(c.name) {
+        for c in Controllers.all where ms.isOn(c.name) && c.owns(port) {
             guard let e = c.event(bytes) else { continue }
             switch e {
             case .root(let r): setRoot(r)
             case .scale(let k): setScale(k)
             case .octave(let o): setOctave(o)
             case .length(let n): setPatternLength(lastIndex: viewPages.lowerBound * 16 + n - 1)
+            case .pageLength(let n, let context):
+                guard padPage == midiRun.padPage, context == midiRun.padContext else { return }
+                setPatternLength(lastIndex: viewPages.lowerBound * 16 + n - 1)
             case .pad: break
             }
             return
@@ -88,6 +117,7 @@ extension AppModel {
         if let ent = midi.inputs.first(where: { $0.id == source })?.entity, ent != 0 {
             for o in midi.outputs where o.entity == ent { midiRun.padSide[o.id] = side }
         }
+        if midiLearn.pads[side]?.version != out.version { midiRun.padProject = [] }
         midiLearn.pads[side] = out
         updateJacks()
     }

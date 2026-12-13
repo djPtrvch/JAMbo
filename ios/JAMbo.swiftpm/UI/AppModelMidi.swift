@@ -1,4 +1,7 @@
 import Foundation
+import OSLog
+
+private let midiTrace = Logger(subsystem: "JAMbo", category: "MIDI")
 
 /// MIDI (S13): сообщения с входов. Маппинги (S13b) — как палец на цели; LEARN назначает источник; остальные ноты
 /// играют как клавиатура (с REC — записываются, длина — по Note Off); клок — S13e.
@@ -40,6 +43,20 @@ extension AppModel {
         let isCc: Bool = msg.kind == .cc
         let on: Bool = msg.kind == .noteOn
         let src = MidiSource(type: isCc ? .cc : .note, ch: msg.channel, num: msg.data1)
+        let key = MidiButtonInput(endpoint: source, message: src)
+        if msg.kind == .noteOff && midiRun.noteInputs.contains(key) {
+            midiNote(msg, source: source)
+            return
+        }
+        let port = midiPortName(source, inputs: true, none: "")
+        let pad = JamboPad()
+        let fromPad = pad.owns(port)
+        let press = isCc ? msg.data2 >= 64 : on
+        if !press, let target = midiRun.heldInputs[key] {
+            traceMidi(port, src, msg.data2, target)
+            midiEdge(target, key: key, down: false, cancelled: fromPad && isCc && msg.data2 == 1 && target.hasPrefix("STEP "))
+            return
+        }
         // LEARN и открытое окно MIDI MAP: движение контроллера назначает источник цели (Number, Channel, Event type,
         // Input port).
         if (midiLearn.on || midiLearn.mapTarget != nil) && (isCc || on) {
@@ -63,26 +80,71 @@ extension AppModel {
             }
             return
         }
-        let port = midiPortName(source, inputs: true, none: "")
         let r = ms.resolve(src, input: source, owners: ms.owners(port), midiContext)
-        if r.mapped {
+        if let m = r.active.first {
             midiRun.feedbackHold[src] = Date.timeIntervalSinceReferenceDate
-            let press: Bool = isCc ? msg.data2 >= 64 : on
-            for m in r.active {
-                if isCc && JamboPad().owns(port), case .button(let name) = m.target, name.hasPrefix("STEP ") {
-                    if msg.data2 == 1 {
-                        midiRun.down.remove(name)
-                        midiButtonRelease(name, cancelled: true)
-                    } else {
-                        midiButton(name, press)
-                    }
-                } else {
-                    applyMapping(m, isCc: isCc, value: msg.data2, press: press)
+            if case .button(let name) = m.target, !midiContinuous(m.target) {
+                traceMidi(port, src, msg.data2, name)
+                if (fromPad && isCc && (name.hasPrefix("STEP ") || name.hasPrefix("MUTE ") ||
+                    MidiButtons.number(name, prefix: "T") != nil)) || m.control == .momentary {
+                    if press { midiEdge(name, key: key, down: true) }
+                    return
                 }
             }
+            applyMapping(m, isCc: isCc, value: msg.data2, press: press)
+            return
+        }
+        if r.mapped { return }
+        if fromPad, ms.isOn(pad.name), let side = JamboPad.side(name: port),
+           let name = JamboPad.defaultPadTarget(src, side: side) {
+            traceMidi(port, src, msg.data2, name)
+            if press { midiEdge(name, key: key, down: true) }
             return
         }
         midiNote(msg, source: source)
+    }
+
+    private func traceMidi(_ port: String, _ src: MidiSource, _ value: Int, _ target: String) {
+        midiTrace.debug("\(port, privacy: .public) \(src.label, privacy: .public) = \(value) → \(target, privacy: .public)")
+    }
+
+    private func midiEdge(_ name: String, key: MidiButtonInput, down: Bool, cancelled: Bool = false) {
+        if down {
+            guard midiRun.heldInputs[key] == nil else { return }
+            let first = !midiRun.heldInputs.values.contains(name)
+            midiRun.heldInputs[key] = name
+            if first { midiButton(name, true) }
+        } else {
+            midiRun.heldInputs[key] = nil
+            if !midiRun.heldInputs.values.contains(name), midiRun.down.remove(name) != nil {
+                midiButtonRelease(name, cancelled: cancelled)
+            }
+        }
+    }
+
+    func releaseMidiInputs(except active: Set<Int32>) {
+        for key in midiRun.noteInputs where !active.contains(key.endpoint) {
+            midiNote(MidiMessage(kind: .noteOff, channel: key.message.ch, data1: key.message.num), source: key.endpoint)
+        }
+        for (key, name) in midiRun.heldInputs where !active.contains(key.endpoint) {
+            midiEdge(name, key: key, down: false, cancelled: true)
+        }
+    }
+
+    func resetMidiProject() {
+        releaseMidiInputs(except: [])
+        for name in midiRun.down { midiButtonRelease(name, cancelled: true) }
+        midiRun.down.removeAll()
+        midiRun.toggles.reset()
+        midiRun.pressTap.removeAll()
+        midiRun.pressShift.removeAll()
+        midiRun.pagesDown.removeAll()
+        midiRun.gesture?.cancel()
+        midiRun.gesture = nil
+        midiRun.padPage = nil
+        midiRun.padProject = []
+        midiRun.feedback.reset()
+        midiRun.feedbackHold.removeAll()
     }
 
     /// Цель с непрерывным значением: ручка или регулятор темпа.
@@ -144,7 +206,7 @@ extension AppModel {
     /// Значение на ручку — как палец: с зажатым шагом p-lock (внутри setKnob), с зажатым LFO/ENV — степень назначения.
     func midiKnob(_ s: Int, _ m: MidiMapping, _ input: MidiInput) {
         // GLOBAL — параметр своего места, что бы ни было на экране.
-        if heldSteps.isEmpty, let place = m.place, !place.matches(midiContext) {
+        if !morph && heldSteps.isEmpty, let place = m.place, !place.matches(midiContext) {
             ensureAudio()
             midiGesture("knob \(s) \(String(describing: m.src))")
             withKnobPlace(place) {

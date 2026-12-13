@@ -25,6 +25,7 @@ public enum ControllerEvent: Equatable, Sendable {
     /// Гамма — индекс в Scales.all (выбрана на контроллере).
     case octave(Int)
     case length(Int)
+    case pageLength(Int, context: UInt8)
     case scale(Int)
     /// Ответ пэда на HELLO (JAMboPAD): сторона (0 RIGHT, 1 LEFT), разъём MIDI OUT (0 OFF, 1 CLOCK, 2 ALL),
     /// сообщения пэда туда же и версия прошивки (major << 16 | minor << 8 | patch).
@@ -105,19 +106,21 @@ public struct JamboPad: MidiController {
 
     /// Снимок видимой страницы. Биты следуют экранному порядку дорожек и шагов.
     public static func projectMessage(tracks: [Track], selected: Int, sequence: Track,
-                                      page: Int, position: Int) -> [UInt8] {
+                                      page: Int, position: Int, context: UInt8? = nil) -> [UInt8] {
         let start = page * 16
         let count = min(16, tracks.count)
-        let length = sequence.pages.indices.contains(page) ? sequence.pageLen(page, from: sequence.openClip.range.lowerBound) : 0
+        let length = sequence.pages.indices.contains(page) ? max(0, min(16, sequence.length - start)) : 0
         var muted = 0
         var steps = 0
         for i in 0..<count where tracks[i].mute { muted |= 1 << i }
         for i in 0..<length where sequence.step(start + i)?.on == true { steps |= 1 << i }
         let head = position - start
-        return header + [0x13, UInt8(count), UInt8((0..<count).contains(selected) ? selected : 127),
+        var frame = header + [0x13, UInt8(count), UInt8((0..<count).contains(selected) ? selected : 127),
                          UInt8(muted & 127), UInt8((muted >> 7) & 127), UInt8(muted >> 14),
                          UInt8((0..<length).contains(head) ? head : 127), UInt8(length),
                          UInt8(steps & 127), UInt8((steps >> 7) & 127), UInt8(steps >> 14)]
+        if let context { frame.append(context) }
+        return frame
     }
 
     /// SET_MIDI_OUT: разъём MIDI OUT — 0 OFF, 1 CLOCK, 2 ALL; сообщения пэдов туда же — 0/1.
@@ -184,6 +187,9 @@ public struct JamboPad: MidiController {
         let v: Int = Int(sysex[4])
         if sysex[3] == 0x68 && sysex.count == 5 && v < 8 { return .octave(v) }
         if sysex[3] == 0x69 && sysex.count == 5 && (1...16).contains(v) { return .length(v) }
+        if sysex[3] == 0x69 && sysex.count == 6 && (1...16).contains(v) {
+            return .pageLength(v, context: sysex[5])
+        }
         if sysex[3] == JamboPad.rootEvent { return v < 12 ? .root(v) : nil }
         if sysex[3] == JamboPad.scaleEvent { return v < Scales.all.count ? .scale(v) : nil }
         return nil
@@ -193,12 +199,20 @@ public struct JamboPad: MidiController {
     /// кнопки — любые кнопки JAMbo: здесь — пример). Каналы — с нуля (канал 1 — 0). Обратная связь — на все пэды:
     /// номера и каналы у двух пэдов не пересекаются
     /// (обратная связь standard — выходы устройства).
+    /// Заводской диапазон CC. Явный маппинг всегда разрешается первым.
+    public static func defaultPadTarget(_ src: MidiSource, side: Int) -> String? {
+        let mode = src.ch - (side == sideLeft ? 10 : 13)
+        let slot = src.num - 35
+        guard src.type == .cc, (0..<3).contains(mode), (1...16).contains(slot) else { return nil }
+        return ["STEP ", "MUTE ", "T"][mode] + String(slot)
+    }
+
     static func mappings() -> [MidiMapping] {
         var out: [MidiMapping] = []
         // 16 ручек: CC 0–15, канал 1, ABSOLUTE; CC = ряд · 4 + колонка — позиция ручки.
         var s: Int = 0
         while s < 16 {
-            out.append(map(.cc, ch: 0, num: s, .knob(s), continuous: true))
+            out.append(map(.cc, ch: s % 4 < 2 ? 0 : 1, num: s, .knob(s), continuous: true))
             s += 1
         }
         var n: Int = 1

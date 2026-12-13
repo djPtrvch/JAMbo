@@ -157,15 +157,30 @@ struct PadOut: Equatable {
 }
 
 /// Ход маппингов вне интерфейса: состояния TOGGLE, нажатые MIDI-кнопки (отпускание — той же кнопке), жест энкодера.
+struct MidiButtonInput: Hashable {
+    let endpoint: Int32
+    let message: MidiSource
+}
+
+struct PadPage: Equatable {
+    let channel: Channel
+    let trackID: Int
+    let slot: Int
+    let block: Int?
+    let page: Int
+}
+
 struct MidiRuntime {
     var toggles = MidiToggles()
     var down: Set<String> = []
+    var noteInputs: Set<MidiButtonInput> = []
+    var heldInputs: [MidiButtonInput: String] = [:]
     var gesture: DispatchWorkItem? = nil
     /// Чей поворот идёт (энкодер) — другой начинает новую запись UNDO.
     var gestureKey: String = ""
     /// STEP n: момент нажатия по индексу шага (быстрое отпускание ставит или снимает триг).
     var stepDown: [String: (index: Int, at: Double)] = [:]
-    var cellDown: [String: (track: Int, slot: Int, hold: DispatchWorkItem)] = [:]
+    var cellDown: [String: (trackID: Int, slot: Int, hold: DispatchWorkItem)] = [:]
     /// PAGE n: зажатые страницы (по порядку нажатия) — диапазон играющих.
     var pagesDown: [Int] = []
     /// Последнее нажатие ручки по позиции (двойное — двойной тап).
@@ -180,6 +195,9 @@ struct MidiRuntime {
     var feedbackGen: Int = -1
     /// Контроллеры (JAMboPAD): отправленное состояние и поколение выходов при отправке.
     var padProject: [UInt8] = []
+    var padPage: PadPage? = nil
+    var padContext: UInt8 = 0
+    var scaleSent = false
     var controllerState: ControllerState? = nil
     var controllerGen: Int = -1
     /// Сторона пэда по uniqueID выхода (из ответа HELLO на входе той же сущности).

@@ -92,6 +92,10 @@ extension AppModel {
     /// держатся, пока включено; кнопки с состоянием (PLAY, MUTE, ячейки…) нажимаются, только если горят не так, как
     /// переключатель; кнопки без состояния (UNDO, OCTAVE, стрелки) — нажатие при включении.
     func midiLatch(_ name: String, _ on: Bool) {
+        if name == "MORPH" {
+            if morph != on { toggleMorph() }
+            return
+        }
         let holds: [String] = ["LFO1", "LFO2", "LFO3", "ENV", "FX", "MOD"]
         let prefixes: [String] = ["STEP ", "KEY "]
         if holds.contains(name) || prefixes.contains(where: { name.hasPrefix($0) }) {
