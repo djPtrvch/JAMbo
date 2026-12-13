@@ -397,6 +397,7 @@ extension MidiMapping {
         try c.write(min, "min")
         try c.write(max, "max")
         try c.writeOptional(input, "input")
+        try c.writeOptional(allInputs, "allInputs")
         try c.write(cond, "cond")
         try c.write(page, "page")
         try c.write(port, "port")
