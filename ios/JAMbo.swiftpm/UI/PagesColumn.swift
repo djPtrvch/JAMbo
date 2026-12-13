@@ -166,13 +166,17 @@ struct PagesColumn: View {
             p.liftY = y
             p.liftTo = min(model.seq.pages.count - 1, rowAt(y, step: step))
             if abs(y - p.y0) > 8 { p.moved = true }
-        } else if !p.plus && (p.moved || abs(y - p.y0) > 8 &&
-                  ProcessInfo.processInfo.systemUptime - p.started < Self.holdTime) {
-            let next = range(for: p, y: y, step: step)
-            // Пока рамка осталась на месте, небольшое смещение не отменяет удержание.
-            if p.moved || next.lowerBound != p.from0 || next.upperBound != p.to0 {
-                p.moved = true
-                p.range = next
+        } else if !p.plus {
+            // Пока палец в той же миниатюре, его движение не становится жестом смены диапазона.
+            // Это важно у края: небольшого смещения уже хватает, чтобы расчёт предложил другую рамку.
+            let crossesRow = rowAt(y, step: step) != rowAt(p.y0, step: step)
+            let withinHold = ProcessInfo.processInfo.systemUptime - p.started < Self.holdTime
+            if p.moved || withinHold && crossesRow && abs(y - p.y0) >= step / 2 {
+                let next = range(for: p, y: y, step: step)
+                if p.moved || next.lowerBound != p.from0 || next.upperBound != p.to0 {
+                    p.moved = true
+                    p.range = next
+                }
             }
         }
         press = p
