@@ -181,7 +181,7 @@ extension AppModel {
 
     func midiPatternLength(_ n: Int, source: Int32) {
         let copy = midiRun.lengthCopies.removeValue(forKey: source)
-        guard midiRun.lengthBlocked.remove(source) == nil else { return }
+        guard !midiRun.lengthBlocked.contains(source) else { return }
         let index = padPage.page * Params.stepsPerPage + n - 1
         beginGesture()
         if let copy, copy.page == padPage, copy.index == index, seq.step(index) == copy.copied {
