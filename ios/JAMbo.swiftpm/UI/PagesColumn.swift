@@ -3,7 +3,7 @@ import SwiftUI
 /// Миниатюры страниц (паттерны дорожки) строками, под ними «+». Белая обводка — играющие страницы,
 /// светлее — открытая в секвенсоре. Тап (через 0,3 с, если не было второго) — эта страница играет и открыта;
 /// протягивание — несколько играющих; удержание (0,45 с) — открыть страницу, не меняя играющих;
-/// двойной тап — удалить паттерн с рамкой редактирования или открыть меню другой страницы.
+/// двойной тап — удалить паттерны в белой рамке или одну страницу вне неё; свайп вбок — меню страницы.
 struct PagesColumn: View {
     let model: AppModel
     @State private var press: PagePress? = nil
@@ -140,6 +140,7 @@ struct PagesColumn: View {
         p.mode = mode
         p.plus = row == n && mode == .range
         p.double = double
+        p.x0 = event.location.x
         p.y0 = y
         p.from0 = model.seq.playFrom
         p.to0 = model.seq.playTo
@@ -150,7 +151,7 @@ struct PagesColumn: View {
     }
 
     private func recognizeHold(id: SpatialEventCollection.Event.ID, started: Double) {
-        guard var p = press, p.id == id, p.started == started, !p.moved, !p.lifting,
+        guard var p = press, p.id == id, p.started == started, !p.moved, !p.lifting, !p.menu,
               matches(p.context), model.seq.pages.indices.contains(p.row) else { return }
         p.lifting = true
         p.liftTo = p.row
@@ -162,7 +163,11 @@ struct PagesColumn: View {
     private func move(_ event: SpatialEventCollection.Event, step: CGFloat) {
         guard var p = press, p.id == event.id, !p.learn, matches(p.context) else { return }
         let y = event.location.y
-        if p.lifting {
+        if p.menu { return }
+        let dx = abs(event.location.x - p.x0)
+        if !p.moved && !p.lifting && !p.plus && dx >= 24 && dx > abs(y - p.y0) {
+            p.menu = true
+        } else if p.lifting {
             p.liftY = y
             p.liftTo = min(model.seq.pages.count - 1, rowAt(y, step: step))
             if abs(y - p.y0) > 8 { p.moved = true }
@@ -240,6 +245,12 @@ struct PagesColumn: View {
             if p.moved && p.liftTo != p.row { land(p) }
             return
         }
+        if p.menu {
+            if model.seq.pages.indices.contains(p.row) {
+                model.pageMenu = PageMenuState(page: p.row, y: CGFloat(p.row + 1) * rowStep, maxY: columnHeight)
+            }
+            return
+        }
         let elapsed = ProcessInfo.processInfo.systemUptime - p.started
         if p.moved {
             // Пока палец двигается, меняется только рамка.
@@ -275,15 +286,11 @@ struct PagesColumn: View {
         }
     }
 
-    /// Двойной тап в рамке редактирования удаляет только выделенную страницу.
+    /// Двойной тап удаляет диапазон миниатюр или одну страницу вне него.
     private func tap(_ p: PagePress) {
         let r = p.row
         if p.double {
-            if !model.spanView && model.viewPage == r && model.canDelete(r) {
-                model.pageAction(.delete, page: r)
-            } else {
-                model.pageMenu = PageMenuState(page: r, y: CGFloat(r + 1) * rowStep, maxY: columnHeight)
-            }
+            model.deletePreviewPages(r)
             return
         }
         lastTap = (r, p.context, ProcessInfo.processInfo.systemUptime)
@@ -320,10 +327,12 @@ private struct PagePress {
     var learn = false
     var double = false
     var moved = false
+    var menu = false
     var lifting = false
     var liftTo = 0
     var liftY: CGFloat = 0
     var mode: PageDragMode = .range
+    var x0: CGFloat = 0
     var y0: CGFloat = 0
     var from0 = 0
     var to0 = 0

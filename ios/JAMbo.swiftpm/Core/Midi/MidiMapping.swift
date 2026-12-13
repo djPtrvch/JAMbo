@@ -218,8 +218,11 @@ public struct MidiMapping: Codable, Equatable, Sendable {
     /// Диапазон 0–1: min — при 0, max — при 127 (min > max — инвертировано).
     public var min: Double = 0
     public var max: Double = 1
-    /// Вход, с которого слушать: nil — любой.
+    /// Вход, с которого слушать: nil — входы устройства, если не выбраны All Devices.
     public var input: Int32? = nil
+    public var allInputs: Bool? = nil
+
+    public var usesAllInputs: Bool { input == nil && allInputs == true }
     public var cond: MidiCond = .global
     public var page: MidiPage = .track
     public var port: MidiPort = .standard
@@ -247,6 +250,7 @@ public struct MidiMapping: Codable, Equatable, Sendable {
         min = c.value("min", 0)
         max = c.value("max", 1)
         input = c.optional("input")
+        allInputs = c.optional("allInputs")
         cond = c.value("cond", .global)
         page = c.value("page", .track)
         port = c.value("port", .standard)
@@ -275,7 +279,9 @@ public struct MidiMapping: Codable, Equatable, Sendable {
 
     /// Маппинги делят источник: то же устройство, тот же источник, то же условие и пересекающиеся входы.
     public func clashes(_ o: MidiMapping) -> Bool {
-        guard dev == o.dev && src == o.src && condKey == o.condKey else { return false }
+        guard src == o.src && condKey == o.condKey else { return false }
+        if usesAllInputs || o.usesAllInputs { return usesAllInputs && o.usesAllInputs }
+        guard dev == o.dev else { return false }
         if let a = input, let b = o.input { return a == b }
         // Общая раскладка пэдов допускает более точные маппинги отдельных входов.
         if dev == JamboPad().name, (input == nil) != (o.input == nil) {

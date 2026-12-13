@@ -149,6 +149,17 @@ extension Track {
         return true
     }
 
+    /// Двойной тап в превью удаляет видимый диапазон. Если он занимает все страницы, остаётся одна пустая.
+    public mutating func deletePreviewPages(_ i: Int) {
+        guard pages.indices.contains(i) else { return }
+        if pageRange(i).count < pages.count {
+            deletePages(i)
+        } else {
+            changePages { $0 = [Track.emptyPage()] }
+            length = Params.stepsPerPage
+        }
+    }
+
     public enum Nudge { case left, right, up, down }
 
     /// Стрелки меню страницы: ◀ ▶ — шаги диапазона по кругу на один шаг, ▲ ▼ — ноты на октаву

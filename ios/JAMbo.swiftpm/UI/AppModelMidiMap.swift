@@ -47,10 +47,14 @@ extension AppModel {
         let pin: String? = midiLearn.pinned
         var key: String = ""
         let input = midiLearn.mapInput
-        setMidi { s in key = s.update(t, continuous: cont, ctx, pinned: pin, input: input, change) }
-        if let input, settings.midi.mapping(for: t, ctx, pinned: key, input: input) == nil {
-            midiLearn.mapInput = nil
+        var updatedInput: Int32?
+        setMidi { s in
+            key = s.update(t, continuous: cont, ctx, pinned: pin, input: input) { m in
+                change(&m)
+                updatedInput = m.input
+            }
         }
+        midiLearn.mapInput = updatedInput
         midiLearn.pinned = key
     }
 

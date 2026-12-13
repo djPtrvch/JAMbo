@@ -65,10 +65,17 @@ extension AppModel {
             if let t = midiLearn.mapTarget ?? midiLearn.target {
                 if !press && !midiContinuous(t) { return }
                 // Тот же источник уже назначен — без записи настроек на каждое сообщение (поток CC при повороте).
-                if let had = midiMapping(t), had.src == src && had.input == source { return }
+                let current = midiMapping(t)
+                if let current, current.src == src && (current.usesAllInputs || current.input == source) { return }
                 let ctx: MidiContext = midiContext
                 let cont: Bool = midiContinuous(t)
                 let pin: String? = t == midiLearn.mapTarget ? midiLearn.pinned : nil
+                if current?.usesAllInputs == true {
+                    setMidi { s in
+                        s.update(t, continuous: cont, ctx, pinned: pin) { $0.src = src }
+                    }
+                    return
+                }
                 // Маппинг — в устройство входа (свой профиль; нет — новый, по имени входа).
                 var condition = ""
                 setMidi { s in

@@ -129,7 +129,7 @@ struct MidiMapMain: View {
         if case .press = m.target { r.append(actionLine) }
         r.append(line("Condition", MidiMapOptions.condName(m), .cond))
         r.append(AnyView(Divider().overlay(theme.line).padding(.vertical, 6)))
-        let defaultPort = m.dev == JamboPad().name ? "Both JAMboPADs" : "Device"
+        let defaultPort = m.usesAllInputs ? "All Devices" : "Device"
         r.append(line("Input port", model.midiPortName(m.input, inputs: true, none: defaultPort), .port))
         r.append(line("Feedback port", feedbackName, .feedback))
         if allPages { r.append(AnyView(applyAll)) }

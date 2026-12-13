@@ -40,17 +40,22 @@ extension MidiSettings {
         let conds: [String] = pinned.map { [$0] } ?? ctx.conds
         let maps: [MidiMapping] = mappings
         for c in conds {
-            if let m = maps.first(where: { $0.target == t && $0.condKey == c && $0.fits(ctx) && (dev == nil || $0.dev == dev) && (input == nil || $0.input == input) }) { return m }
+            let matches = maps.filter {
+                $0.target == t && $0.condKey == c && $0.fits(ctx) &&
+                    (dev == nil || $0.dev == dev) && (input == nil || $0.input == input)
+            }
+            if let m = matches.first(where: \.usesAllInputs) ?? matches.first { return m }
         }
         return nil
     }
 
     /// Маппинги источника с этого входа в самом точном действующем условии. mapped — источник назначен хоть где-то
     /// (тогда нота не играет, даже если условие сейчас не действует). Маппинг без своего входа (Input port: Device)
-    /// слушает входы своего устройства (owners — устройства, которым принадлежит вход; nil — любые).
+    /// слушает входы своего устройства. All Devices принимает тот же источник с любого входа.
     public func resolve(_ src: MidiSource, input: Int32, owners: [String]? = nil, _ ctx: MidiContext) -> (mapped: Bool, active: [MidiMapping]) {
         let all: [MidiMapping] = mappings.filter { m in
             guard m.src == src else { return false }
+            if m.usesAllInputs { return true }
             if let i = m.input { return i == input }
             return owners.map { $0.contains(m.dev) } ?? true
         }
@@ -59,7 +64,7 @@ extension MidiSettings {
             let maps: [MidiMapping] = all.filter { $0.condKey == c }
             if let exact = maps.last(where: { $0.input == input }) { return (true, [exact]) }
             // Импортированные профили могут пересекаться. Один вход вызывает одну цель.
-            if let matching = maps.last { return (true, [matching]) }
+            if let matching = maps.last(where: \.usesAllInputs) ?? maps.last { return (true, [matching]) }
         }
         return (true, [])
     }
@@ -146,7 +151,7 @@ extension MidiSettings {
         var i: Int = 0
         while i < all.count {
             let x: MidiMapping = all[i]
-            let sameInput = !perInput && input == nil || x.input == m.input
+            let sameInput = x.usesAllInputs == m.usesAllInputs && (!perInput && input == nil || x.input == m.input)
             let mine = x.target == t && (i == curIndex || (sameInput && x.condKey == m.condKey && x.place == m.place && x.dev == m.dev))
             if !mine && !x.clashes(m) { kept.append(x) }
             i += 1
@@ -190,7 +195,9 @@ extension MidiSettings {
             return place.matches(MidiContext(clipOpen: false, page: page, track: track))
         }
         let knobs = source.filter { m in
-            m.cond == .page || !source.contains { $0.cond == .page && $0.target == m.target && $0.dev == m.dev }
+            m.cond == .page || !source.contains {
+                $0.cond == .page && $0.target == m.target && $0.dev == m.dev && $0.usesAllInputs == m.usesAllInputs
+            }
         }
         var result = mappings
         for pg in MidiPage.allCases {
@@ -200,7 +207,8 @@ extension MidiSettings {
                 copy.page = pg
                 copy.place = nil
                 result.removeAll { x in
-                    (x.target == copy.target && x.condKey == copy.condKey && x.dev == copy.dev) || x.clashes(copy)
+                    (x.target == copy.target && x.condKey == copy.condKey && x.dev == copy.dev &&
+                        x.usesAllInputs == copy.usesAllInputs) || x.clashes(copy)
                 }
                 result.append(copy)
             }
@@ -220,7 +228,8 @@ extension MidiSettings {
             copy.target = .button(prefix + String(i + 1))
             copy.src.num = first + i
             result.removeAll { x in
-                (x.target == copy.target && x.condKey == copy.condKey && x.dev == copy.dev && x.input == copy.input)
+                (x.target == copy.target && x.condKey == copy.condKey && x.dev == copy.dev &&
+                    x.input == copy.input && x.usesAllInputs == copy.usesAllInputs)
                     || x.clashes(copy)
             }
             result.append(copy)

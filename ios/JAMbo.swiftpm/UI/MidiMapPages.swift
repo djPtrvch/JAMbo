@@ -110,12 +110,23 @@ struct MidiMapOptions: View {
     private func portOptions(inputs: Bool) -> [MidiOption] {
         let devices: [MidiEndpoint] = inputs ? model.midi.inputs : model.midi.outputs
         if inputs {
-            let sharedPads = m.dev == JamboPad().name
-            let label = sharedPads ? "Both JAMboPADs" : "Device"
-            var any = opt("any", label, m.input == nil) { $0.input = nil }
-            any.hint = sharedPads ? "left and right inputs" : "any input of " + m.dev
-            var out: [MidiOption] = [any]
-            for d in devices { out.append(opt("\(d.id)", d.name, m.input == d.id) { $0.input = d.id }) }
+            var all = opt("all", "All Devices", m.usesAllInputs) {
+                $0.input = nil
+                $0.allInputs = true
+            }
+            all.hint = "same channel and message"
+            var device = opt("device", "Device", m.input == nil && !m.usesAllInputs) {
+                $0.input = nil
+                $0.allInputs = nil
+            }
+            device.hint = "any input of " + m.dev
+            var out: [MidiOption] = [all, device]
+            for d in devices {
+                out.append(opt("\(d.id)", d.name, m.input == d.id) {
+                    $0.input = d.id
+                    $0.allInputs = nil
+                })
+            }
             return out
         }
         var dev = opt("def", "Device", m.port == .standard) { $0.port = .standard }

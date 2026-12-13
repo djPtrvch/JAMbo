@@ -139,6 +139,21 @@ final class EditTests: XCTestCase {
         XCTAssertEqual(t.pages.count, 1)
     }
 
+    func testDeleteFromPreviewUsesTheVisibleRange() {
+        var t = trackWith(pages: 5)
+        for p in 0..<5 { t.pages[p][0].on = true; t.pages[p][0].notes = [60 + p] }
+        t.setPlayPages(1, 3)
+        t.deletePreviewPages(4)
+        XCTAssertEqual(t.pages.map { $0[0].notes }, [[60], [61], [62], [63]])
+        XCTAssertEqual(t.playFrom...t.playTo, 1...3)
+        t.deletePreviewPages(2)
+        XCTAssertEqual(t.pages.map { $0[0].notes }, [[60]])
+        XCTAssertEqual(t.playFrom...t.playTo, 0...0)
+        t.deletePreviewPages(0)
+        XCTAssertEqual(t.pages, [Track.emptyPage()])
+        XCTAssertEqual(t.length, Params.stepsPerPage)
+    }
+
     func testNudgeAcrossPagesAndOctave() {
         var t = trackWith(pages: 2)
         t.pages[0][15].on = true

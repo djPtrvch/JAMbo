@@ -435,6 +435,15 @@ extension AppModel {
         }
     }
 
+    func deletePreviewPages(_ page: Int) {
+        guard seq.pages.indices.contains(page) else { return }
+        let removed = seq.pageRange(page)
+        let next = viewPage > removed.upperBound ? viewPage - removed.count :
+            (removed.contains(viewPage) ? removed.lowerBound : viewPage)
+        editSeq { $0.deletePreviewPages(page) }
+        viewPage = min(next, seq.pages.count - 1)
+    }
+
     func canDuplicate(_ i: Int) -> Bool {
         return seq.pages.count + seq.pageRange(i).count <= Params.maxPages
     }
