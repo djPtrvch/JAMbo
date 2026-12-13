@@ -95,7 +95,8 @@ extension AppModel {
             let index: Int = viewPages.lowerBound * 16 + n - 1
             guard seq.pages.indices.contains(index / 16), index < seq.length else { return }
             heldSteps.insert(index)
-            midiRun.stepDown[name] = (index, Date.timeIntervalSinceReferenceDate)
+            if n == 1 { midiRun.lengthBlockedContext = nil }
+            midiRun.stepDown[name] = (index, Date.timeIntervalSinceReferenceDate, padPage)
             beginGesture()
         }
     }
@@ -123,7 +124,12 @@ extension AppModel {
         if let step = midiRun.stepDown.removeValue(forKey: name) {
             let index = step.index
             let quick = Date.timeIntervalSinceReferenceDate - step.at < 0.35
-            if !cancelled && quick && heldSteps.contains(index) && !usedSteps.contains(index) { toggleStep(index) }
+            if cancelled && index % 16 == 0 && usedSteps.contains(index) {
+                midiRun.lengthBlockedContext = midiRun.padContext
+            }
+            if !cancelled && quick && step.page == padPage && heldSteps.contains(index) && !usedSteps.contains(index) {
+                toggleStep(index)
+            }
             heldSteps.remove(index)
             usedSteps.remove(index)
             endGesture()

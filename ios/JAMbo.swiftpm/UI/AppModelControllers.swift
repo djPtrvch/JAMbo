@@ -36,6 +36,10 @@ extension AppModel {
             let page = padPage
             if page != midiRun.padPage {
                 midiRun.padContext = (midiRun.padContext + 1) % 127
+                let previous = midiRun.stepDown
+                for (name, step) in previous where step.page != page {
+                    midiButtonRelease(name, cancelled: true)
+                }
                 midiRun.padPage = page
             }
             let frame = JamboPad.projectMessage(tracks: project.tracks, selected: selectedTrack,
@@ -73,6 +77,7 @@ extension AppModel {
     /// HELLO всем пэдам (если JAMboPAD включён); стороны по Bluetooth — сразу по имени.
     func helloPads() {
         midiRun.padSide = [:]
+        midiRun.padInputSide = [:]
         midiLearn.pads = [:]
         updateJacks()
         let pad = JamboPad()
@@ -104,7 +109,8 @@ extension AppModel {
             case .octave(let o): setOctave(o)
             case .length(let n): setPatternLength(lastIndex: viewPages.lowerBound * 16 + n - 1)
             case .pageLength(let n, let context):
-                guard padPage == midiRun.padPage, context == midiRun.padContext else { return }
+                guard padPage == midiRun.padPage, context == midiRun.padContext,
+                      midiRun.lengthBlockedContext != context else { return }
                 setPatternLength(lastIndex: viewPages.lowerBound * 16 + n - 1)
             case .pad: break
             }
@@ -114,6 +120,7 @@ extension AppModel {
 
     /// Ответ HELLO с входа source: выходы той же сущности CoreMIDI — пэд этой стороны.
     private func padHello(_ source: Int32, side: Int, out: PadOut) {
+        midiRun.padInputSide[source] = side
         if let ent = midi.inputs.first(where: { $0.id == source })?.entity, ent != 0 {
             for o in midi.outputs where o.entity == ent { midiRun.padSide[o.id] = side }
         }

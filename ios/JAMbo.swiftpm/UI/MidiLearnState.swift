@@ -179,7 +179,7 @@ struct MidiRuntime {
     /// Чей поворот идёт (энкодер) — другой начинает новую запись UNDO.
     var gestureKey: String = ""
     /// STEP n: момент нажатия по индексу шага (быстрое отпускание ставит или снимает триг).
-    var stepDown: [String: (index: Int, at: Double)] = [:]
+    var stepDown: [String: (index: Int, at: Double, page: PadPage)] = [:]
     var cellDown: [String: (trackID: Int, slot: Int, hold: DispatchWorkItem)] = [:]
     /// PAGE n: зажатые страницы (по порядку нажатия) — диапазон играющих.
     var pagesDown: [Int] = []
@@ -202,6 +202,8 @@ struct MidiRuntime {
     var controllerGen: Int = -1
     /// Сторона пэда по uniqueID выхода (из ответа HELLO на входе той же сущности).
     var padSide: [Int32: Int] = [:]
+    var padInputSide: [Int32: Int] = [:]
+    var lengthBlockedContext: UInt8? = nil
     /// MIDI-клок (S13e): SEND — планировщик; RECEIVE — входящий клок, шаг последней поправки фазы, игра на
     /// прошлом кадре (старт своей кнопкой — шаг 0 на ближайшем тике).
     var clockPlan = ClockPlan()

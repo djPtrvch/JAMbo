@@ -95,7 +95,7 @@ extension AppModel {
             return
         }
         if r.mapped { return }
-        if fromPad, ms.isOn(pad.name), let side = JamboPad.side(name: port),
+        if fromPad, ms.isOn(pad.name), let side = midiRun.padInputSide[source] ?? JamboPad.side(name: port),
            let name = JamboPad.defaultPadTarget(src, side: side) {
             traceMidi(port, src, msg.data2, name)
             if press { midiEdge(name, key: key, down: true) }
@@ -142,6 +142,7 @@ extension AppModel {
         midiRun.gesture?.cancel()
         midiRun.gesture = nil
         midiRun.padPage = nil
+        midiRun.lengthBlockedContext = nil
         midiRun.padProject = []
         midiRun.feedback.reset()
         midiRun.feedbackHold.removeAll()

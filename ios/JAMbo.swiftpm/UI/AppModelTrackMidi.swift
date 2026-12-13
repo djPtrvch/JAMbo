@@ -44,8 +44,11 @@ extension AppModel {
         guard msg.kind == .noteOn else { return }
         let v: Double = MidiSettings.velocity(msg.data2, sensitive: settings.velocity)
         var tracks = TrackMidi.tracks(project, source: source, channel: msg.channel, selected: selectedTrack)
+        let explicit = project.tracks.contains { track in
+            track.midi.inOn && (track.midi.inDevice == nil || track.midi.inDevice == source)
+        }
         let pad = JamboPad()
-        if tracks.isEmpty && settings.midi.isOn(pad.name) &&
+        if tracks.isEmpty && !explicit && settings.midi.isOn(pad.name) &&
             pad.owns(midiPortName(source, inputs: true, none: "")) &&
             project.tracks.indices.contains(selectedTrack) {
             tracks = [selectedTrack]
