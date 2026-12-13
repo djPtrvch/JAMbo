@@ -135,26 +135,18 @@ struct PagesColumn: View {
         p.to0 = model.seq.playTo
         press = p
         let started: Date = p.t0
-        let nearEdge: Bool = edgeDistance(y, step: step) < 0.25 * (step - 4)
         Later.run(0.45) {
-            guard var cur = press, cur.t0 == started, !cur.moved, !cur.plus, !nearEdge else { return }
+            guard var cur = press, cur.t0 == started, !cur.moved, r < n,
+                  cur.row < model.seq.pages.count else { return }
             cur.held = true
             // Страница открыта в секвенсоре и поднята: протягивание переносит её.
-            cur.lifting = cur.row < model.seq.pages.count
+            cur.lifting = true
             cur.liftTo = cur.row
             cur.liftY = cur.y0
             withAnimation(.easeOut(duration: 0.12)) { press = cur }
             model.viewPage = cur.row
             model.spanView = false
         }
-    }
-
-    /// Расстояние до ближайшей границы обводки.
-    private func edgeDistance(_ y: CGFloat, step: CGFloat) -> CGFloat {
-        let t: Track = model.seq
-        let top: CGFloat = CGFloat(t.playFrom) * step
-        let bottom: CGFloat = CGFloat(t.playTo + 1) * step - 4
-        return min(abs(y - top), abs(y - bottom))
     }
 
     private func dragMode(_ y: CGFloat, step: CGFloat) -> PageDragMode {
@@ -212,7 +204,7 @@ struct PagesColumn: View {
             return
         }
         if p.lifting {
-            land(p)
+            if p.liftTo == p.row { press = nil } else { land(p) }
             return
         }
         press = nil
