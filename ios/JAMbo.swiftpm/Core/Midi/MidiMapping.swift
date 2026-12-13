@@ -161,7 +161,22 @@ public enum MidiPort: Codable, Equatable, Sendable {
     case standard
     case none
     case device(Int32)
+    case devices([Int32])
     case controller(String)
+
+    public var explicitOutputs: [Int32] {
+        switch self {
+        case .device(let id): return [id]
+        case .devices(let ids): return ids
+        default: return []
+        }
+    }
+
+    public static func selectedOutputs(_ ids: Set<Int32>) -> MidiPort {
+        if ids.isEmpty { return .none }
+        if ids.count == 1, let id = ids.first { return .device(id) }
+        return .devices(ids.sorted())
+    }
 
     public init(from decoder: Decoder) throws {
         let (name, p) = try CaseCoding.decode(decoder)
@@ -169,6 +184,7 @@ public enum MidiPort: Codable, Equatable, Sendable {
         case "standard": self = .standard
         case "none": self = .none
         case "device": self = .device(try p.decode(Int32.self, forKey: CaseKey.payload))
+        case "devices": self = Self.selectedOutputs(Set(try p.decode([Int32].self, forKey: CaseKey.payload)))
         case "controller": self = .controller(try p.decode(String.self, forKey: CaseKey.payload))
         default: throw CaseCoding.bad(decoder)
         }
@@ -179,6 +195,10 @@ public enum MidiPort: Codable, Equatable, Sendable {
         case .standard: try CaseCoding.encode(encoder, "standard")
         case .none: try CaseCoding.encode(encoder, "none")
         case .device(let id): try CaseCoding.encode(encoder, "device", int: Int(id))
+        case .devices(let ids):
+            var c = encoder.container(keyedBy: CaseKey.self)
+            var p = c.nestedContainer(keyedBy: CaseKey.self, forKey: CaseKey("devices"))
+            try p.encode(ids, forKey: CaseKey.payload)
         case .controller(let n): try CaseCoding.encode(encoder, "controller", string: n)
         }
     }

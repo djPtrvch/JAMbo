@@ -67,7 +67,7 @@ final class ControllerTests: XCTestCase {
 
     func testMidiOutAndRoot() {
         XCTAssertEqual(JamboPad.midiOut(thru: 2, controls: true), [0x7D, 0x4A, 0x50, 0x0D, 2, 1])
-        XCTAssertEqual(JamboPad.midiOut(thru: 5, controls: false), [0x7D, 0x4A, 0x50, 0x0D, 2, 0])
+        XCTAssertEqual(JamboPad.midiOut(thru: 5, controls: false), [0x7D, 0x4A, 0x50, 0x0D, 4, 0])
         let pad = JamboPad()
         XCTAssertEqual(pad.event([0x7D, 0x4A, 0x50, 0x65, 7]), .root(7))
         // Ответ HELLO: статус, версия 1.2.3, формат 2, сторона LEFT, профиль 0, 4 профиля, MIDI OUT ALL, сообщения пэда.
@@ -94,6 +94,13 @@ final class ControllerTests: XCTestCase {
         XCTAssertTrue(pad.owns("SMC-PAD"))
         XCTAssertTrue(pad.owns("JAMboPAD L"))
         XCTAssertFalse(pad.owns("Launchpad X"))
+    }
+
+    func testDedicatedClockAndNotesModeBytes() {
+        XCTAssertEqual(JamboPad.midiOut(thru: JamboPad.notesOnly, controls: true),
+                       [0x7d, 0x4a, 0x50, 0x0d, 3, 1])
+        XCTAssertEqual(JamboPad.midiOut(thru: JamboPad.clockOnly, controls: false),
+                       [0x7d, 0x4a, 0x50, 0x0d, 4, 0])
     }
 
     func testTrackFlashesFollowProjectOrderAndMute() {

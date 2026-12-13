@@ -7,12 +7,14 @@ struct MidiOption: Identifiable {
     var hint: String = ""
     let current: Bool
     let pick: () -> Void
+    var hold: (() -> Void)? = nil
 }
 
 /// Страницы выбора окна MIDI MAP (кроме Range и Preset).
 struct MidiMapOptions: View {
     let model: AppModel
     let m: MidiMapping
+    @State private var selectedOutputs: Set<Int32>? = nil
 
     var body: some View {
         let items: [MidiOption] = options
@@ -24,12 +26,15 @@ struct MidiMapOptions: View {
         } else {
             verticalStack(alignment: .leading, spacing: 0) {
                 ForEach(items) { o in row(o) }
+                if selectedOutputs != nil {
+                    InkButton(title: "Done", height: 40) { saveOutputs() }
+                }
             }
         }
     }
 
-    private func row(_ o: MidiOption) -> some View {
-        horizontalStack(spacing: 8) {
+    @ViewBuilder private func row(_ o: MidiOption) -> some View {
+        let face = horizontalStack(spacing: 8) {
             Text(o.label).font(.system(size: 13, weight: .semibold)).foregroundStyle(o.current ? theme.accentText : theme.text)
             Spacer(minLength: 8)
             Text(o.hint).font(.system(size: 11)).foregroundStyle(theme.dim).lineLimit(1)
@@ -37,12 +42,41 @@ struct MidiMapOptions: View {
         }
         .fixedFrame(height: 40)
         .rectangularHitArea()
-        .onTapGesture { choose(o) }
+        if let hold = o.hold {
+            let press = LongPressGesture(minimumDuration: 0.5).onEnded { _ in hold() }
+            face.gesture(press.exclusively(before: TapGesture().onEnded { choose(o) }))
+        } else {
+            face.onTapGesture { choose(o) }
+        }
     }
 
     private func choose(_ o: MidiOption) {
+        let pickingMultiple = selectedOutputs != nil
         o.pick()
+        if !pickingMultiple { model.midiLearn.mapPage = .main }
+    }
+
+    private func saveOutputs() {
+        guard let ids = selectedOutputs else { return }
+        model.mapUpdate { $0.port = MidiPort.selectedOutputs(ids) }
         model.midiLearn.mapPage = .main
+    }
+
+    private func outputOption(_ id: Int32, _ name: String, hint: String = "") -> MidiOption {
+        let explicit = Set(m.port.explicitOutputs)
+        var row = MidiOption(id: String(id), label: name, hint: hint,
+                             current: (selectedOutputs ?? explicit).contains(id), pick: {
+            if var ids = selectedOutputs {
+                if !ids.insert(id).inserted { ids.remove(id) }
+                selectedOutputs = ids
+            } else {
+                model.mapUpdate { $0.port = .device(id) }
+            }
+        })
+        row.hold = {
+            if selectedOutputs == nil { selectedOutputs = explicit.union([id]) }
+        }
+        return row
     }
 
     private var options: [MidiOption] {
@@ -63,15 +97,15 @@ struct MidiMapOptions: View {
             }
         case .cond: return condOptions
         case .action: return actionOptions
-        case .port: return portOptions(inputs: true)
-        case .feedback: return portOptions(inputs: false)
+        case .port: return inputOptions
+        case .feedback: return feedbackOptions
         default: return []
         }
     }
 
     private func opt(_ id: String, _ label: String, _ current: Bool,
                      _ change: @escaping (inout MidiMapping) -> Void) -> MidiOption {
-        return MidiOption(id: id, label: label, current: current) { model.mapUpdate(change) }
+        return MidiOption(id: id, label: label, current: current, pick: { model.mapUpdate(change) })
     }
 
     /// Condition: Global, Current page (страница, показанная сейчас), Clip launcher; у ячеек и строк сетки — только Clip.
@@ -107,34 +141,42 @@ struct MidiMapOptions: View {
         return out
     }
 
-    private func portOptions(inputs: Bool) -> [MidiOption] {
-        let devices: [MidiEndpoint] = inputs ? model.midi.inputs : model.midi.outputs
-        if inputs {
-            var all = opt("all", "All Devices", m.usesAllInputs) {
-                $0.input = nil
-                $0.allInputs = true
-            }
-            all.hint = "same channel and message"
-            var device = opt("device", "Device", m.input == nil && !m.usesAllInputs) {
-                $0.input = nil
-                $0.allInputs = nil
-            }
-            device.hint = "any input of " + m.dev
-            var out: [MidiOption] = [all, device]
-            for d in devices {
-                out.append(opt("\(d.id)", d.name, m.input == d.id) {
-                    $0.input = d.id
-                    $0.allInputs = nil
-                })
-            }
-            return out
+    private var inputOptions: [MidiOption] {
+        let devices = model.midi.inputs
+        var all = opt("all", "All Devices", m.usesAllInputs) {
+            $0.input = nil
+            $0.allInputs = true
         }
-        var dev = opt("def", "Device", m.port == .standard) { $0.port = .standard }
-        dev.hint = "outputs of " + m.dev
-        var out: [MidiOption] = [dev,
-                                 opt("none", "None", m.port == .none) { $0.port = .none }]
-        for d in devices { out.append(opt("\(d.id)", d.name, m.port == .device(d.id)) { $0.port = .device(d.id) }) }
-        if case .controller(let n) = m.port { out.append(opt("controller", "All " + n, true) { _ in }) }
+        all.hint = "same channel and message"
+        var device = opt("device", "Device", m.input == nil && !m.usesAllInputs) {
+            $0.input = nil
+            $0.allInputs = nil
+        }
+        device.hint = "any input of " + m.dev
+        var out: [MidiOption] = [all, device]
+        for d in devices {
+            out.append(opt("\(d.id)", d.name, m.input == d.id) {
+                $0.input = d.id
+                $0.allInputs = nil
+            })
+        }
+        return out
+    }
+
+    private var feedbackOptions: [MidiOption] {
+        let devices = model.midi.outputs
+        var out: [MidiOption] = []
+        if selectedOutputs == nil {
+            var dev = opt("def", "Device", m.port == .standard) { $0.port = .standard }
+            dev.hint = "outputs of " + m.dev
+            out = [dev, opt("none", "None", m.port == .none) { $0.port = .none }]
+            if case .controller(let n) = m.port { out.append(opt("controller", "All " + n, true) { _ in }) }
+        }
+        for d in devices { out.append(outputOption(d.id, d.name)) }
+        let connected = Set(devices.map(\.id))
+        for id in m.port.explicitOutputs where !connected.contains(id) {
+            out.append(outputOption(id, "MIDI output \(id)", hint: "Disconnected"))
+        }
         return out
     }
 

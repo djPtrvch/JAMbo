@@ -54,6 +54,9 @@ extension MidiSettings {
             return outputs.filter { d.owns($0.name) }.map { $0.id }
         case .none: return []
         case .device(let id): return [id]
+        case .devices(let ids):
+            let chosen = Set(ids)
+            return outputs.compactMap { chosen.contains($0.id) ? $0.id : nil }
         case .controller(let n):
             guard let c = Controllers.named(n) else { return [] }
             return outputs.filter { c.owns($0.name) }.map { $0.id }

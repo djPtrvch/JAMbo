@@ -182,6 +182,7 @@ struct MidiMapMain: View {
         case .standard: return "Device"
         case .none: return "None"
         case .device(let id): return model.midiPortName(id, inputs: false, none: "None")
+        case .devices(let ids): return "\(ids.count) outputs"
         case .controller(let n): return "All " + n
         }
     }

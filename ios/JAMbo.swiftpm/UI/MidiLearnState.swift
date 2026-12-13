@@ -147,7 +147,7 @@ final class MidiLearnState {
     @ObservationIgnored var lastTap: (target: MidiTarget, at: Double)? = nil
 }
 
-/// Разъём MIDI OUT пэда JAMboPAD: что идёт с USB на 3,5 мм (0 OFF, 1 CLOCK, 2 ALL) и сообщения пэда туда же.
+/// Режим 3,5 мм MIDI OUT и передача собственных сообщений пэда.
 struct PadOut: Equatable {
     var thru: Int
     var controls: Bool

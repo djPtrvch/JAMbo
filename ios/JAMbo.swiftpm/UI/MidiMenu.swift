@@ -242,7 +242,7 @@ enum JamboPadSection {
         if waiting > 0 { rows.append(.note("Pads not identified yet: \(waiting) (no reply to HELLO).")) }
         let old: Bool = model.midiLearn.pads.values.contains { !$0.jack }
         if old { rows.append(.note("Update the pad firmware to use its MIDI OUT jack for track notes.")) }
-        rows.append(.note("MIDI OUT: what each pad passes from JAMbo to its 3.5 mm jack — CLOCK: clock, start and stop; ALL: everything JAMbo sends to that pad, light feedback included. Track notes: pick JAMboPAD L or R · MIDI OUT as the track’s MIDI OUT device — they reach the jack in any mode. PAD MESSAGES: the pad’s own notes and CC go to the jack too. Each pad keeps its setting. Scale, key note and keyboard octave are sent to the pads automatically (over USB); a key note or scale picked on a pad changes ROOT or SCALE. The mappings follow the pads’ default layout; change them to match yours, the arrow (swipe left in DEVICES) restores them."))
+        rows.append(.note("NOTES: select the pad’s MIDI OUT as the track output. CLOCK ONLY: send clock and transport from SYNC to the pad. Both use the same fixed TRS wiring. DIRECT, CLOCK + DIRECT and ALL retain the earlier routing options."))
         return rows
     }
 
@@ -252,14 +252,20 @@ enum JamboPadSection {
         let name: String = side == JamboPad.sideLeft ? "LEFT" : "RIGHT"
         let on: Bool = !m.padOutputs(side).isEmpty
         let cur: PadOut? = m.midiLearn.pads[side]
-        let titles: [String] = ["OFF", "CLOCK", "ALL"]
-        var thru: [MenuChoice] = []
-        for k in 0..<titles.count {
-            thru.append(MenuChoice(title: titles[k], enabled: on, current: on && cur?.thru == k) { m.setPadMidiOut(side, thru: k) })
+        let exclusive = (cur?.version ?? 0) >= JamboPad.exclusiveMidiOutVersion
+        let routes: [(Int, String)] = exclusive ?
+            [(JamboPad.notesOnly, "NOTES"), (JamboPad.clockOnly, "CLOCK ONLY"),
+             (0, "DIRECT"), (1, "CLOCK + DIRECT"), (2, "ALL")] :
+            [(0, "OFF"), (1, "CLOCK"), (2, "ALL")]
+        let thru: [MenuChoice] = routes.map { mode, title in
+            MenuChoice(title: title, enabled: on, current: on && cur?.thru == mode) {
+                m.setPadMidiOut(side, thru: mode)
+            }
         }
         var rows: [FormRow] = [.label(name + " PAD MIDI OUT" + (on ? "" : " — NOT CONNECTED")), .choices(thru)]
-        if on {
-            rows.append(.toggle(name + " PAD MESSAGES TO MIDI OUT", cur?.controls ?? false) { m.setPadMidiOut(side, controls: $0) })
+        if on && cur?.thru != JamboPad.clockOnly {
+            let label = cur?.thru == JamboPad.notesOnly ? " PAD NOTES TO MIDI OUT" : " PAD MESSAGES TO MIDI OUT"
+            rows.append(.toggle(name + label, cur?.controls ?? false) { m.setPadMidiOut(side, controls: $0) })
         }
         return rows
     }

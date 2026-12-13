@@ -26,6 +26,19 @@ final class MidiFeedbackTests: XCTestCase {
     }
 
     /// Порт: Device — выходы устройства маппинга, None — нет, свой — свой, контроллер — все его выходы.
+    func testMultipleFeedbackOutputsPersistAndOnlyConnectedChoicesReceive() throws {
+        var mapping = MidiMapping(src: MidiSource(type: .cc, ch: 1, num: 23),
+                                  target: .button("PLAY"), continuous: false)
+        mapping.port = MidiPort.selectedOutputs([3, 5, 7])
+        let restored = try JSONDecoder().decode(MidiMapping.self, from: JSONEncoder().encode(mapping))
+        XCTAssertEqual(restored.port, .devices([3, 5, 7]))
+        let settings = MidiSettings()
+        XCTAssertEqual(settings.feedbackDests(restored, outputs: [(3, "Left"), (9, "Network"), (7, "Right")]), [3, 7])
+        XCTAssertEqual(settings.feedbackDests(restored, outputs: [(7, "Right"), (5, "Synth"), (9, "Network")]), [7, 5])
+        XCTAssertEqual(MidiPort.selectedOutputs([]), .none)
+        XCTAssertEqual(MidiPort.selectedOutputs([3]), .device(3))
+    }
+
     func testDest() {
         var s = MidiSettings()
         _ = s.addPort("Synth")

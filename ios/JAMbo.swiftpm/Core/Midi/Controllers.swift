@@ -74,6 +74,9 @@ public struct JamboPad: MidiController {
     public static let dinOut: UInt8 = 0x11
     public static let dinOutVersion: Int = 0x000700
     public static let trackFlashVersion: Int = 0x000904
+    public static let exclusiveMidiOutVersion: Int = 0x000905
+    public static let notesOnly = 3
+    public static let clockOnly = 4
     public static let reply: UInt8 = 0x40
     public static let sideRight = 0
     public static let sideLeft = 1
@@ -134,7 +137,7 @@ public struct JamboPad: MidiController {
 
     /// SET_MIDI_OUT: разъём MIDI OUT — 0 OFF, 1 CLOCK, 2 ALL; сообщения пэдов туда же — 0/1.
     public static func midiOut(thru: Int, controls: Bool) -> [UInt8] {
-        let t: Int = min(2, max(0, thru))
+        let t: Int = min(clockOnly, max(0, thru))
         return header + [setMidiOut, UInt8(t), controls ? 1 : 0]
     }
 
