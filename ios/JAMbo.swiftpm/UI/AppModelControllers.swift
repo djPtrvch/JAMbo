@@ -46,9 +46,12 @@ extension AppModel {
             }
             let frame = JamboPad.projectMessage(tracks: project.tracks, selected: selectedTrack,
                 sequence: seq, page: page.page, position: playing ? rawOpenPlayPos : -1)
-            if fresh || frame != midiRun.padProject {
-                sendPadProject(frame)
+            let flashes = JamboPad.trackFlashBytes(tracks: project.tracks, flashes: live.flashing)
+            let projectChanged = fresh || frame != midiRun.padProject
+            if projectChanged || flashes != midiRun.padTrackFlashes {
+                sendPadProject(frame, flashes: flashes, projectChanged: projectChanged)
                 midiRun.padProject = frame
+                midiRun.padTrackFlashes = flashes
             }
         } else {
             midiRun.padProject = []
@@ -68,10 +71,14 @@ extension AppModel {
         }
     }
 
-    private func sendPadProject(_ frame: [UInt8]) {
+    private func sendPadProject(_ frame: [UInt8], flashes: [UInt8], projectChanged: Bool) {
         for output in midi.outputs where JamboPad().owns(output.name) || midiRun.padSide[output.id] != nil {
             let version = midiRun.padSide[output.id].flatMap { midiLearn.pads[$0]?.version } ?? 0
-            let bytes = version >= 0x000900 ? frame + [midiRun.padContext] : frame
+            let supportsFlash = version >= JamboPad.trackFlashVersion
+            guard projectChanged || supportsFlash else { continue }
+            var bytes = frame
+            if version >= 0x000900 { bytes.append(midiRun.padContext) }
+            if supportsFlash { bytes += flashes }
             midi.sendSysEx(bytes, to: [output.id])
         }
     }

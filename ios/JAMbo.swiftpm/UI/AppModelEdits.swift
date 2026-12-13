@@ -428,14 +428,11 @@ extension AppModel {
         case .paste:
             if let clip = pageClipboard { editSeq { t in t.pastePages(i, clip) } }
         case .clear: editSeq { t in t.clearPages(i) }
-        case .delete:
-            // DELETE — только эта страница, и в белой обводке (решение пользователя).
-            editSeq { t in _ = t.deletePages(i, single: true) }
-            viewPage = min(viewPage, seq.pages.count - 1)
+        case .delete: deletePreviewPages(i)
         }
     }
 
-    func deletePreviewPages(_ page: Int) {
+    private func deletePreviewPages(_ page: Int) {
         guard seq.pages.indices.contains(page) else { return }
         let removed = seq.pageRange(page)
         let next = viewPage > removed.upperBound ? viewPage - removed.count :
@@ -448,7 +445,4 @@ extension AppModel {
         return seq.pages.count + seq.pageRange(i).count <= Params.maxPages
     }
 
-    func canDelete(_ i: Int) -> Bool {
-        return seq.pages.count > 1
-    }
 }

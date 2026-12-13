@@ -83,6 +83,8 @@ final class ControllerTests: XCTestCase {
         XCTAssertEqual(JamboPad.helloSysEx, [0x7D, 0x4A, 0x50, 0x01])
         XCTAssertEqual(JamboPad.side(name: "JAMboPAD L"), 1)
         XCTAssertEqual(JamboPad.side(name: "JAMboPAD R"), 0)
+        XCTAssertEqual(JamboPad.side(name: "JAMboPAD LEFT Bluetooth"), JamboPad.sideLeft)
+        XCTAssertEqual(JamboPad.side(name: "JAMboPAD RIGHT Bluetooth"), JamboPad.sideRight)
         XCTAssertNil(JamboPad.side(name: "SMC-PAD"))
         XCTAssertNil(pad.event([0x7D, 0x4A, 0x50, 0x65, 12]))
         XCTAssertNil(pad.event([0x7D, 0x4A, 0x50, 0x4D, 0]))
@@ -92,6 +94,16 @@ final class ControllerTests: XCTestCase {
         XCTAssertTrue(pad.owns("SMC-PAD"))
         XCTAssertTrue(pad.owns("JAMboPAD L"))
         XCTAssertFalse(pad.owns("Launchpad X"))
+    }
+
+    func testTrackFlashesFollowProjectOrderAndMute() {
+        var tracks = (0..<16).map { Track(index: $0) }
+        tracks[1].mute = true
+        var flashes = [Bool](repeating: false, count: 16)
+        for index in [0, 1, 6, 7, 14, 15] { flashes[index] = true }
+        XCTAssertEqual(JamboPad.trackFlashBytes(tracks: tracks, flashes: flashes), [65, 1, 3])
+        XCTAssertEqual(JamboPad.trackFlashBytes(tracks: Array(tracks.prefix(7)), flashes: flashes), [65, 0, 0])
+        XCTAssertEqual(JamboPad.trackFlashBytes(tracks: tracks, flashes: []), [0, 0, 0])
     }
 
     func testPadCCsAndLengthContext() {

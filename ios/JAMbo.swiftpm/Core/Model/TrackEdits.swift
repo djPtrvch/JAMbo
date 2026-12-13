@@ -149,7 +149,7 @@ extension Track {
         return true
     }
 
-    /// Двойной тап в превью удаляет видимый диапазон. Если он занимает все страницы, остаётся одна пустая.
+    /// DELETE в меню превью удаляет диапазон внутри рамки. Если он занимает все страницы, остаётся одна пустая.
     public mutating func deletePreviewPages(_ i: Int) {
         guard pages.indices.contains(i) else { return }
         if pageRange(i).count < pages.count {

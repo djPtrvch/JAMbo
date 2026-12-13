@@ -227,6 +227,7 @@ struct MidiRuntime {
     var feedbackGen: Int = -1
     /// Контроллеры (JAMboPAD): отправленное состояние и поколение выходов при отправке.
     var padProject: [UInt8] = []
+    var padTrackFlashes: [UInt8] = []
     var padPage: PadPage? = nil
     var padContext: UInt8 = 0
     var scaleSent = false

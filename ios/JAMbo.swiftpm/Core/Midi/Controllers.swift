@@ -73,6 +73,7 @@ public struct JamboPad: MidiController {
     /// DIN_OUT (прошивка 0.7.0+): упакованные байты MIDI — сразу в разъём пэда, при любом режиме MIDI OUT.
     public static let dinOut: UInt8 = 0x11
     public static let dinOutVersion: Int = 0x000700
+    public static let trackFlashVersion: Int = 0x000904
     public static let reply: UInt8 = 0x40
     public static let sideRight = 0
     public static let sideLeft = 1
@@ -123,6 +124,14 @@ public struct JamboPad: MidiController {
         return frame
     }
 
+    /// Дополнение снимка после контекста страницы: текущая фаза вспышек дорожек, без погашенных дорожек.
+    public static func trackFlashBytes(tracks: [Track], flashes: [Bool]) -> [UInt8] {
+        let count = min(16, tracks.count, flashes.count)
+        var mask = 0
+        for index in 0..<count where flashes[index] && !tracks[index].mute { mask |= 1 << index }
+        return [UInt8(mask & 127), UInt8((mask >> 7) & 127), UInt8(mask >> 14)]
+    }
+
     /// SET_MIDI_OUT: разъём MIDI OUT — 0 OFF, 1 CLOCK, 2 ALL; сообщения пэдов туда же — 0/1.
     public static func midiOut(thru: Int, controls: Bool) -> [UInt8] {
         let t: Int = min(2, max(0, thru))
@@ -170,8 +179,13 @@ public struct JamboPad: MidiController {
 
     /// Сторона пэда по имени (Bluetooth: «JAMboPAD L», «JAMboPAD R»); по USB имя одно — nil (сторона из HELLO).
     public static func side(name: String) -> Int? {
-        if name.hasSuffix(" L") || name.hasSuffix(" LEFT") { return sideLeft }
-        if name.hasSuffix(" R") || name.hasSuffix(" RIGHT") { return sideRight }
+        let words = name.uppercased().split(separator: " ")
+        guard let brand = words.firstIndex(of: "JAMBOPAD"), brand + 1 < words.count else { return nil }
+        switch words[brand + 1] {
+        case "L", "LEFT": return sideLeft
+        case "R", "RIGHT": return sideRight
+        default: break
+        }
         return nil
     }
 

@@ -3,7 +3,7 @@ import SwiftUI
 /// Миниатюры страниц (паттерны дорожки) строками, под ними «+». Белая обводка — играющие страницы,
 /// светлее — открытая в секвенсоре. Тап (через 0,3 с, если не было второго) — эта страница играет и открыта;
 /// протягивание — несколько играющих; удержание (0,45 с) — открыть страницу, не меняя играющих;
-/// двойной тап — удалить паттерны в белой рамке или одну страницу вне неё; свайп вбок — меню страницы.
+/// двойной тап — меню страницы.
 struct PagesColumn: View {
     let model: AppModel
     @State private var press: PagePress? = nil
@@ -140,7 +140,6 @@ struct PagesColumn: View {
         p.mode = mode
         p.plus = row == n && mode == .range
         p.double = double
-        p.x0 = event.location.x
         p.y0 = y
         p.from0 = model.seq.playFrom
         p.to0 = model.seq.playTo
@@ -151,7 +150,7 @@ struct PagesColumn: View {
     }
 
     private func recognizeHold(id: SpatialEventCollection.Event.ID, started: Double) {
-        guard var p = press, p.id == id, p.started == started, !p.moved, !p.lifting, !p.menu,
+        guard var p = press, p.id == id, p.started == started, !p.moved, !p.lifting,
               matches(p.context), model.seq.pages.indices.contains(p.row) else { return }
         p.lifting = true
         p.liftTo = p.row
@@ -163,11 +162,7 @@ struct PagesColumn: View {
     private func move(_ event: SpatialEventCollection.Event, step: CGFloat) {
         guard var p = press, p.id == event.id, !p.learn, matches(p.context) else { return }
         let y = event.location.y
-        if p.menu { return }
-        let dx = abs(event.location.x - p.x0)
-        if !p.moved && !p.lifting && !p.plus && dx >= 24 && dx > abs(y - p.y0) {
-            p.menu = true
-        } else if p.lifting {
+        if p.lifting {
             p.liftY = y
             p.liftTo = min(model.seq.pages.count - 1, rowAt(y, step: step))
             if abs(y - p.y0) > 8 { p.moved = true }
@@ -245,12 +240,6 @@ struct PagesColumn: View {
             if p.moved && p.liftTo != p.row { land(p) }
             return
         }
-        if p.menu {
-            if model.seq.pages.indices.contains(p.row) {
-                model.pageMenu = PageMenuState(page: p.row, y: CGFloat(p.row + 1) * rowStep, maxY: columnHeight)
-            }
-            return
-        }
         let elapsed = ProcessInfo.processInfo.systemUptime - p.started
         if p.moved {
             // Пока палец двигается, меняется только рамка.
@@ -286,11 +275,11 @@ struct PagesColumn: View {
         }
     }
 
-    /// Двойной тап удаляет диапазон миниатюр или одну страницу вне него.
+    /// Двойной тап открывает меню страницы, не меняя играющие страницы.
     private func tap(_ p: PagePress) {
         let r = p.row
         if p.double {
-            model.deletePreviewPages(r)
+            model.pageMenu = PageMenuState(page: r, y: CGFloat(r + 1) * rowStep, maxY: columnHeight)
             return
         }
         lastTap = (r, p.context, ProcessInfo.processInfo.systemUptime)
@@ -327,12 +316,10 @@ private struct PagePress {
     var learn = false
     var double = false
     var moved = false
-    var menu = false
     var lifting = false
     var liftTo = 0
     var liftY: CGFloat = 0
     var mode: PageDragMode = .range
-    var x0: CGFloat = 0
     var y0: CGFloat = 0
     var from0 = 0
     var to0 = 0
@@ -434,8 +421,7 @@ struct PlusThumb: View {
 }
 
 /// Меню страницы: duplicate, copy, paste, clear, delete, SPEED (стрелки ◀ ▶ ▲ ▼ — над миниатюрами, PageArrows).
-/// Действуют на все играющие страницы, если страница в белой обводке, иначе только на неё; delete — всегда только на
-/// неё (и в обводке).
+/// Действуют на диапазон внутри белой рамки или на одну страницу вне неё.
 struct PageMenu: View {
     /// Ширина — по белой обводке миниатюр вместе с её линией (колонка и по 4 px с каждой стороны), скругление 9 —
     /// обводка под меню не видна.
@@ -454,7 +440,7 @@ struct PageMenu: View {
             item("copy", .copy, enabled: true)
             item("paste", .paste, enabled: model.pageClipboard != nil)
             item("clear", .clear, enabled: true)
-            item("delete", .delete, enabled: model.canDelete(page), red: true)
+            item("delete", .delete, enabled: model.seq.pages.indices.contains(page), red: true)
             if model.channel == .track { speed }
         }
         .padding(8)
