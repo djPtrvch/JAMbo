@@ -116,7 +116,7 @@ public struct ProjectSession: Sendable {
 
 // Действия меню PROJECTS (S9c). Запись — сразу на диск; список перечитывает вызывающий.
 extension ProjectSession {
-    /// Длина имени проекта (CLAUDE.md: проекты — 24 знака).
+    /// Длина имени проекта (docs/ai/patterns-projects.md).
     public static let nameLimit = 24
 
     /// Имя из поля ввода: без пробелов по краям, не длиннее 24.

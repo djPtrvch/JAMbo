@@ -1,5 +1,5 @@
 # JAMbo
-Groovebox для iPad — веб-прототип (TypeScript + Vite). Описание и план — в `CLAUDE.md`.
+JAMbo — groovebox для iPad. Нативное приложение Swift Playgrounds находится в [ios/JAMbo.swiftpm](ios/JAMbo.swiftpm). Правила проекта — в [AGENTS.md](AGENTS.md), состояние разработки — в [HANDOFF.md](HANDOFF.md). Ниже — сведения о замороженном веб-прототипе (TypeScript + Vite).
 
 ## Запуск
 ```

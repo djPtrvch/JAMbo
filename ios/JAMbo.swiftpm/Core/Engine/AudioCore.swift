@@ -1,7 +1,7 @@
 import Foundation
 
 /// Весь звук приложения: один render на блок, вызывается из колбэка AVAudioSourceNode (Audio/AudioHost.swift).
-/// В render — только то, что разрешено правилами колбэка (ios/CLAUDE.md): без выделений, блокировок, ARC и print.
+/// В render — только то, что разрешено правилами колбэка (docs/TECHNICAL.md): без выделений, блокировок, ARC и print.
 public final class AudioCore: @unchecked Sendable {
     /// Частота ядра: всегда 48 кГц (системный микшер приводит к частоте устройства).
     public static let sampleRate: Double = 48000

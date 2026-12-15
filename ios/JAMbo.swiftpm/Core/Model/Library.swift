@@ -77,7 +77,7 @@ public struct LibNode: Codable, Equatable, Sendable {
 public struct Library: Codable, Equatable, Sendable {
     public static let root = "root"
     public static let recordings = "recordings"
-    /// Длина имён в библиотеке (CLAUDE.md: 40 знаков).
+    /// Длина имён в библиотеке (docs/ai/sound-sampler.md).
     public static let nameLimit = 40
 
     public var nodes: [LibNode] = []
