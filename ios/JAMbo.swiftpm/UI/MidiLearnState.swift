@@ -189,6 +189,19 @@ struct MidiStepPress {
     var consumed = false
 }
 
+struct MidiPreviewRange: Equatable {
+    let context: PagePreviewContext
+    let range: ClosedRange<Int>
+}
+
+struct MidiPageTap {
+    let row: Int
+    let selection: MidiPreviewRange?
+    let context: PagePreviewContext
+    let count: Int
+    let at: Double
+}
+
 struct MidiPagePress {
     let context: PagePreviewContext
     let at: Double
@@ -197,6 +210,7 @@ struct MidiPagePress {
 
 struct MidiStepCopy {
     let index: Int
+    let tapIndex: Int
     let page: PadPage
     let old: Step
     let copied: Step
@@ -222,6 +236,8 @@ struct MidiRuntime {
     var lengthCopies: [Int32: MidiStepCopy] = [:]
     var cellDown: [String: (trackID: Int, slot: Int, hold: DispatchWorkItem)] = [:]
     var pagesDown: [Int: MidiPagePress] = [:]
+    var pageTap: MidiPageTap? = nil
+    var chordHold: DispatchWorkItem? = nil
     /// Последнее нажатие ручки по позиции (двойное — двойной тап).
     var pressTap: [Int: Double] = [:]
     /// Нажатия ручек с SHIFT (режим TOUCH, 18.11): отпустили без поворота — SHIFT + тап; держат 1 с — значение по
@@ -236,6 +252,8 @@ struct MidiRuntime {
     /// Контроллеры (JAMboPAD): отправленное состояние и поколение выходов при отправке.
     var padProject: [UInt8] = []
     var padTrackFlashes: [UInt8] = []
+    var padSoloFrame: [UInt8] = []
+    var padMuteInputs: Set<Int32> = []
     var padPage: PadPage? = nil
     var padContext: UInt8 = 0
     var scaleSent = false

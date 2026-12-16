@@ -300,10 +300,14 @@ struct PagePreviewContext: Equatable {
     let block: Int?
 
     init(_ page: PadPage) {
-        channel = page.channel
-        trackID = page.trackID
-        slot = page.slot
-        block = page.block
+        self.init(channel: page.channel, trackID: page.trackID, slot: page.slot, block: page.block)
+    }
+
+    init(channel: Channel, trackID: Int, slot: Int, block: Int?) {
+        self.channel = channel
+        self.trackID = trackID
+        self.slot = slot
+        self.block = block
     }
 }
 
@@ -351,7 +355,7 @@ struct PageThumb: View {
             .padding(4)
             .background(current ? theme.panel2 : theme.panel, in: RoundedRectangle(cornerRadius: 6))
             .overlay {
-                if current && !model.spanView {
+                if current && (!model.spanView || model.midiPreviewRange != nil) {
                     RoundedRectangle(cornerRadius: 6).strokeBorder(theme.text, lineWidth: 1)
                 }
             }

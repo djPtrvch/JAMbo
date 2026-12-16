@@ -14,6 +14,8 @@ extension AppModel {
         return midi.outputs.filter { c.owns($0.name) }.map { $0.id }
     }
 
+    var midiMixHeld: Bool { return channel == .mix && midiRun.down.contains("MIX") }
+
     var padPage: PadPage {
         PadPage(channel: channel, trackID: track.id, slot: seq.open,
                 block: seq.editedBlock, page: viewPages.lowerBound)
@@ -32,7 +34,9 @@ extension AppModel {
             helloPads()
         }
         let pad = JamboPad()
-        if settings.midi.isOn(pad.name) {
+        let padOn = settings.midi.isOn(pad.name)
+        padSoloPanel = padOn && midiMixHeld && !midiRun.padMuteInputs.isEmpty
+        if padOn {
             let page = padPage
             if page != midiRun.padPage {
                 midiRun.padContext = (midiRun.padContext + 1) % 127
@@ -53,8 +57,20 @@ extension AppModel {
                 midiRun.padProject = frame
                 midiRun.padTrackFlashes = flashes
             }
+            let soloFrame = JamboPad.soloMessage(tracks: project.tracks, enabled: midiMixHeld)
+            if fresh || soloFrame != midiRun.padSoloFrame {
+                for output in midi.outputs {
+                    if let side = midiRun.padSide[output.id], let pad = midiLearn.pads[side],
+                       pad.version >= JamboPad.soloVersion {
+                        midi.sendSysEx(soloFrame, to: [output.id])
+                    }
+                }
+                midiRun.padSoloFrame = soloFrame
+            }
         } else {
             midiRun.padProject = []
+            midiRun.padSoloFrame = []
+            midiRun.padMuteInputs.removeAll()
             midiRun.padPage = nil
             midiRun.scaleSent = false
         }
@@ -122,6 +138,8 @@ extension AppModel {
             case .pageLength(let n, let context):
                 guard padPage == midiRun.padPage, context == midiRun.padContext else { return }
                 midiPatternLength(n, source: source)
+            case .muteMode(let active):
+                if active { midiRun.padMuteInputs.insert(source) } else { midiRun.padMuteInputs.remove(source) }
             case .pad: break
             }
             return
@@ -134,7 +152,10 @@ extension AppModel {
         if let ent = midi.inputs.first(where: { $0.id == source })?.entity, ent != 0 {
             for o in midi.outputs where o.entity == ent { midiRun.padSide[o.id] = side }
         }
-        if midiLearn.pads[side]?.version != out.version { midiRun.padProject = [] }
+        if midiLearn.pads[side]?.version != out.version {
+            midiRun.padProject = []
+            midiRun.padSoloFrame = []
+        }
         midiLearn.pads[side] = out
         updateJacks()
     }

@@ -38,7 +38,7 @@ extension AppModel {
             guard index == nil, channelHoldEnabled(target) else { return }
             if channelHolds.isEmpty { channelBeforeHold = channel == target ? .track : channel }
             channelHolds.append((target, midi))
-            mixTapAt = nil
+            _ = closeWindowOnChannelDoubleTap(target)
             select(channel: target)
         } else if let index {
             let wasLast = index == channelHolds.count - 1
@@ -47,6 +47,29 @@ extension AppModel {
             if channelHolds.isEmpty { channelBeforeHold = nil }
             if wasLast && channel == target && previous != target { select(channel: previous) }
         }
+    }
+
+    func tapChannel(_ target: Channel) {
+        if closeWindowOnChannelDoubleTap(target), channel == target { return }
+        select(channel: target)
+    }
+
+    private func closeWindowOnChannelDoubleTap(_ target: Channel) -> Bool {
+        let now = Date()
+        if let last = mixTapAt, last.channel == target, now.timeIntervalSince(last.at) < 0.35 {
+            if target == .master && masterWin != nil {
+                mixTapAt = nil
+                closeMasterWindow()
+                return true
+            }
+            if target == .mix && mixerOpen {
+                mixTapAt = nil
+                mixerOpen = false
+                return true
+            }
+        }
+        mixTapAt = (target, now)
+        return false
     }
 
     /// SAMPLER → STRETCH: таймстретч BEAT (WSOLA) или NORMAL (фазовый вокодер); новые ноты — новым алгоритмом.

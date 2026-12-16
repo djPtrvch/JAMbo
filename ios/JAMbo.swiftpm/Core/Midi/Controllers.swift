@@ -27,6 +27,7 @@ public enum ControllerEvent: Equatable, Sendable {
     case length(Int)
     case pageLength(Int, context: UInt8)
     case scale(Int)
+    case muteMode(Bool)
     /// Ответ пэда на HELLO (JAMboPAD): сторона (0 RIGHT, 1 LEFT), разъём MIDI OUT (0 OFF, 1 CLOCK, 2 ALL),
     /// сообщения пэда туда же и версия прошивки (major << 16 | minor << 8 | patch).
     case pad(side: Int, thru: Int, controls: Bool, version: Int)
@@ -75,6 +76,7 @@ public struct JamboPad: MidiController {
     public static let dinOutVersion: Int = 0x000700
     public static let trackFlashVersion: Int = 0x000904
     public static let exclusiveMidiOutVersion: Int = 0x000905
+    public static let soloVersion: Int = 0x000906
     public static let notesOnly = 3
     public static let clockOnly = 4
     public static let reply: UInt8 = 0x40
@@ -180,6 +182,14 @@ public struct JamboPad: MidiController {
     /// HELLO: пэд отвечает версией, стороной и настройкой MIDI OUT (docs/sysex.md).
     public static var helloSysEx: [UInt8] { return header + [hello] }
 
+    public static func soloMessage(tracks: [Track], enabled: Bool) -> [UInt8] {
+        var mask = 0
+        for (index, track) in tracks.prefix(16).enumerated() where track.solo {
+            mask |= 1 << index
+        }
+        return header + [0x14, enabled ? 1 : 0, UInt8(mask & 127), UInt8((mask >> 7) & 127), UInt8(mask >> 14)]
+    }
+
     /// Сторона пэда по имени (Bluetooth: «JAMboPAD L», «JAMboPAD R»); по USB имя одно — nil (сторона из HELLO).
     public static func side(name: String) -> Int? {
         let words = name.uppercased().split(separator: " ")
@@ -207,6 +217,7 @@ public struct JamboPad: MidiController {
         if sysex[3] == 0x69 && sysex.count == 6 && (1...16).contains(v) {
             return .pageLength(v, context: sysex[5])
         }
+        if sysex[3] == 0x6B && sysex.count == 5 && v < 2 { return .muteMode(v == 1) }
         if sysex[3] == JamboPad.rootEvent { return v < 12 ? .root(v) : nil }
         if sysex[3] == JamboPad.scaleEvent { return v < Scales.all.count ? .scale(v) : nil }
         return nil

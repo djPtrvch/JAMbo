@@ -101,7 +101,8 @@ extension AppModel {
                 traceMidi(port, src, msg.data2, name)
                 if (fromPad && isCc && MidiSettings.isPadButton(name)) ||
                     MidiButtons.number(name, prefix: "PAGE ") != nil || m.control == .momentary ||
-                    name == "OCTAVE ▲" || name == "OCTAVE ▼" ||
+                    name == "OCTAVE ▲" || name == "OCTAVE ▼" || name == "CHORD" ||
+                    ((name == "FX" || name == "MOD") && m.control != .latch) ||
                     MidiButtons.channel(name).map({ channelHoldEnabled($0) }) == true {
                     if press { midiEdge(name, key: key, down: true) }
                     return
@@ -173,6 +174,7 @@ extension AppModel {
     }
 
     func releaseMidiInputs(except active: Set<Int32>) {
+        midiRun.padMuteInputs.formIntersection(active)
         for key in midiRun.noteInputs where !active.contains(key.endpoint) {
             midiNote(MidiMessage(kind: .noteOff, channel: key.message.ch, data1: key.message.num), source: key.endpoint)
         }
@@ -189,12 +191,15 @@ extension AppModel {
         midiRun.pressTap.removeAll()
         midiRun.pressShift.removeAll()
         midiRun.pagesDown.removeAll()
+        midiRun.pageTap = nil
+        midiPreviewRange = nil
         midiRun.gesture?.cancel()
         midiRun.gesture = nil
         midiRun.padPage = nil
         midiRun.lengthBlocked.removeAll()
         midiRun.lengthCopies.removeAll()
         midiRun.padProject = []
+        midiRun.padSoloFrame = []
         midiRun.feedback.reset()
         midiRun.feedbackHold.removeAll()
         midiRun.assignmentPickup.removeAll()

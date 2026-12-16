@@ -114,6 +114,13 @@ extension AppModel {
             if morph != on { toggleMorph() }
             return
         }
+        if name == "FX" || name == "MOD" {
+            let page: GridPage = name == "FX" ? .fx : .mod
+            if latched(page) && !knobShift {
+                setLatchedPage(page, on)
+                return
+            }
+        }
         let holds = MidiButtons.sources + ["FX", "MOD"]
         let prefixes: [String] = ["STEP ", "KEY "]
         if holds.contains(name) || prefixes.contains(where: { name.hasPrefix($0) }) ||
@@ -147,7 +154,7 @@ extension AppModel {
         case "EQ": return eqView
         case "ROLL": return rollView
         case "METRONOME": return metronome
-        case "CHORD": return chordButtonOn
+        case "CHORD": return chordButtonOn || chordMenuOpen
         case "FX": return fxHeld
         case "MOD": return modHeld
         case "MORPH": return morph

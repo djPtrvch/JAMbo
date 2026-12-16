@@ -458,8 +458,10 @@ final class AppModel {
     @ObservationIgnored var _mixMode: Int = 0
     /// Окно микшера при MIX (16.11): открыто ли (тап по окну полос — открыть, ✕ — закрыть).
     @ObservationIgnored var _mixerOpen: Bool = false
+    @ObservationIgnored var _padSoloPanel = false
     /// Последний тап по MIX или MST (двойной — закрыть окно микшера или модуля мастера).
-    @ObservationIgnored var mixTapAt: Date? = nil
+    @ObservationIgnored var mixTapAt: (channel: Channel, at: Date)? = nil
+    @ObservationIgnored var _midiPreviewRange: MidiPreviewRange? = nil
     @ObservationIgnored var channelBeforeHold: Channel? = nil
     @ObservationIgnored var channelHolds: [(channel: Channel, midi: Bool)] = []
     /// FREQ, MASK и LOUD при MIX.
@@ -972,6 +974,11 @@ final class AppModel {
     var viewPages: ClosedRange<Int> {
         let t = seq
         let v: Int = max(0, min(viewPage, t.pages.count - 1))
+        if let edit = midiPreviewRange, edit.context == PagePreviewContext(channel: channel, trackID: track.id,
+                                                                            slot: t.open, block: t.editedBlock),
+           edit.range.lowerBound == v, edit.range.upperBound < t.pages.count {
+            return edit.range
+        }
         if spanView && t.playTo > t.playFrom && t.playTo < t.pages.count && t.playFrom <= v && v <= t.playTo {
             return t.playFrom...t.playTo
         }

@@ -4,6 +4,17 @@ import XCTest
 /// SysEx в UMP и JAMboPAD (SET_SCALE, SET_MIDI_OUT, ROOT, пресет SMC-PAD ×2).
 final class ControllerTests: XCTestCase {
     /// 5 байт — одно сообщение; 8 — начало и конец; 13 — начало, продолжение, конец; чтение собирает обратно.
+    func testPadSoloState() {
+        var tracks = (0..<16).map { Track(index: $0) }
+        tracks[1].solo = true
+        tracks[15].solo = true
+        let header = JamboPad.header
+        XCTAssertEqual(JamboPad.soloMessage(tracks: tracks, enabled: true), header + [0x14, 1, 2, 0, 2])
+        XCTAssertEqual(JamboPad().event(header + [0x6B, 1]), .muteMode(true))
+        XCTAssertEqual(JamboPad().event(header + [0x6B, 0]), .muteMode(false))
+        XCTAssertNil(JamboPad().event(header + [0x6B, 2]))
+    }
+
     func testSysExRoundTrip() {
         for len in [0, 5, 6, 8, 13] {
             let bytes: [UInt8] = (0..<len).map { UInt8($0 * 9 % 128) }

@@ -39,9 +39,16 @@ extension AppModel {
         get { access(keyPath: \._settingsTab); return _settingsTab }
         set { put(\._settingsTab, newValue, observedChanged(_settingsTab, newValue)) }
     }
+    var midiPreviewRange: MidiPreviewRange? {
+        get { access(keyPath: \._midiPreviewRange); return _midiPreviewRange }
+        set { put(\._midiPreviewRange, newValue, _midiPreviewRange != newValue) }
+    }
     var viewPage: Int {
         get { access(keyPath: \._viewPage); return _viewPage }
-        set { put(\._viewPage, newValue, observedChanged(_viewPage, newValue)) }
+        set {
+            midiPreviewRange = nil
+            put(\._viewPage, newValue, observedChanged(_viewPage, newValue))
+        }
     }
     var spanView: Bool {
         get { access(keyPath: \._spanView); return _spanView }
@@ -519,6 +526,10 @@ extension AppModel {
     var mixMode: Int {
         get { access(keyPath: \._mixMode); return _mixMode }
         set { put(\._mixMode, newValue, _mixMode != newValue) }
+    }
+    var padSoloPanel: Bool {
+        get { access(keyPath: \._padSoloPanel); return _padSoloPanel }
+        set { put(\._padSoloPanel, newValue, _padSoloPanel != newValue) }
     }
     var mixerOpen: Bool {
         get { access(keyPath: \._mixerOpen); return _mixerOpen }

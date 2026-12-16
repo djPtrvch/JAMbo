@@ -40,33 +40,12 @@ struct ChannelCell: View {
             .framed(theme.trackBg, line: selected ? theme.accent : Color.clear)
             .rectangularHitArea()
             .onTapGesture {
-                if !model.channelHoldEnabled(channel) { tap() }
+                if !model.channelHoldEnabled(channel) { model.tapChannel(channel) }
             }
             .gesture(DragGesture(minimumDistance: 0).updating($pressed) { _, state, _ in state = true },
                      isEnabled: model.channelHoldEnabled(channel) && !model.midiLearn.on)
             .onChange(of: pressed) { _, down in model.channelHold(channel, midi: false, down: down) }
             .onDisappear { model.channelHold(channel, midi: false, down: false) }
-    }
-
-    /// Тап — выбор канала; двойной тап (второй за 0,35 с) по MIX закрывает окно микшера, по MST — окно модуля мастера (16.11).
-    private func tap() {
-        let now: Date = Date()
-        let again: Bool = model.mixTapAt.map { now.timeIntervalSince($0) < 0.35 } ?? false
-        if again && model.channel == channel {
-            // Двойной тап по MST (16.11) — закрыть окно модуля мастера (SAT, COMP, CLIP, LIM).
-            if channel == .master && model.masterWin != nil {
-                model.mixTapAt = nil
-                model.closeMasterWindow()
-                return
-            }
-            if channel == .mix && model.mixerOpen {
-                model.mixTapAt = nil
-                model.mixerOpen = false
-                return
-            }
-        }
-        model.mixTapAt = channel == .track ? nil : now
-        model.select(channel: channel)
     }
 }
 

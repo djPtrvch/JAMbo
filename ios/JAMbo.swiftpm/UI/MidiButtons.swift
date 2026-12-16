@@ -122,6 +122,12 @@ extension AppModel {
             setSource(i + 1, held: false)
         }
         switch name {
+        case "CHORD":
+            if let pending = midiRun.chordHold {
+                pending.cancel()
+                midiRun.chordHold = nil
+                if !cancelled { chordTap() }
+            }
         case "FX": pageRelease(.fx)
         case "MOD": pageRelease(.mod)
         case "MORPH": morphRelease(cancelled: cancelled)
@@ -171,10 +177,21 @@ extension AppModel {
                     heldSteps.contains($0.value.index)
             }).min(by: { $0.value.at < $1.value.at }) {
                 midiRun.stepDown[source.key]?.consumed = true
-                if let old = copyStep(from: source.value.index, to: index),
-                   let endpoint = key.endpoint, endpoint == source.key.endpoint,
-                   source.value.index % Params.stepsPerPage == 0, let copied = seq.step(index) {
-                    midiRun.lengthCopies[endpoint] = MidiStepCopy(index: index, page: step.page, old: old, copied: copied)
+                let origin = source.value.index
+                let extendsNote = channel == .track && origin < index && step.at - source.value.at >= 0.35 &&
+                    seq.step(origin)?.on == true && seq.step(index)?.on == false
+                let changed = extendsNote ? origin : index
+                let old: Step?
+                if extendsNote {
+                    old = seq.step(origin)
+                    setNoteLength(origin, index - origin + 1)
+                } else {
+                    old = copyStep(from: origin, to: index)
+                }
+                if let old, let endpoint = key.endpoint, endpoint == source.key.endpoint,
+                   origin % Params.stepsPerPage == 0, let result = seq.step(changed) {
+                    midiRun.lengthCopies[endpoint] = MidiStepCopy(index: changed, tapIndex: index, page: step.page,
+                                                                 old: old, copied: result)
                 }
             } else {
                 toggleStep(index)
@@ -192,8 +209,8 @@ extension AppModel {
         guard !midiRun.lengthBlocked.contains(source) else { return }
         let index = padPage.page * Params.stepsPerPage + n - 1
         beginGesture()
-        if let copy, copy.page == padPage, copy.index == index, seq.step(index) == copy.copied {
-            restoreStep(index, copy.old)
+        if let copy, copy.page == padPage, copy.tapIndex == index, seq.step(copy.index) == copy.copied {
+            restoreStep(copy.index, copy.old)
         }
         setPatternLength(lastIndex: index)
         endGesture()
@@ -203,7 +220,7 @@ extension AppModel {
     private func midiPressFixed(_ name: String) -> Bool {
         if let target = MidiButtons.channel(name) {
             if channelHoldEnabled(target) { channelHold(target, midi: true, down: true) }
-            else { select(channel: target) }
+            else { tapChannel(target) }
             return true
         }
         if let i = MidiButtons.sources.firstIndex(of: name) {
@@ -232,7 +249,14 @@ extension AppModel {
         case "UNDO": undoTapped()
         case "REDO": redo()
         case "METRONOME": toggleMetronome()
-        case "CHORD": chordTap()
+        case "CHORD":
+            let pending = DispatchWorkItem { [weak self] in
+                guard let self, self.midiRun.chordHold != nil else { return }
+                self.midiRun.chordHold = nil
+                self.chordMenuOpen = true
+            }
+            midiRun.chordHold = pending
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: pending)
         case "OCTAVE ▲": octavePress(0)
         case "OCTAVE ▼": octavePress(1)
         case "FX": pagePress(.fx)
@@ -254,41 +278,97 @@ extension AppModel {
         return true
     }
 
-    /// PAGE n: тот же выбор для правки по удержанию и запуск по тапу, что у миниатюр.
-    private func midiPagePress(_ r: Int) {
-        guard seq.pages.indices.contains(r) else { return }
+    /// Удержание открывает страницу или диапазон для правки. Свободная кнопка принимает тап и двойной тап.
+    private func midiPagePress(_ row: Int) {
         let press = MidiPagePress(context: PagePreviewContext(padPage), at: ProcessInfo.processInfo.systemUptime)
-        midiRun.pagesDown[r] = press
+        midiRun.pagesDown[row] = press
+        guard seq.pages.indices.contains(row) else { return }
         Later.run(PagePreviewContext.holdTime) { [weak self] in
-            guard let self, self.midiRun.pagesDown[r]?.at == press.at,
-                  self.midiRun.pagesDown[r]?.held == false else { return }
-            self.midiRun.pagesDown[r]?.held = true
-            self.editPreviewPage(r, context: press.context)
+            guard let self, self.midiRun.pagesDown[row]?.at == press.at,
+                  self.midiRun.pagesDown[row]?.held == false else { return }
+            self.holdMidiPreview(row, context: press.context)
         }
     }
 
-    private func midiPageRelease(_ r: Int, cancelled: Bool) {
-        guard let press = midiRun.pagesDown.removeValue(forKey: r), !cancelled, !press.held,
+    private func holdMidiPreview(_ row: Int, context: PagePreviewContext) {
+        guard context == PagePreviewContext(padPage), seq.pages.indices.contains(row) else { return }
+        midiRun.pagesDown[row]?.held = true
+        let rows = heldMidiPreview(context)
+        let range = (rows.min() ?? row)...(rows.max() ?? row)
+        editPreviewPage(range.lowerBound, context: context)
+        if range.count > 1 { midiPreviewRange = MidiPreviewRange(context: context, range: range) }
+    }
+
+    private func heldMidiPreview(_ context: PagePreviewContext) -> [Int] {
+        midiRun.pagesDown.compactMap { row, press in
+            press.context == context && press.held && seq.pages.indices.contains(row) ? row : nil
+        }
+    }
+
+    private func midiPageRelease(_ row: Int, cancelled: Bool) {
+        guard let press = midiRun.pagesDown.removeValue(forKey: row), !cancelled, !press.held,
               press.context == PagePreviewContext(padPage) else { return }
         let now = ProcessInfo.processInfo.systemUptime
-        if now - press.at >= PagePreviewContext.holdTime {
-            editPreviewPage(r, context: press.context)
+        let count = seq.pages.count
+        if row >= count {
+            guard now - press.at < PagePreviewContext.holdTime else { return }
+            midiEmptyPageTap(row, context: press.context, count: count, at: now)
             return
         }
-        let peers = midiRun.pagesDown.filter { _, peer in
-            peer.context == press.context && !peer.held && now - peer.at < PagePreviewContext.holdTime
+        if now - press.at >= PagePreviewContext.holdTime {
+            editPreviewPage(row, context: press.context)
+            return
         }
-        for row in peers.keys { midiRun.pagesDown[row]?.held = true }
-        let first = min(r, peers.keys.min() ?? r)
-        let last = max(r, peers.keys.max() ?? r)
-        playPreviewPages(first, last, context: press.context)
+        if !heldMidiPreview(press.context).isEmpty { return }
+        let peers = midiRun.pagesDown.filter { other, peer in
+            other < count && peer.context == press.context && !peer.held && now - peer.at < PagePreviewContext.holdTime
+        }
+        for other in peers.keys { midiRun.pagesDown[other]?.held = true }
+        playPreviewPages(min(row, peers.keys.min() ?? row), max(row, peers.keys.max() ?? row), context: press.context)
+    }
+
+    private func midiEmptyPageTap(_ row: Int, context: PagePreviewContext, count: Int, at: Double) {
+        guard count < Params.maxPages else { return }
+        let rows = midiRun.pagesDown.keys.filter { other in
+            other < count && midiRun.pagesDown[other]?.context == context
+        }
+        for other in rows { midiRun.pagesDown[other]?.held = true }
+        let selection = rows.min().flatMap { lower in
+            rows.max().map { MidiPreviewRange(context: context, range: lower...$0) }
+        }
+        if let previous = midiRun.pageTap, previous.row == row, previous.context == context,
+           previous.count == count, at - previous.at < 0.3 {
+            midiRun.pageTap = nil
+            guard let range = previous.selection?.range, range.upperBound < count,
+                  count + range.count <= Params.maxPages else { return }
+            editSeq { t in
+                let copy = Array(t.pages[range])
+                if t.endsShortOnLastPage {
+                    t.appendSteps(copy.flatMap { $0 })
+                } else {
+                    t.changePages { $0.append(contentsOf: copy) }
+                }
+            }
+            viewPage = count
+            spanView = false
+            return
+        }
+        midiRun.pageTap = MidiPageTap(row: row, selection: selection, context: context, count: count, at: at)
+        Later.run(0.3) { [weak self] in
+            guard let self, self.midiRun.pageTap?.at == at else { return }
+            self.midiRun.pageTap = nil
+            if context == PagePreviewContext(self.padPage) && self.seq.pages.count == count {
+                self.addPage()
+                self.spanView = false
+            }
+        }
     }
 
     /// MUTE n, SOLO n, ARM n (кнопки M, S, ● в MIX; работают и вне MIX).
     private func midiPressTrackButton(_ name: String) -> Bool {
         let tracks: Int = project.tracks.count
         if let n = MidiButtons.number(name, prefix: "MUTE "), n >= 1 && n <= tracks {
-            toggleMute(n - 1)
+            if midiMixHeld { toggleSolo(n - 1) } else { toggleMute(n - 1) }
             return true
         }
         if let n = MidiButtons.number(name, prefix: "SOLO "), n >= 1 && n <= tracks {

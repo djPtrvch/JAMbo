@@ -74,12 +74,16 @@ extension AppModel {
         }
         if latched(page) {
             let on = !pageOn(page)
-            setPageHeld(page, on)
-            let other: GridPage = page == .fx ? .mod : .fx
-            if on && latched(other) && pageOn(other) { setPageHeld(other, false) }
+            setLatchedPage(page, on)
             return
         }
         setPageHeld(page, true)
+    }
+
+    func setLatchedPage(_ page: GridPage, _ on: Bool) {
+        setPageHeld(page, on)
+        let other: GridPage = page == .fx ? .mod : .fx
+        if on && latched(other) && pageOn(other) { setPageHeld(other, false) }
     }
 
     func pageRelease(_ page: GridPage) {

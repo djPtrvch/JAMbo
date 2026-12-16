@@ -25,6 +25,7 @@ enum MasterInputTarget: Equatable {
 extension AppModel {
     func openMasterWindow(_ m: Int) {
         guard channel == .master, m >= 0 && m < 4 else { return }
+        if masterWin != m { masterInput = nil }
         masterWin = m
         setUnity(false)
         masterMenu = nil
