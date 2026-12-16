@@ -460,6 +460,8 @@ final class AppModel {
     @ObservationIgnored var _mixerOpen: Bool = false
     /// Последний тап по MIX или MST (двойной — закрыть окно микшера или модуля мастера).
     @ObservationIgnored var mixTapAt: Date? = nil
+    @ObservationIgnored var channelBeforeHold: Channel? = nil
+    @ObservationIgnored var channelHolds: [(channel: Channel, midi: Bool)] = []
     /// FREQ, MASK и LOUD при MIX.
     @ObservationIgnored let mixAn = MixAnalysis()
     /// Окно модуля мастера на месте центра (MasterScope.sat…lim; nil — закрыто) и его меню (название, PRESETS);
@@ -1085,8 +1087,12 @@ final class AppModel {
         channel = c
         heldSteps.removeAll()
         viewPage = min(viewPage, seq.pages.count - 1)
-        // При MST на месте LFO1–3 и ENV — кнопки мастера: удержание источника не остаётся висеть.
-        if c == .master { heldSources.removeAll() }
+        // MIX и MST заменяют LFO1–3 и ENV своими кнопками.
+        if c != .track && !heldSources.isEmpty {
+            heldSources.removeAll()
+            midiRun.assignmentPickup.removeAll()
+            midiRun.feedbackHold.removeAll()
+        }
         // Выход из MST окно модуля мастера не закрывает (17.11): оно скрыто и снова видно при MST; закрывает его
         // двойной тап по MST. Всплывающие меню и ввод окна закрываются.
         if c != .master { hideMasterPopups() }

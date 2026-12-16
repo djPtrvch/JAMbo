@@ -5,6 +5,10 @@ import SwiftUI
 // выключен); bypass включён — рамки нет.
 
 extension AppModel {
+    func pressMasterModule(_ module: Int) {
+        if shiftHeld { toggleMasterBypass(module) } else { openMasterWindow(module) }
+    }
+
     /// Bypass модуля мастера (номер — как MasterScope: SAT 0, COMP 1, CLIP 2, LIM 3).
     func masterBypass(_ m: Int) -> Bool {
         switch m {
@@ -43,9 +47,7 @@ struct MasterButton: View {
             .tile(theme.panel2)
             .overlay(RoundedRectangle(cornerRadius: Layout.radius).stroke(bypass ? Color.clear : colors[module], lineWidth: 1))
             .rectangularHitArea()
-            .onTapGesture {
-                // Без SHIFT — окно модуля.
-                if model.shiftHeld { model.toggleMasterBypass(module) } else { model.openMasterWindow(module) }
-            }
+            .onTapGesture { model.pressMasterModule(module) }
+            .midiTarget(model, MidiButtons.masterModules[module])
     }
 }

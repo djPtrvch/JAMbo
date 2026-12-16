@@ -19,7 +19,13 @@ extension AppModel {
         for m in ms.feedbackMappings(midiContext) {
             // Фейдер (ABSOLUTE), который сейчас двигают на контроллере, — без эха: старое значение, пришедшее
             // обратно с задержкой, дёргало бы его. Энкодеры (RELATIVE) — с кольцом, пока крутят.
-            if m.control == .abs, let t = midiRun.feedbackHold[m.src], now - t < 0.3 { continue }
+            if m.control == .abs, let t = midiRun.feedbackHold[m.src], now - t < 0.3 {
+                if case .knob(let slot) = m.target {
+                    if (m.place?.matches(midiContext) == false && !morph) || midiAssignmentNorm(slot) == nil { continue }
+                } else {
+                    continue
+                }
+            }
             var v: Int? = nil
             for dst in ms.feedbackDests(m, outputs: outs) where midi.hasDestination(dst) {
                 // Один источник на выходе — одно значение (маппинги с разных входов не спорят).
@@ -60,9 +66,21 @@ extension AppModel {
 
     /// Положение ручки, как на экране; GLOBAL не на своём месте — основное значение параметра места (без p-lock).
     private func midiKnobNorm(_ s: Int, _ m: MidiMapping) -> Double? {
-        if let place = m.place, !place.matches(midiContext) { return placeNorm(s, place) }
+        if let place = m.place, !place.matches(midiContext) {
+            if morph, let depth = midiAssignmentNorm(s) { return depth }
+            return placeNorm(s, place)
+        }
         guard param(s) != nil else { return nil }
-        return knobState(s).norm
+        return midiAssignmentNorm(s) ?? knobState(s).norm
+    }
+
+    /// В режиме назначения ABS получает глубину текущего источника. Ноль в биполярной шкале — середина CC.
+    func midiAssignmentNorm(_ slot: Int) -> Double? {
+        guard heldSteps.isEmpty, canAssign, let source = heldSource,
+              let p = param(slot), p.id != TrigCondition.id else { return nil }
+        let current = assign(slot)
+        let amount = current?.lfo == source ? (current?.amount ?? 0) : 0
+        return (amount + 1) / 2
     }
 
     /// Значение ручки slot на месте place — без смены выбранной дорожки и страницы (как withKnobPlace, но только чтение).
@@ -96,9 +114,10 @@ extension AppModel {
             if morph != on { toggleMorph() }
             return
         }
-        let holds: [String] = ["LFO1", "LFO2", "LFO3", "ENV", "FX", "MOD"]
+        let holds = MidiButtons.sources + ["FX", "MOD"]
         let prefixes: [String] = ["STEP ", "KEY "]
-        if holds.contains(name) || prefixes.contains(where: { name.hasPrefix($0) }) {
+        if holds.contains(name) || prefixes.contains(where: { name.hasPrefix($0) }) ||
+            MidiButtons.channel(name).map({ channelHoldEnabled($0) }) == true {
             midiButton(name, on)
             return
         }
@@ -111,6 +130,15 @@ extension AppModel {
 
     /// Кнопка горит (как на экране; у кнопок без состояния — UNDO, OCTAVE, стрелки сетки — никогда).
     func midiLit(_ name: String) -> Bool {
+        if let i = MidiButtons.sources.firstIndex(of: name) {
+            return channel != .track || heldSources.contains(i + 1)
+        }
+        if let i = MidiButtons.mixModes.firstIndex(of: name) {
+            return channel == .mix && mixMode == MidiButtons.mixOrder[i]
+        }
+        if let module = MidiButtons.masterModules.firstIndex(of: name) {
+            return channel == .master && !masterBypass(module)
+        }
         switch name {
         case "PLAY": return playing
         case "REC": return recOn
@@ -120,10 +148,6 @@ extension AppModel {
         case "ROLL": return rollView
         case "METRONOME": return metronome
         case "CHORD": return chordButtonOn
-        case "LFO1": return heldSources.contains(1)
-        case "LFO2": return heldSources.contains(2)
-        case "LFO3": return heldSources.contains(3)
-        case "ENV": return heldSources.contains(4)
         case "FX": return fxHeld
         case "MOD": return modHeld
         case "MORPH": return morph

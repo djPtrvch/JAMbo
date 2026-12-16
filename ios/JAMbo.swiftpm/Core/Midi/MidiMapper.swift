@@ -293,3 +293,20 @@ extension MidiInput {
         }
     }
 }
+
+
+/// Перед изменением глубины абсолютный контроллер должен подойти к текущему значению или пересечь его.
+public struct MidiPickup: Sendable {
+    private var previous: Double? = nil
+    private var acquired = false
+
+    public init() {}
+
+    public mutating func accept(_ value: Double, target: Double, tolerance: Double) -> Bool {
+        if acquired { return true }
+        let crossed = previous.map { ($0 < target && value > target) || ($0 > target && value < target) } ?? false
+        acquired = abs(value - target) <= tolerance || crossed
+        previous = value
+        return acquired
+    }
+}

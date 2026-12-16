@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Миниатюры страниц (паттерны дорожки) строками, под ними «+». Белая обводка — играющие страницы,
-/// светлее — открытая в секвенсоре. Тап (через 0,3 с, если не было второго) — эта страница играет и открыта;
+/// Миниатюры страниц (паттерны дорожки) строками, под ними «+». Жёлтая обводка — играющие страницы,
+/// белая — открытая в секвенсоре. Тап (через 0,3 с, если не было второго) — эта страница играет и открыта;
 /// протягивание — несколько играющих; удержание (0,45 с) — открыть страницу, не меняя играющих;
 /// двойной тап — меню страницы.
 struct PagesColumn: View {
@@ -73,7 +73,7 @@ struct PagesColumn: View {
         let top: CGFloat = CGFloat(from) * (rowH + 4) - 3
         let h: CGFloat = CGFloat(to - from + 1) * (rowH + 4) - 4 + 6
         return RoundedRectangle(cornerRadius: 8)
-            .stroke(theme.text, lineWidth: 1)
+            .stroke(theme.accent, lineWidth: 1)
             .fixedFrame(height: h)
             .padding(.horizontal, -3)
             .offset(y: top)
@@ -352,7 +352,7 @@ struct PageThumb: View {
             .background(current ? theme.panel2 : theme.panel, in: RoundedRectangle(cornerRadius: 6))
             .overlay {
                 if current && !model.spanView {
-                    RoundedRectangle(cornerRadius: 6).strokeBorder(theme.accent, lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 6).strokeBorder(theme.text, lineWidth: 1)
                 }
             }
     }

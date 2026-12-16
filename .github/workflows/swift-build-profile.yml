@@ -13,6 +13,15 @@ on:
             'ios/JAMbo.swiftpm/**']
     tags: ['profile-*']
   workflow_dispatch:
+    inputs:
+      calibrate:
+        description: Build the whole module for an ARM64 iOS device
+        type: boolean
+        default: false
+      baseline_sha:
+        description: Optional full commit SHA for the device comparison
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -25,7 +34,7 @@ concurrency:
 jobs:
   profile:
     # Пуш в ветку — только с [profile] в сообщении коммита; тег profile-* и Run workflow — всегда.
-    if: ${{ github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[profile]') }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && !inputs.calibrate) || (github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[profile]'))) }}
     # Xcode 26 — компилятор той же линии, что в Playgrounds 4.7.
     runs-on: macos-26
     timeout-minutes: 60
@@ -134,13 +143,13 @@ jobs:
   # 4b3a968 — 1571 / 2,03; цель ≤ ~1500 МБ). Память и объём кода одной сборки «весь модуль» под iPad (arm64) у версий, которые на iPad
   # собирались (114cca4 — надёжно, 1f2950b — со второго раза), и у текущей. Разница — сколько кода срезать.
   calibrate:
-    if: ${{ contains(github.event.head_commit.message, '[calibrate]') }}
+    if: ${{ inputs.calibrate || contains(github.event.head_commit.message, '[calibrate]') }}
     runs-on: ${{ contains(github.event.head_commit.message, '[intel]') && 'macos-26-intel' || 'macos-26' }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        ref: ${{ contains(github.event.head_commit.message, '[compare]') && fromJSON(format('["HEAD","{0}"]', github.event.before)) || fromJSON('["HEAD"]') }}
+        ref: ${{ (inputs.calibrate && inputs.baseline_sha != '' || contains(github.event.head_commit.message, '[compare]')) && fromJSON('["HEAD","baseline"]') || fromJSON('["HEAD"]') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -152,12 +161,17 @@ jobs:
           sudo xcode-select -s "$XC"
           xcodebuild -version > "$RUNNER_TEMP/xcode-version.txt"; cat "$RUNNER_TEMP/xcode-version.txt"
       - name: Checkout app at ${{ matrix.ref }}
+        env:
+          BUILD_REF: ${{ matrix.ref }}
+          BASELINE_SHA: ${{ inputs.baseline_sha || github.event.before }}
         run: |
-          if [ "${{ matrix.ref }}" != "HEAD" ]; then
-            rm -rf ios/JAMbo.swiftpm
-            git checkout ${{ matrix.ref }} -- ios/JAMbo.swiftpm
+          REV="$BUILD_REF"
+          if [ "$BUILD_REF" = baseline ]; then
+            [[ "$BASELINE_SHA" =~ ^[0-9a-fA-F]{40}$ ]]
+            REV="$(git rev-parse --verify "${BASELINE_SHA}^{commit}")"
+            git restore --source="$REV" --staged --worktree -- ios/JAMbo.swiftpm
           fi
-          git log -1 --format='%h %ad %s' --date=short ${{ matrix.ref }}
+          git log -1 --format='%H %ad %s' --date=short "$REV"
           find ios/JAMbo.swiftpm -name '*.swift' | xargs cat | wc -c | awk '{printf "Swift, bytes: %d\n", $1}'
       - name: Build whole-module for iOS device (arm64)
         working-directory: ios/JAMbo.swiftpm
@@ -175,12 +189,13 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             SWIFT_COMPILATION_MODE=wholemodule \
             OTHER_SWIFT_FLAGS="\$(inherited) -stats-output-dir $RUNNER_TEMP/stats" \
-            > "$RUNNER_TEMP/build.log" 2>&1 || true
+            > "$RUNNER_TEMP/build.log" 2>&1 && BUILD_STATUS=0 || BUILD_STATUS=$?
           kill $W || true
           echo "build seconds: $(( $(date +%s) - start ))"
           echo "RSS timeline (elapsed MB) of the biggest swift-frontend, every 5th sample:"
           awk '{ if ($2 > 300) print }' "$RUNNER_TEMP/rss.txt" | awk 'NR % 5 == 1' | tr '\n' ' '; echo
           grep -E 'error:|BUILD (SUCCEEDED|FAILED)' "$RUNNER_TEMP/build.log" | sort -u | head -60 || true
+          exit "$BUILD_STATUS"
       - name: Result
         run: |
           python3 - "$RUNNER_TEMP/stats" "${{ matrix.ref }}" > "$RUNNER_TEMP/calib.txt" <<'EOF'

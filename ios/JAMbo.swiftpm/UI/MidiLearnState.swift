@@ -202,6 +202,13 @@ struct MidiStepCopy {
     let copied: Step
 }
 
+struct MidiAssignmentInput: Hashable {
+    let track: Int
+    let parameter: String
+    let source: Int
+    let midi: MidiSource
+}
+
 struct MidiRuntime {
     var toggles = MidiToggles()
     var down: Set<String> = []
@@ -224,6 +231,7 @@ struct MidiRuntime {
     /// Обратная связь (S13d): отправленные значения, последнее сообщение с источника (без эха), поколение выходов MidiHost.
     var feedback = MidiFeedback()
     var feedbackHold: [MidiSource: Double] = [:]
+    var assignmentPickup: [MidiAssignmentInput: MidiPickup] = [:]
     var feedbackGen: Int = -1
     /// Контроллеры (JAMboPAD): отправленное состояние и поколение выходов при отправке.
     var padProject: [UInt8] = []

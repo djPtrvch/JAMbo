@@ -20,12 +20,18 @@ extension AppModel {
     }
 
     func setSource(_ s: Int, held on: Bool) {
+        let previous = heldSource
         if on {
             heldSources.insert(s)
             lastSource = s
             sourceTapped(s)
         } else {
             heldSources.remove(s)
+        }
+        if previous != heldSource {
+            midiRun.assignmentPickup.removeAll()
+            midiRun.feedbackHold.removeAll()
+            tickMidiFeedback()
         }
     }
 

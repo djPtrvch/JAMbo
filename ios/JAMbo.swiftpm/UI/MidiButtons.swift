@@ -10,10 +10,24 @@ enum MidiButtons {
     static let xfader = "XFADER"
     /// Цели с непрерывным значением (маппятся как ручка).
     static let continuous: [String] = [bpm, level, xfader]
+    static let sources = ["LFO1", "LFO2", "LFO3", "ENV"]
+    static let mixModes = ["MIX LEVEL", "MIX PAN", "MIX MASK", "MIX FREQ"]
+    static let masterModules = ["MST SAT", "MST COMP", "MST CLIP", "MST LIM"]
+    static let mixOrder = [MixMode.level, MixMode.pan, MixMode.mask, MixMode.freq]
+    static let masterOrder = [MasterScope.comp, MasterScope.clip, MasterScope.sat, MasterScope.lim]
+
+    static func channel(_ name: String) -> Channel? {
+        switch name {
+        case "MIX": return .mix
+        case "MST": return .master
+        default: return nil
+        }
+    }
+
     static let fixed: [String] = ["PLAY", "REC", "PATTERNS", "ARRANGE", "EQ", "ROLL", "UNDO", "REDO", "METRONOME", "CHORD", "OCTAVE ▲",
-                                  "OCTAVE ▼", "LFO1", "LFO2", "LFO3", "ENV", "FX", "MOD", "MORPH", "MIX", "MST",
+                                  "OCTAVE ▼", "FX", "MOD", "MORPH", "MIX", "MST",
                                   "ARM MST", "GRID ▲", "GRID ▼", "SHIFT", "ARP", "SOUND ◀", "SOUND ▶", "PAGE ◀", "PAGE ▶", "PAGE ▲",
-                                  "PAGE ▼", bpm, level, xfader]
+                                  "PAGE ▼", bpm, level, xfader] + sources + mixModes + masterModules
 
     /// Все имена (список действий нажатия ручки в окне MIDI MAP): постоянные, затем с номерами.
     static var all: [String] {
@@ -101,11 +115,13 @@ extension AppModel {
                 tapCell(i, cell.slot)
             }
         }
+        if let target = MidiButtons.channel(name) {
+            channelHold(target, midi: true, down: false)
+        }
+        if let i = MidiButtons.sources.firstIndex(of: name), heldSources.contains(i + 1) {
+            setSource(i + 1, held: false)
+        }
         switch name {
-        case "LFO1": setSource(1, held: false)
-        case "LFO2": setSource(2, held: false)
-        case "LFO3": setSource(3, held: false)
-        case "ENV": setSource(4, held: false)
         case "FX": pageRelease(.fx)
         case "MOD": pageRelease(.mod)
         case "MORPH": morphRelease(cancelled: cancelled)
@@ -185,9 +201,25 @@ extension AppModel {
 
     /// Постоянные кнопки (верхняя панель, клавиатура, колонки, MIX, MST): true — нажатие обработано.
     private func midiPressFixed(_ name: String) -> Bool {
-        let sources: [String] = ["LFO1", "LFO2", "LFO3", "ENV"]
-        if let i = sources.firstIndex(of: name) {
-            if channel != .master { setSource(i + 1, held: true) }
+        if let target = MidiButtons.channel(name) {
+            if channelHoldEnabled(target) { channelHold(target, midi: true, down: true) }
+            else { select(channel: target) }
+            return true
+        }
+        if let i = MidiButtons.sources.firstIndex(of: name) {
+            switch channel {
+            case .track: setSource(i + 1, held: true)
+            case .mix: mixMode = MidiButtons.mixOrder[i]
+            case .master: pressMasterModule(MidiButtons.masterOrder[i])
+            }
+            return true
+        }
+        if let i = MidiButtons.mixModes.firstIndex(of: name) {
+            if channel == .mix { mixMode = MidiButtons.mixOrder[i] }
+            return true
+        }
+        if let module = MidiButtons.masterModules.firstIndex(of: name) {
+            if channel == .master { pressMasterModule(module) }
             return true
         }
         switch name {
@@ -206,8 +238,6 @@ extension AppModel {
         case "FX": pagePress(.fx)
         case "MOD": pagePress(.mod)
         case "MORPH": morphPress()
-        case "MIX": select(channel: .mix)
-        case "MST": select(channel: .master)
         case "ARM MST": stemTap(StemRing.master)
         case "GRID ▲": gridArrow(-1)
         case "GRID ▼": gridArrow(1)

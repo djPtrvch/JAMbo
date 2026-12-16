@@ -177,18 +177,23 @@ final class MidiMapTests: XCTestCase {
         a.sync.clockOuts = [7, 9]
         a.randomDrums = true
         a.knobColumns = true
+        a.mixHold = true
+        a.masterHold = true
         let data: Data = try XCTUnwrap(a.encode())
         let obj = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         XCTAssertNil(obj["more"])
         XCTAssertEqual(obj["appearance"] as? String, "DARK")
         XCTAssertNotNil(obj["midi"])
         XCTAssertNotNil(obj["sync"])
-        XCTAssertEqual(obj.count, 39, "ключи AppSettings (17.11 — drumPaint, multicore)")
+        XCTAssertEqual(obj.count, 41, "ключи AppSettings")
         let back = AppSettings.decode(data)
         XCTAssertEqual(back, a)
         XCTAssertEqual(back.sync.clockOuts, [7, 9])
         XCTAssertFalse(back.midi.pressTouch)
         XCTAssertTrue(back.knobColumns)
+        XCTAssertTrue(back.mixHold && back.masterHold)
+        XCTAssertFalse(AppSettings.decode(Data("{}".utf8)).mixHold)
+        XCTAssertFalse(AppSettings.decode(Data("{}".utf8)).masterHold)
         // Старый файл без ключа — группы строками.
         XCTAssertFalse(AppSettings.decode(Data("{}".utf8)).knobColumns)
         XCTAssertEqual(AppSettings.decode(nil), AppSettings())

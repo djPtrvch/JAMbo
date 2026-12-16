@@ -72,7 +72,7 @@ struct ProjectsPage: View {
                     model.newProject()
                 },
                 MenuChoice(title: "SAVE", current: false) { save() },
-                MenuChoice(title: "SAVE AS", current: false) { ask(.saveAs, "\(model.session.name) copy") },
+                MenuChoice(title: "SAVE AS", current: false) { ask(.saveAs, ProjectSession.randomName(model.projectList)) },
             ])
             MenuChoiceButtons(items: [
                 MenuChoice(title: "EXPORT", current: false) { export() },

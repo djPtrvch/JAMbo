@@ -101,7 +101,8 @@ extension AppModel {
                 traceMidi(port, src, msg.data2, name)
                 if (fromPad && isCc && MidiSettings.isPadButton(name)) ||
                     MidiButtons.number(name, prefix: "PAGE ") != nil || m.control == .momentary ||
-                    name == "OCTAVE ▲" || name == "OCTAVE ▼" {
+                    name == "OCTAVE ▲" || name == "OCTAVE ▼" ||
+                    MidiButtons.channel(name).map({ channelHoldEnabled($0) }) == true {
                     if press { midiEdge(name, key: key, down: true) }
                     return
                 }
@@ -196,6 +197,7 @@ extension AppModel {
         midiRun.padProject = []
         midiRun.feedback.reset()
         midiRun.feedbackHold.removeAll()
+        midiRun.assignmentPickup.removeAll()
     }
 
     /// Цель с непрерывным значением: ручка или регулятор темпа.
@@ -272,14 +274,21 @@ extension AppModel {
         ensureAudio()
         // Поворот нажатого с SHIFT энкодера — не тап и не запоминание значения по умолчанию.
         midiRun.pressShift[s] = nil
-        midiGesture("knob \(s) \(String(describing: m.src))")
-        if heldSteps.isEmpty && canAssign, let src = heldSource {
-            let a = assign(s)
-            let amount: Double = a?.lfo == src ? (a?.amount ?? 0) : 0
-            let n: Double = input.knobValue(m, cur: (amount + 1) / 2)
+        if heldSteps.isEmpty, canAssign, let src = heldSource, let p = param(s) {
+            guard let cur = midiAssignmentNorm(s) else { return }
+            let n = input.knobValue(m, cur: cur)
+            if case .value = input {
+                let key = MidiAssignmentInput(track: track.id, parameter: p.id, source: src, midi: m.src)
+                let tolerance = abs(m.max - m.min) * 2 / 127
+                if !midiRun.assignmentPickup[key, default: MidiPickup()].accept(n, target: m.clamp(cur), tolerance: tolerance) {
+                    return
+                }
+            }
+            midiGesture("assign \(s) \(src) \(m.src)")
             setAssign(s, lfo: src, amount: n * 2 - 1)
             return
         }
+        midiGesture("knob \(s) \(m.src)")
         setKnob(s, norm: input.knobValue(m, cur: knobStart(s)))
         if fxMode { fxMidiPulse(s) }
     }

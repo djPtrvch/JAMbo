@@ -2,6 +2,18 @@ import XCTest
 @testable import Core
 
 final class MidiTests: XCTestCase {
+    func testAbsoluteModulationPickup() {
+        var pickup = MidiPickup()
+        XCTAssertFalse(pickup.accept(0.9, target: 0.5, tolerance: 0.016))
+        XCTAssertFalse(pickup.accept(0.7, target: 0.5, tolerance: 0.016))
+        XCTAssertTrue(pickup.accept(0.49, target: 0.5, tolerance: 0.016))
+        XCTAssertTrue(pickup.accept(0.3, target: 0.49, tolerance: 0.016))
+
+        var crossing = MidiPickup()
+        XCTAssertFalse(crossing.accept(0.2, target: 0.5, tolerance: 0.016))
+        XCTAssertTrue(crossing.accept(0.6, target: 0.5, tolerance: 0.016))
+    }
+
     func testParseChannelMessages() {
         XCTAssertEqual(MidiMessage.parse(MidiMessage.ump(status: 0x93, 60, 100)),
                        MidiMessage(kind: .noteOn, channel: 3, data1: 60, data2: 100))

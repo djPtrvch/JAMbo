@@ -19,10 +19,10 @@ struct LeftColumn: View {
             } else if model.channel == .mix {
                 // MIX (10.11, 15.11): кнопки вида полос MIX — LEVEL, PAN / MASK, FREQ.
                 AnyView(verticalStack(spacing: Layout.gap) {
-                    ButtonPair(left: MixModeButton(model: model, title: "LEVEL", mode: MixMode.level),
-                               right: MixModeButton(model: model, title: "PAN", mode: MixMode.pan))
-                    ButtonPair(left: MixModeButton(model: model, title: "MASK", mode: MixMode.mask),
-                               right: MixModeButton(model: model, title: "FREQ", mode: MixMode.freq))
+                    ButtonPair(left: MixModeButton(model: model, title: "LEVEL", mode: MixMode.level).midiTarget(model, MidiButtons.mixModes[0]),
+                               right: MixModeButton(model: model, title: "PAN", mode: MixMode.pan).midiTarget(model, MidiButtons.mixModes[1]))
+                    ButtonPair(left: MixModeButton(model: model, title: "MASK", mode: MixMode.mask).midiTarget(model, MidiButtons.mixModes[2]),
+                               right: MixModeButton(model: model, title: "FREQ", mode: MixMode.freq).midiTarget(model, MidiButtons.mixModes[3]))
                 })
             } else {
                 AnyView(verticalStack(spacing: Layout.gap) {
@@ -102,7 +102,7 @@ struct FolderArrows: View {
 }
 
 /// Стрелки страниц ◀ ▶ ▲ ▼ над миниатюрами (решение пользователя: перенесены из меню страницы) — для открытой
-/// страницы: если она в белой обводке — сдвигают все играющие страницы, иначе только её. ▲ ▼ — ноты на октаву,
+/// страницы: если она в общей жёлтой обводке — сдвигают все играющие страницы, иначе только её. ▲ ▼ — ноты на октаву,
 /// с SHIFT — на одну ноту гаммы.
 struct PageArrows: View {
     let model: AppModel

@@ -23,6 +23,32 @@ enum SettingsTab: String, CaseIterable {
 /// Настройки приложения (общие для проектов, UserDefaults): применяются сразу.
 extension AppModel {
 
+    func channelHoldEnabled(_ channel: Channel) -> Bool {
+        switch channel {
+        case .mix: return settings.mixHold
+        case .master: return settings.masterHold
+        case .track: return false
+        }
+    }
+
+    /// Экран и MIDI могут одновременно удерживать кнопку. При отпускании активной возвращается предыдущая.
+    func channelHold(_ target: Channel, midi: Bool, down: Bool) {
+        let index = channelHolds.firstIndex { $0.channel == target && $0.midi == midi }
+        if down {
+            guard index == nil, channelHoldEnabled(target) else { return }
+            if channelHolds.isEmpty { channelBeforeHold = channel == target ? .track : channel }
+            channelHolds.append((target, midi))
+            mixTapAt = nil
+            select(channel: target)
+        } else if let index {
+            let wasLast = index == channelHolds.count - 1
+            channelHolds.remove(at: index)
+            let previous = channelHolds.last?.channel ?? channelBeforeHold ?? .track
+            if channelHolds.isEmpty { channelBeforeHold = nil }
+            if wasLast && channel == target && previous != target { select(channel: previous) }
+        }
+    }
+
     /// SAMPLER → STRETCH: таймстретч BEAT (WSOLA) или NORMAL (фазовый вокодер); новые ноты — новым алгоритмом.
     func setStretchBeat(_ on: Bool) {
         updateSettings { s in s.stretchBeat = on }

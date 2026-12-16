@@ -294,6 +294,8 @@ enum MixSettings {
     static func view(_ model: AppModel) -> some View {
         let m: AppModel = model
         return FormRows(rows: [
+            .toggle("MIX WHILE HELD", m.settings.mixHold) { v in m.updateSettings { $0.mixHold = v } },
+            .toggle("MASTER WHILE HELD", m.settings.masterHold) { v in m.updateSettings { $0.masterHold = v } },
             .toggle("CHANGE KEY", m.settings.mixKey) { m.setMixKey($0) },
             .note("ON: on a MIX transition the scale and root note change to the new project. OFF: the scale and root note stay as they are."),
             .toggle("CROSSFADER", m.settings.mixCrossfader) { m.setMixCrossfader($0) },

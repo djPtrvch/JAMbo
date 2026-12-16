@@ -24,6 +24,7 @@ struct ChannelCell: View {
     let model: AppModel
     let title: String
     let channel: Channel
+    @GestureState private var pressed = false
 
     var body: some View {
         let selected: Bool = model.channel == channel
@@ -38,7 +39,13 @@ struct ChannelCell: View {
             }
             .framed(theme.trackBg, line: selected ? theme.accent : Color.clear)
             .rectangularHitArea()
-            .onTapGesture { tap() }
+            .onTapGesture {
+                if !model.channelHoldEnabled(channel) { tap() }
+            }
+            .gesture(DragGesture(minimumDistance: 0).updating($pressed) { _, state, _ in state = true },
+                     isEnabled: model.channelHoldEnabled(channel) && !model.midiLearn.on)
+            .onChange(of: pressed) { _, down in model.channelHold(channel, midi: false, down: down) }
+            .onDisappear { model.channelHold(channel, midi: false, down: false) }
     }
 
     /// Тап — выбор канала; двойной тап (второй за 0,35 с) по MIX закрывает окно микшера, по MST — окно модуля мастера (16.11).

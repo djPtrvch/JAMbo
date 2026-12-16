@@ -265,9 +265,9 @@ struct EqBar: View {
         let phones: Bool = model.phonesShown
         switch i {
         case 0: return AnyView(typeField(b))
-        case 1: return AnyView(freqField(b))
-        case 2: return AnyView(gainField(b))
-        case 3: return AnyView(qField(b))
+        case 1: return AnyView(numericField(.freq, b))
+        case 2: return AnyView(numericField(.gain, b))
+        case 3: return AnyView(numericField(.q, b))
         // У коррекции наушников вместо M/S, DYN и LISTEN — блок коррекции: PHONE CURVE и CORRECT CURVE, CORRECTION, LEVEL.
         case 4: return phones ? AnyView(CurveSwitch(model: model)) : AnyView(msField(b))
         case 5: return phones ? MonitorBar.field(model, 1) : AnyView(dynField(b))
@@ -337,7 +337,7 @@ struct EqBar: View {
     }
 
     /// TYPE: палец вниз — следующий тип по порядку меню; тап — меню полосы.
-    private func typeField(_ b: EqBand?) -> some View {
+    private func typeField(_ b: EqBand?) -> EqField {
         let k: Int = model.eqBand
         return EqField(label: "TYPE", value: b.map { EqFormat.type($0) } ?? "—", enabled: b != nil, pxPerUnit: 30,
                        get: { EqBar.typeIndex(model.selectedBand, model.eqTypeOrder) },
@@ -348,28 +348,51 @@ struct EqBar: View {
                        model: model)
     }
 
-    /// FREQ: 2 px на 1/24 октавы; двойной тап (палец может сдвинуться до 14 px) — ввод числом (решение
-    /// пользователя).
-    private func freqField(_ b: EqBand?) -> some View {
-        let k: Int = model.eqBand
-        return EqField(label: "FREQ", value: b.map { EqFormat.hz($0.freq) } ?? "—", enabled: b != nil, pxPerUnit: 2,
-                       get: { EqBar.freqUnits(model.selectedBand) },
-                       set: { v in model.setEqBand(k, freq: EqBar.freqOf(v)) },
-                       double: { input(.freq) }, moveTol: 14, model: model)
-    }
-
-    /// GAIN: 1 px на 0,1 dB (у cut и notch — «—»); двойной тап — ввод числом.
-    private func gainField(_ b: EqBand?) -> some View {
-        let k: Int = model.eqBand
-        let has: Bool = b.map { EqSpec.hasGain($0.type) } ?? false
-        return EqField(label: "GAIN", value: has ? EqFormat.gain(b?.gain ?? 0) : "—", enabled: has, pxPerUnit: 1,
-                       get: { EqBar.gainUnits(model.selectedBand) },
-                       set: { v in model.setEqBand(k, gain: v / 10) },
-                       double: { input(.gain) }, model: model)
+    /// Три поля с числовым вводом используют одну цепочку действий и один тип EqField.
+    private func numericField(_ field: EqInput, _ b: EqBand?) -> EqField {
+        let k = model.eqBand
+        let label: String
+        let value: String
+        let enabled: Bool
+        let px: CGFloat
+        switch field {
+        case .freq:
+            label = "FREQ"
+            value = b.map { EqFormat.hz($0.freq) } ?? "—"
+            enabled = b != nil
+            px = 2
+        case .gain:
+            label = "GAIN"
+            enabled = b.map { EqSpec.hasGain($0.type) } ?? false
+            value = enabled ? EqFormat.gain(b?.gain ?? 0) : "—"
+            px = 1
+        default:
+            label = "Q"
+            value = b.map { String(format: "%.2f", $0.q) } ?? "—"
+            enabled = b != nil
+            px = 3
+        }
+        return EqField(label: label, value: value, enabled: enabled, pxPerUnit: px,
+                       get: {
+                           let selected = model.selectedBand
+                           switch field {
+                           case .freq: return EqBar.freqUnits(selected)
+                           case .gain: return EqBar.gainUnits(selected)
+                           default: return EqBar.qUnits(selected)
+                           }
+                       },
+                       set: { v in
+                           switch field {
+                           case .freq: model.setEqBand(k, freq: EqBar.freqOf(v))
+                           case .gain: model.setEqBand(k, gain: v / 10)
+                           default: model.setEqBand(k, q: EqBar.qOf(v))
+                           }
+                       },
+                       double: { input(field) }, moveTol: field == .freq ? 14 : 10, model: model)
     }
 
     /// M/S: палец вниз — следующий режим (30 px на режим), тап — меню STEREO / MID / SIDE.
-    private func msField(_ b: EqBand?) -> some View {
+    private func msField(_ b: EqBand?) -> EqField {
         let k: Int = model.eqBand
         return EqField(label: "M/S", value: b.map { EqFormat.ms($0) } ?? "—", enabled: b != nil, pxPerUnit: 30,
                        get: { -Double(model.selectedBand?.ms ?? 0) },
@@ -382,22 +405,13 @@ struct EqBar: View {
     }
 
     /// DYN: только тап — меню источника с THRESHOLD и RANGE; у cut и notch — «—».
-    private func dynField(_ b: EqBand?) -> some View {
+    private func dynField(_ b: EqBand?) -> EqField {
         let has: Bool = b.map { EqSpec.hasGain($0.type) } ?? false
         return EqField(label: "DYN", value: b.map { model.eqDynName($0) } ?? "—", enabled: has, pxPerUnit: 100000,
                        tap: { f in
                            model.eqDynShift = .zero
                            model.eqDynMenu = f
                        }, model: model)
-    }
-
-    /// Q: 3 px на 1/12 октавы; двойной тап — ввод числом (решение пользователя; прежде двойной тап сбрасывал Q к 1,0).
-    private func qField(_ b: EqBand?) -> some View {
-        let k: Int = model.eqBand
-        return EqField(label: "Q", value: b.map { String(format: "%.2f", $0.q) } ?? "—", enabled: b != nil, pxPerUnit: 3,
-                       get: { EqBar.qUnits(model.selectedBand) },
-                       set: { v in model.setEqBand(k, q: EqBar.qOf(v)) },
-                       double: { input(.q) }, model: model)
     }
 }
 

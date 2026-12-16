@@ -61,7 +61,7 @@ public struct ProjectSession: Sendable {
         return "Project \(n)"
     }
 
-    /// Случайное имя для первого SAVE: «Прилагательное Существительное», не занятое (иначе — с номером).
+    /// Случайное имя для первого SAVE и SAVE AS: «Прилагательное Существительное», не занятое (иначе — с номером).
     public static func randomName(_ list: [ProjectInfo], seed: UInt64? = nil) -> String {
         var g = SplitMix(seed ?? UInt64.random(in: 0...UInt64.max))
         let names = Set(list.map { $0.name })
@@ -73,19 +73,23 @@ public struct ProjectSession: Sendable {
             if !names.contains(last) { return last }
         }
         var k = 2
-        while names.contains("\(last) \(k)") { k += 1 }
-        return "\(last) \(k)"
+        while true {
+            let suffix = " \(k)"
+            let candidate = String(last.prefix(nameLimit - suffix.count)) + suffix
+            if !names.contains(candidate) { return candidate }
+            k += 1
+        }
     }
 
     static let nameAdjectives: [String] = [
-        "Velvet", "Neon", "Midnight", "Golden", "Electric", "Silent", "Cosmic", "Liquid", "Crystal", "Lazy", "Wild",
-        "Hidden", "Broken", "Lunar", "Solar", "Dusty", "Frozen", "Burning", "Purple", "Deep", "Hazy", "Rusty",
-        "Silver", "Analog", "Distant", "Funky", "Mellow", "Stormy", "Sleepy", "Magnetic",
+        "Mercury", "Porcelain", "Cirrus", "Kinetic", "Unlit", "Obsidian", "Saffron", "Submerged",
+        "Basalt", "Ghosted", "Halftone", "Tidal", "Hollow", "Violet", "Unspooled", "Feral",
+        "Lacquered", "Quicksand", "Polar", "Folded", "Oxblood", "Glass", "Recursive", "Copper",
     ]
     static let nameNouns: [String] = [
-        "Groove", "Echo", "Pulse", "Orbit", "Tide", "Comet", "Mirage", "Signal", "Drift", "Loop", "Garden",
-        "Engine", "Shadow", "Wave", "Circuit", "Horizon", "Ember", "Canyon", "Harbor", "Prism", "Rhythm", "Static",
-        "Tape", "Voltage", "Bloom", "Desert", "River", "Ritual", "Machine", "Sunset",
+        "Semaphore", "Afterimage", "Anemone", "Breakwater", "Fugue", "Cartography", "Murmur",
+        "Effigy", "Labyrinth", "Undertow", "Orrery", "Metronome", "Contour", "Transmitter",
+        "Tessellation", "Reservoir", "Palimpsest", "Cicada", "Observatory", "Counterpoint",
     ]
 
     /// Новый проект (в список попадёт после SAVE).
