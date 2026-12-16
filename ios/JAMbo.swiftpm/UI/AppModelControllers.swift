@@ -14,7 +14,7 @@ extension AppModel {
         return midi.outputs.filter { c.owns($0.name) }.map { $0.id }
     }
 
-    var midiMixHeld: Bool { return channel == .mix && midiRun.down.contains("MIX") }
+    var midiMixHeld: Bool { return midiRun.down.contains("MIX") && !midiRun.tempoChordUsed }
 
     var padPage: PadPage {
         PadPage(channel: channel, trackID: track.id, slot: seq.open,

@@ -38,7 +38,7 @@ extension AppModel {
             guard index == nil, channelHoldEnabled(target) else { return }
             if channelHolds.isEmpty { channelBeforeHold = channel == target ? .track : channel }
             channelHolds.append((target, midi))
-            _ = closeWindowOnChannelDoubleTap(target)
+            if !midi { _ = closeWindowOnChannelDoubleTap(target) }
             select(channel: target)
         } else if let index {
             let wasLast = index == channelHolds.count - 1
@@ -54,7 +54,7 @@ extension AppModel {
         select(channel: target)
     }
 
-    private func closeWindowOnChannelDoubleTap(_ target: Channel) -> Bool {
+    func closeWindowOnChannelDoubleTap(_ target: Channel) -> Bool {
         let now = Date()
         if let last = mixTapAt, last.channel == target, now.timeIntervalSince(last.at) < 0.35 {
             if target == .master && masterWin != nil {

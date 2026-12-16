@@ -228,6 +228,11 @@ struct MidiRuntime {
     var down: Set<String> = []
     var noteInputs: Set<MidiButtonInput> = []
     var heldInputs: [MidiButtonInput: String] = [:]
+    var channelOrigin: Channel? = nil
+    var channelPress: DispatchWorkItem? = nil
+    var tempoChordUsed = false
+    var tempoRaw: [MidiSource: Int] = [:]
+    var tempoRestore: [MidiSource: MidiPickup] = [:]
     var gesture: DispatchWorkItem? = nil
     /// Чей поворот идёт (энкодер) — другой начинает новую запись UNDO.
     var gestureKey: String = ""

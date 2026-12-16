@@ -96,6 +96,7 @@ extension AppModel {
         if padEnabled && !owners.contains(pad.name) { owners.append(pad.name) }
         let r = ms.resolve(src, input: source, owners: owners, midiContext)
         if let m = r.active.first {
+            if isCc, case .knob(15) = m.target, midiTempoKnob(m, raw: msg.data2) { return }
             midiRun.feedbackHold[src] = Date.timeIntervalSinceReferenceDate
             if case .button(let name) = m.target, !midiContinuous(m.target) {
                 traceMidi(port, src, msg.data2, name)
@@ -103,7 +104,7 @@ extension AppModel {
                     MidiButtons.number(name, prefix: "PAGE ") != nil || m.control == .momentary ||
                     name == "OCTAVE ▲" || name == "OCTAVE ▼" || name == "CHORD" ||
                     ((name == "FX" || name == "MOD") && m.control != .latch) ||
-                    MidiButtons.channel(name).map({ channelHoldEnabled($0) }) == true {
+                    (MidiButtons.channel(name) != nil && m.control != .latch) {
                     if press { midiEdge(name, key: key, down: true) }
                     return
                 }
@@ -185,7 +186,9 @@ extension AppModel {
 
     func resetMidiProject() {
         releaseMidiInputs(except: [])
-        for name in midiRun.down { midiButtonRelease(name, cancelled: true) }
+        let down = midiRun.down
+        midiRun.down.removeAll()
+        for name in down { midiButtonRelease(name, cancelled: true) }
         midiRun.down.removeAll()
         midiRun.toggles.reset()
         midiRun.pressTap.removeAll()
@@ -203,6 +206,8 @@ extension AppModel {
         midiRun.feedback.reset()
         midiRun.feedbackHold.removeAll()
         midiRun.assignmentPickup.removeAll()
+        midiRun.tempoRaw.removeAll()
+        midiRun.tempoRestore.removeAll()
     }
 
     /// Цель с непрерывным значением: ручка или регулятор темпа.
@@ -376,14 +381,87 @@ extension AppModel {
         endGesture()
     }
 
+    var midiTempoChord: Bool {
+        midiRun.down.contains("MIX") && midiRun.down.contains("MST")
+    }
+
+    /// Обычный выбор канала завершается на отпускании. Режим HOLD открывается после короткого окна сочетания.
+    func midiChannelPress(_ target: Channel) {
+        if midiTempoChord {
+            midiRun.tempoChordUsed = true
+            midiRun.channelPress?.cancel()
+            midiRun.channelPress = nil
+            let hadHold = channelHolds.contains { $0.midi }
+            channelHold(.mix, midi: true, down: false)
+            channelHold(.master, midi: true, down: false)
+            if hadHold, channelHolds.isEmpty, let origin = midiRun.channelOrigin, channel != origin {
+                select(channel: origin)
+            }
+            tickMidiFeedback()
+            return
+        }
+        guard !midiRun.tempoChordUsed else { return }
+        midiRun.channelOrigin = channel
+        guard channelHoldEnabled(target) else { return }
+        let name = target == .mix ? "MIX" : "MST"
+        let pending = DispatchWorkItem { [weak self] in
+            guard let self, self.midiRun.down.contains(name), !self.midiRun.tempoChordUsed else { return }
+            self.channelHold(target, midi: true, down: true)
+        }
+        midiRun.channelPress = pending
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: pending)
+    }
+
+    func midiChannelRelease(_ target: Channel, cancelled: Bool) {
+        midiRun.channelPress?.cancel()
+        midiRun.channelPress = nil
+        channelHold(target, midi: true, down: false)
+        if midiRun.tempoChordUsed {
+            for source in midiRun.tempoRestore.keys { midiRun.feedbackHold[source] = nil }
+            midiRun.feedback.reset()
+            tickMidiFeedback()
+            if !midiRun.down.contains("MIX") && !midiRun.down.contains("MST") {
+                midiRun.tempoChordUsed = false
+            }
+        } else if !cancelled {
+            if channelHoldEnabled(target) { _ = closeWindowOnChannelDoubleTap(target) }
+            else { tapChannel(target) }
+        }
+        if !midiRun.down.contains("MIX") && !midiRun.down.contains("MST") { midiRun.channelOrigin = nil }
+    }
+
+    private func midiTempoKnob(_ m: MidiMapping, raw: Int) -> Bool {
+        if midiTempoChord {
+            let previous = midiRun.tempoRaw[m.src]
+            let direction = m.tempoDirection(raw, previous: previous)
+            if m.control == .abs {
+                midiRun.tempoRaw[m.src] = raw
+                midiRun.tempoRestore[m.src] = MidiPickup()
+            }
+            if direction != 0 { setMidiBpm(project.bpm.rounded() + Double(direction)) }
+            return true
+        }
+        guard m.control == .abs else { return false }
+        midiRun.tempoRaw[m.src] = raw
+        if let current = midiKnobNorm(15, m), var pickup = midiRun.tempoRestore[m.src] {
+            let accepted = pickup.accept(Double(raw), target: Double(m.feedbackValue(current)), tolerance: 4)
+            midiRun.tempoRestore[m.src] = accepted ? nil : pickup
+            return !accepted
+        }
+        return false
+    }
+
     /// Темп: как ручка — диапазон 40–240 BPM по Range.
     private func midiBpm(_ m: MidiMapping, _ input: MidiInput) {
         let lo: Double = Params.bpmMin
         let hi: Double = Params.bpmMax
         let cur: Double = (project.bpm - lo) / (hi - lo)
+        setMidiBpm(lo + input.knobValue(m, cur: cur) * (hi - lo))
+    }
+
+    private func setMidiBpm(_ bpm: Double) {
         midiGesture("bpm")
-        // Темп с MIDI — целыми BPM (решение пользователя).
-        setBpm((lo + input.knobValue(m, cur: cur) * (hi - lo)).rounded())
+        setBpm(bpm.rounded())
     }
 
     /// Регулятор громкости измерителя: как ручка — весь ход шкалы (−60…0 dB) по Range.

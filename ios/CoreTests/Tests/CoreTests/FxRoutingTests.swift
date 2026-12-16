@@ -89,6 +89,47 @@ final class FxRoutingTests: XCTestCase {
         XCTAssertEqual(o.l[9000], level, accuracy: 0.01, "вернулась")
     }
 
+    func testFastDuckOnSubHasNoAbruptGainEdges() {
+        let core = AudioCore(master: false)
+        core.installSynth()
+        var p = Project()
+        p.tracks[0].addSamples(["k"])
+        p.tracks[0].mute = true
+        p.tracks[1].setSynth(Jambo.sub)
+        p.tracks[1].vol = 0
+        p.tracks[1].params["sidechain"] = 100
+        p.fx["sc.source"] = 0
+        p.fx["sc.attack"] = 0.1
+        p.fx["sc.release"] = 10
+        p.fx["sc.curve"] = 100
+        core.publish(p, samples: ["k": burst()])
+        core.events.push(.noteOn(track: 1, note: 36, id: 1, velocity: 1))
+        let before = render(core, frames: 4800).l
+        XCTAssertGreaterThan(rms(before[4000..<4800]), 0.01)
+        core.events.push(.noteOn(track: 0, note: 48, id: 2, velocity: 1))
+        var previous: Float = 0
+        var rawPrevious: Float = 0
+        var biggest: Float = 0
+        var rawBiggest: Float = 0
+        var peak: Float = 0
+        for _ in 0..<4 {
+            _ = render(core, frames: 256)
+            for i in 0..<256 {
+                let value = core.fx.subDuck[i]
+                let raw = core.fx.e[i]
+                biggest = max(biggest, abs(value - previous))
+                rawBiggest = max(rawBiggest, abs(raw - rawPrevious))
+                peak = max(peak, value)
+                previous = value
+                rawPrevious = raw
+            }
+        }
+        XCTAssertGreaterThan(rawBiggest, 0.03, "крутой конец огибающей воспроизводит резкий перепад")
+        XCTAssertLessThan(biggest, 0.018, "сглаживание ограничивает перепад и при атаке, и при отпускании")
+        XCTAssertGreaterThan(peak, 0.8, "быстрый Duck остаётся глубоким")
+        XCTAssertLessThan(previous, 0.0001, "после отпускания SUB возвращается к исходному уровню")
+    }
+
     /// Sidechain от паттерна (игра секвенсора): источник с тригом на шаге 1 приглушает вторую дорожку — и звучащий, и
     /// заглушённый (mute), и с MIDI OUT (его ноты уходят на устройство, свой звук молчит), и с MIDI OUT заглушённый.
     func testSidechainFromPatternMutedAndMidi() {

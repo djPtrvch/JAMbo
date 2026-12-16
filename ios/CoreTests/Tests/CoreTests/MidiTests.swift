@@ -2,6 +2,20 @@ import XCTest
 @testable import Core
 
 final class MidiTests: XCTestCase {
+    func testTempoDirectionUsesOneBpmPerMessage() {
+        var mapping = MidiMapping(src: MidiSource(type: .cc, ch: 1, num: 15), target: .knob(15), continuous: true)
+        XCTAssertEqual(mapping.tempoDirection(74, previous: 60), 1)
+        XCTAssertEqual(mapping.tempoDirection(60, previous: 74), -1)
+        XCTAssertEqual(mapping.tempoDirection(73, previous: nil), 0)
+        XCTAssertEqual(mapping.tempoDirection(73, previous: 73), 0)
+        mapping.control = .rel
+        XCTAssertEqual(mapping.tempoDirection(75, previous: nil), 1)
+        XCTAssertEqual(mapping.tempoDirection(53, previous: nil), -1)
+        mapping.min = 1
+        mapping.max = 0
+        XCTAssertEqual(mapping.tempoDirection(75, previous: nil), -1)
+    }
+
     func testAbsoluteModulationPickup() {
         var pickup = MidiPickup()
         XCTAssertFalse(pickup.accept(0.9, target: 0.5, tolerance: 0.016))
