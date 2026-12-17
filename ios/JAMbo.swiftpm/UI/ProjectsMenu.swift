@@ -288,6 +288,10 @@ private struct SaveAsNamePanel: View {
     let confirm: () -> Void
     @FocusState private var editing: Bool
 
+    private var nameTooLong: Bool {
+        text.trimmingCharacters(in: .whitespacesAndNewlines).count > ProjectSession.nameLimit
+    }
+
     var body: some View {
         verticalStack(spacing: 16) {
             Text("SAVE AS")
@@ -309,11 +313,18 @@ private struct SaveAsNamePanel: View {
                 .background(Color(uiColor: .secondarySystemFill), in: Capsule())
                 .focused($editing)
                 .submitLabel(.done)
-                .onSubmit(confirm)
+                .onSubmit { if !nameTooLong { confirm() } }
+            if nameTooLong {
+                Text("Use up to \(ProjectSession.nameLimit) characters.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
             horizontalStack(spacing: 8) {
                 action("Cancel", run: cancel)
                     .keyboardShortcut(.cancelAction)
                 action("OK", run: confirm)
+                    .disabled(nameTooLong)
+                    .opacity(nameTooLong ? 0.45 : 1)
             }
         }
         .padding(.horizontal, 14)

@@ -245,10 +245,12 @@ final class ProjectActionsTests: XCTestCase {
         let first = s.id
         p.bpm = 122
         XCTAssertTrue(s.unsaved(p))
-        XCTAssertTrue(s.saveAs(p, name: "  Copy of a very long project name here  ", replace: nil, store: store, now: 6))
+        let longName = "Hasta La Vista Mercury (Live)"
+        XCTAssertTrue(s.saveAs(p, name: "  \(longName)  ", replace: nil, store: store, now: 6))
         XCTAssertNotEqual(s.id, first)
-        XCTAssertEqual(s.name, "Copy of a very long proj")
-        XCTAssertEqual(s.name.count, ProjectSession.nameLimit)
+        XCTAssertEqual(s.name, longName)
+        XCTAssertEqual(store.load(s.id)?.info.name, longName)
+        XCTAssertEqual(ProjectSession.clean(String(repeating: "Ж", count: 40)), String(repeating: "Ж", count: 32))
         XCTAssertFalse(s.unsaved(p))
         XCTAssertEqual(store.load(first)?.doc.bpm, 111)
         XCTAssertEqual(store.load(s.id)?.doc.bpm, 122)

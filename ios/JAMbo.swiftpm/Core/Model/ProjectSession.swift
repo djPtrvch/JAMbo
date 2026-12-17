@@ -121,9 +121,9 @@ public struct ProjectSession: Sendable {
 // Действия меню PROJECTS (S9c). Запись — сразу на диск; список перечитывает вызывающий.
 extension ProjectSession {
     /// Длина имени проекта (docs/ai/patterns-projects.md).
-    public static let nameLimit = 24
+    public static let nameLimit = 32
 
-    /// Имя из поля ввода: без пробелов по краям, не длиннее 24.
+    /// Имя из поля ввода: без пробелов по краям, в пределах nameLimit.
     public static func clean(_ name: String) -> String {
         let t: String = name.trimmingCharacters(in: .whitespacesAndNewlines)
         return String(t.prefix(nameLimit))
@@ -191,7 +191,7 @@ extension ProjectSession {
         return "\(note) \(Scales.all[scale].short)"
     }
 
-    /// IMPORT (S11a): имя занято — «имя (imported)»; длиннее 24 — можно (подставленное).
+    /// IMPORT (S11a): имя занято — «имя (imported)». Имя из файла может быть длиннее nameLimit.
     public static func importedName(_ name: String, in list: [ProjectInfo]) -> String {
         let n: String = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let base: String = n.isEmpty ? nextName(list) : n
