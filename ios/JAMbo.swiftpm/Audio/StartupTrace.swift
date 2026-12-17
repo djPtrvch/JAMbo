@@ -15,8 +15,8 @@ public func trace(_ text: @autoclosure () -> String) {
 #if DEBUG
 /// Временная диагностика процессов Playgrounds. Вызывается вне колбэка рендера.
 public enum LifecycleTrace {
-    // Unique build label mapped to the exact archive commit in HANDOFF.md.
-    private static let revision = "8de4e89.lifecycle.1"
+    // Source revision of this probe, stamped separately before packaging.
+    private static let revision = "ad12c46e0b2200d8a6a2a6baf551fae952c1df2d"
     private static let activities = Mutex<[String: Activity]>([:])
 
     private struct Activity {
