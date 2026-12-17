@@ -64,8 +64,19 @@ extension Track {
 
     /// Клип с пустым паттерном (одна пустая страница) в ячейку k.
     public mutating func putEmptyClip(_ k: Int, scale: Int?, root: Int?, defaults: KnobDefaults? = nil) {
-        let fx = defaults?.trackFx() ?? [:]
+        let fx = defaults?.trackFxValues() ?? [:]
         clips[k] = Clip(scale: scale, root: root, fx: fx.isEmpty ? nil : fx)
+    }
+
+    /// Правка дорожки может создать паттерн первым шагом в пустой ячейке.
+    public mutating func editingWithClipDefaults(_ defaults: KnobDefaults, _ change: (inout Track) -> Void) {
+        let k = open
+        let canCreate = clips.indices.contains(k) && clips[k] == nil
+        change(&self)
+        if canCreate, let clip = clips[k] {
+            let fx = defaults.trackFxValues()
+            if !fx.isEmpty { clips[k]?.fx = (clip.fx ?? [:]).merging(fx) { current, _ in current } }
+        }
     }
 
     /// Клип в ячейку k (вместо прежнего) — независимая копия.

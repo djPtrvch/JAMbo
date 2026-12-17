@@ -1045,7 +1045,8 @@ final class AppModel {
     /// Правка выбранной дорожки.
     func editTrack(_ change: (inout Track) -> Void) {
         let i = selectedTrack
-        edit { p in change(&p.tracks[i]) }
+        let defaults = knobDefaults
+        edit { p in p.tracks[i].editingWithClipDefaults(defaults, change) }
     }
 
     /// Номер выбранной дорожки после правки списка (удаление, перестановка).

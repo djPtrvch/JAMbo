@@ -17,11 +17,13 @@ final class KnobDefaultsTests: XCTestCase {
         p.fx["sc.attack"] = 7
         p.addRow(defaults: saved)
         p.tracks[0].putEmptyClip(3, scale: p.scale, root: p.root, defaults: saved)
+        p.tracks[0].open = 4
+        p.tracks[0].editingWithClipDefaults(saved) { $0.toggleStep(0, notes: [60]) }
         p.addTrack()
         let last = p.tracks.count - 1
         saved.apply(to: &p.tracks[last])
         XCTAssertEqual(p.tracks[0].clips[0]?.fx?["rev.size"], 25)
-        for (track, slot) in [(0, 1), (0, 3), (last, 0), (last, 1)] {
+        for (track, slot) in [(0, 1), (0, 3), (0, 4), (last, 0), (last, 1)] {
             let f = try XCTUnwrap(p.tracks[track].clips[slot]?.fx)
             XCTAssertEqual(f["rev.size"], 63)
             XCTAssertEqual(f["dly.time"], 4.25)
