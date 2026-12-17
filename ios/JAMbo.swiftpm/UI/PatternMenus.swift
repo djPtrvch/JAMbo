@@ -1,3 +1,4 @@
+import Core
 import SwiftUI
 
 /// Меню сетки паттернов: ячейки (copy, paste, delete), строки (имя, повторы, duplicate, copy, paste, delete),

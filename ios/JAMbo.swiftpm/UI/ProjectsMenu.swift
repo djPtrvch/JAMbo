@@ -1,3 +1,4 @@
+import Core
 import SwiftUI
 
 /// Что вводят в окне ввода меню PROJECTS: имя копии (SAVE AS), имя нового проекта при первом SAVE (подставлено

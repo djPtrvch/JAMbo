@@ -1,3 +1,4 @@
+import Core
 import SwiftUI
 
 // Режим WARP редактора сэмпла (docs/ai/sound-sampler.md): по горизонтали — доли (окно масштаба — доли диапазона

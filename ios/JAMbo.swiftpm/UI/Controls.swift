@@ -1,3 +1,4 @@
+import Core
 import SwiftUI
 
 /// Общий тип GeometryReader для крупных окон. Размер и содержимое по-прежнему вычисляет SwiftUI.

@@ -1,3 +1,4 @@
+import Core
 import SwiftUI
 
 /// Окно аранжировщика (S15c, docs/ai/arranger.md): на месте центра. Слева заголовки дорожек, справа таймлайн:

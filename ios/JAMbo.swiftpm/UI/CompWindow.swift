@@ -1,3 +1,4 @@
+import Core
 import SwiftUI
 
 /// Дисплей окна компрессора: TRANSFER (не шире 40 %) | LEVEL | блок COMP. У TRANSFER и LEVEL одна

@@ -1,3 +1,4 @@
+import Core
 import SwiftUI
 
 /// Строка Headphone Monitor под строкой EQ окна коррекции — где и на чём звучит: SPACE (пункт TRANSLATION — тембр и пространство

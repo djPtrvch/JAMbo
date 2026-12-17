@@ -1,3 +1,4 @@
+import Core
 import SwiftUI
 
 /// Строка дорожек: MIX | 1…N | MST. Тап — выбор; свайп вниз — mute, вверх — solo (срабатывает на ~24 px).

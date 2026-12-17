@@ -1,3 +1,4 @@
+import Core
 import SwiftUI
 
 /// Цветовые токены: тёмная и светлая темы.

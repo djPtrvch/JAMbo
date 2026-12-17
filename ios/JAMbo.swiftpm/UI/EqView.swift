@@ -1,3 +1,4 @@
+import Core
 import SwiftUI
 
 /// Какое значение полосы вводят числом (двойной тап по FREQ, GAIN, Q).

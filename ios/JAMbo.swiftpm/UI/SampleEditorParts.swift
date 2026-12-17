@@ -1,3 +1,4 @@
+import Core
 import SwiftUI
 
 /// Строка редактора сэмпла: имя и длина (во время записи — «REC · источник» и время), WARP, REC (S11e), ▶, MONO, CUT, TRIM,

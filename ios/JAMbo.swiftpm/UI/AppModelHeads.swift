@@ -1,3 +1,4 @@
+import Core
 import Foundation
 
 // Пакеты голов (15.11, решение пользователя; Core/Monitor/HeadPack): IMPORT в меню HEAD — .zip с rooms.json и импульсами

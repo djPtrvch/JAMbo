@@ -1,3 +1,4 @@
+import Core
 import Foundation
 
 // Capture (как в Live): ноты, сыгранные без REC, запоминаются у каждой дорожки; ▲ + ▼ ставит последнюю фразу

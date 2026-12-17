@@ -1,3 +1,4 @@
+import Core
 import SwiftUI
 
 /// Дисплей окна сатуратора (решение пользователя: из двух половин DISPLAY — только SPECTRUM):
