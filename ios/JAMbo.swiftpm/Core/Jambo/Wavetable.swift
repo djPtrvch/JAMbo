@@ -275,6 +275,9 @@ public final class WavetableStore {
     public private(set) var displays: [String: WtDisplay] = [:]
     /// Строятся таблицы показа: кто ждёт готовности (все, кто просил).
     private var waitingDisplay: [String: [() -> Void]] = [:]
+    #if DEBUG
+    public var generationTrace: (@Sendable (_ kind: String, _ key: String, _ outcome: String, _ startedAt: TimeInterval?) -> Void)?
+    #endif
 
     /// Таблица показа key, если готова; иначе — в фоне, done — когда готова. Своя таблица — прямо из WAV (не ждёт
     /// звуковую таблицу: её мипмапы строятся дольше); нет файла — nil.
@@ -288,7 +291,14 @@ public final class WavetableStore {
         let name = WavetableKey.name(key)
         let user = WavetableKey.parseUser(key)
         let dir = userDir
+        #if DEBUG
+        let trace = generationTrace
+        #endif
         DispatchQueue.global(qos: .userInitiated).async {
+            #if DEBUG
+            let startedAt = ProcessInfo.processInfo.systemUptime
+            trace?("preview", key, "begin", nil)
+            #endif
             var d: WtDisplay? = nil
             if let u = user {
                 if let dr = dir, let data = try? Data(contentsOf: WtWav.url(u.wav, in: dr)), let w = WtWav.parse(data) {
@@ -297,6 +307,9 @@ public final class WavetableStore {
             } else {
                 d = WtDisplay.builtin(name)
             }
+            #if DEBUG
+            trace?("preview", key, d == nil ? "unavailable" : "ready", startedAt)
+            #endif
             let built: WtDisplay? = d
             DispatchQueue.main.async {
                 if let b = built { self.displays[key] = b }
@@ -324,7 +337,14 @@ public final class WavetableStore {
         let name = WavetableKey.name(key)
         let user = WavetableKey.parseUser(key)
         let dir = userDir
+        #if DEBUG
+        let trace = generationTrace
+        #endif
         DispatchQueue.global(qos: .userInitiated).async {
+            #if DEBUG
+            let startedAt = ProcessInfo.processInfo.systemUptime
+            trace?("table", key, "begin", nil)
+            #endif
             var t: WtTable? = nil
             if let u = user {
                 // Своя: WAV из папки таблиц; нет файла — таблицы нет (звучит BASIC, как без таблицы).
@@ -334,6 +354,9 @@ public final class WavetableStore {
             } else {
                 t = WtTable.builtin(name)
             }
+            #if DEBUG
+            trace?("table", key, t == nil ? "unavailable" : "ready", startedAt)
+            #endif
             let built: WtTable? = t
             DispatchQueue.main.async {
                 if let b = built { self.ready[key] = b }
