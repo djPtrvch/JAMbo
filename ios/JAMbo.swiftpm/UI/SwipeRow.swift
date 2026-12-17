@@ -8,6 +8,7 @@ import SwiftUI
 struct SwipeRow: View {
     static let button: CGFloat = 52
     let title: String
+    var titleLines: Int = 1
     let subtitle: String?
     /// Справа (у проектов — темп, нота, гамма); у открытой строки не видно.
     let meta: String?
@@ -72,7 +73,10 @@ struct SwipeRow: View {
     private var label: some View {
         horizontalStack(spacing: 8) {
             verticalStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 13, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                Text(title)
+                    .font(.system(size: 13, weight: .bold))
+                    .lineLimit(titleLines)
+                    .minimumScaleFactor(titleLines == 1 ? 0.7 : 1)
                 if let s = subtitle {
                     Text(s).font(.system(size: 12)).lineLimit(1)
                 }

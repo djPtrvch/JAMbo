@@ -3,7 +3,9 @@ import SwiftUI
 
 /// Что вводят в окне ввода меню PROJECTS: имя копии (SAVE AS), имя нового проекта при первом SAVE (подставлено
 /// случайное), новое имя проекта из списка (карандаш).
-enum ProjectInput: Equatable {
+enum ProjectInput: Hashable, Identifiable {
+    var id: Self { self }
+
     case saveAs
     case saveNew
     case renameId(String)
@@ -21,7 +23,7 @@ struct ProjectsPage: View {
     var song: () -> Void = {}
     @State private var input: ProjectInput? = nil
     @State private var text: String = ""
-    @State private var saveAsConfirmed = false
+    @State private var confirmedInput: ProjectInput? = nil
     @State private var overwrite: ProjectInfo? = nil
     @State private var opening: ProjectInfo? = nil
     /// EXPORT: готовый временный файл (окно сохранения в «Файлы»); ошибка EXPORT или IMPORT.
@@ -35,14 +37,13 @@ struct ProjectsPage: View {
             model.refreshProjects()
             imported(model.projectImport)
         }
-        .inputAlert(inputTitle, shown: inputShown, text: $text) { enter() }
-        .fullScreenCover(isPresented: saveAsShown, onDismiss: finishSaveAs) {
-            SaveAsNamePanel(text: $text, new: {
-                text = ProjectSession.randomName(model.projectList, avoiding: [ProjectSession.clean(text), model.session.name])
-            }, cancel: {
+        .inputAlert("SAVE", shown: inputShown, text: $text) { enter() }
+        .fullScreenCover(item: namePanelInput, onDismiss: finishNamePanel) { what in
+            ProjectNamePanel(title: what == .saveAs ? "SAVE AS" : "RENAME", text: $text,
+                             new: what == .saveAs ? suggestName : nil, cancel: {
                 input = nil
             }, confirm: {
-                saveAsConfirmed = true
+                confirmedInput = what
                 input = nil
             })
             .presentationBackground(.clear)
@@ -138,13 +139,16 @@ struct ProjectsPage: View {
 
     private func row(_ info: ProjectInfo) -> some View {
         let auto: Bool = info.id == ProjectStore.autosaveId
-        let title: String = auto ? "\(ProjectSession.autosaveName) · \(info.projectName ?? "")" : info.name
+        let autoName = auto ? info.projectName : nil
+        let separateName = autoName?.isEmpty == false
+        let title = separateName ? "\(ProjectSession.autosaveName)\n\(autoName ?? "")" : info.name
         let edit: (() -> Void)? = auto ? nil : { ask(.renameId(info.id), info.name) }
         let current: Bool = !auto && info.id == model.session.id
         var r = SwipeRow(title: title, subtitle: ProjectsPage.date(info.updated), meta: "\(Int(info.bpm.rounded()))",
                          tint: auto ? theme.accentText : nil, current: current,
-                         height: 48, tap: { opening = info }, rename: edit,
+                         height: separateName ? 64 : 48, tap: { opening = info }, rename: edit,
                          delete: { model.deleteProject(id: info.id) })
+        r.titleLines = separateName ? 2 : 1
         r.key = (ProjectSession.keyName(info), keyColor(info, current: current))
         return r
     }
@@ -224,45 +228,36 @@ struct ProjectsPage: View {
     }
 
     private var inputShown: Binding<Bool> {
-        Binding(get: { input != nil && input != .saveAs }, set: { if !$0 && input != .saveAs { input = nil } })
+        Binding(get: { input == .saveNew }, set: { if !$0 && input == .saveNew { input = nil } })
     }
 
-    private var saveAsShown: Binding<Bool> {
-        Binding(get: { input == .saveAs }, set: { if !$0 && input == .saveAs { input = nil } })
+    private var namePanelInput: Binding<ProjectInput?> {
+        Binding(get: { input == .saveNew ? nil : input }, set: { if input != .saveNew { input = $0 } })
     }
 
-    private func finishSaveAs() {
-        guard saveAsConfirmed else { return }
-        saveAsConfirmed = false
-        saveNamedProject(ProjectSession.clean(text))
+    private func suggestName() {
+        text = ProjectSession.randomName(model.projectList, avoiding: [ProjectSession.clean(text), model.session.name])
+    }
+
+    private func finishNamePanel() {
+        guard let what = confirmedInput else { return }
+        confirmedInput = nil
+        let name = ProjectSession.clean(text)
+        if case .renameId(let id) = what {
+            model.renameProject(id: id, to: name)
+        } else {
+            saveNamedProject(name)
+        }
     }
 
     private var overwriteShown: Binding<Bool> {
         Binding(get: { overwrite != nil }, set: { if !$0 { overwrite = nil } })
     }
 
-    private var inputTitle: String {
-        switch input {
-        case .saveAs: return "SAVE AS"
-        case .saveNew: return "SAVE"
-        case .renameId: return "RENAME"
-        case nil: return ""
-        }
-    }
-
     private func enter() {
-        let what: ProjectInput? = input
-        // Paste and system text composition update the draft freely. Apply the limit only on confirmation.
-        let name = ProjectSession.clean(text)
+        guard input == .saveNew else { return }
         input = nil
-        switch what {
-        case .saveAs, .saveNew:
-            saveNamedProject(name)
-        case .renameId(let id):
-            model.renameProject(id: id, to: name)
-        case nil:
-            break
-        }
+        saveNamedProject(ProjectSession.clean(text))
     }
 
     private func saveNamedProject(_ name: String) {
@@ -281,9 +276,10 @@ struct ProjectsPage: View {
 }
 
 /// Отдельная панель позволяет менять черновик имени, не закрывая окно.
-private struct SaveAsNamePanel: View {
+private struct ProjectNamePanel: View {
+    let title: String
     @Binding var text: String
-    let new: () -> Void
+    let new: (() -> Void)?
     let cancel: () -> Void
     let confirm: () -> Void
     @FocusState private var editing: Bool
@@ -294,16 +290,18 @@ private struct SaveAsNamePanel: View {
 
     var body: some View {
         verticalStack(spacing: 16) {
-            Text("SAVE AS")
+            Text(title)
                 .font(.system(size: 17, weight: .semibold))
                 .flexibleFrame(maxWidth: .infinity)
                 .overlay(alignment: .trailing) {
-                    Button("New", action: new)
-                        .font(.system(size: 13, weight: .medium))
-                        .padding(.horizontal, 7)
-                        .fixedFrame(height: 44)
-                        .rectangularHitArea()
-                        .buttonStyle(.plain)
+                    if let new {
+                        Button("New", action: new)
+                            .font(TrackFace.nameFont)
+                            .padding(.horizontal, 7)
+                            .fixedFrame(height: 44)
+                            .rectangularHitArea()
+                            .buttonStyle(.plain)
+                    }
                 }
             TextField("Project name", text: $text)
                 .font(.system(size: 17))

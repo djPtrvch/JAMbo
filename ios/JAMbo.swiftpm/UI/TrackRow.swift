@@ -117,6 +117,7 @@ struct TrackCell: View {
 
 /// Картинка дорожки: имя, M / S, заливка (мигание, mute, solo), рамка; точки MORPH и стема — поверх, в TrackCell.
 struct TrackFace: View, Equatable {
+    static let nameFont: Font = .system(size: 12, weight: .semibold)
     let name: String
     /// Номер дорожки (с 1) — слева внизу, с тем же отступом, что M / S справа вверху (16.11).
     let number: Int
@@ -136,7 +137,7 @@ struct TrackFace: View, Equatable {
         layerStack(alignment: .topTrailing) {
             // Выбранная дорожка — имя крупнее и жирнее; невыбранные — как MIX и MST (12, semibold, разрядка); цвет — белый.
             Text(name)
-                .font(.system(size: selected ? 15 : 12, weight: selected ? .heavy : .semibold))
+                .font(selected ? .system(size: 15, weight: .heavy) : TrackFace.nameFont)
                 .tracking(selected ? 0 : 0.7)
                 .lineLimit(1)
                 .foregroundStyle(theme.text)
