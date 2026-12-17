@@ -207,11 +207,12 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/stats"
           # Память процесса компилятора по времени (RSS, раз в секунду): где пик — в проверке типов или в генерации кода.
-          ( while true; do ps -ww -axo rss=,comm=,args= | awk '$2 ~ /swift-frontend$/ {
-              module = "unknown"
-              for (i = 3; i < NF; i++) if ($i == "-module-name") { module = $(i+1); break }
-              print $1, module
-            } END {print "sample"}'; sleep 1; done ) > "$RUNNER_TEMP/rss.txt" & W=$!
+          (
+            while true; do
+              ps -axo rss=,comm= | awk '/swift-frontend/ {print $1} END {print "sample"}'
+              sleep 1
+            done
+          ) > "$RUNNER_TEMP/rss.txt" & W=$!
           start=$(date +%s)
           xcodebuild build \
             -scheme JAMbo \
@@ -219,6 +220,7 @@ jobs:
             -destination 'generic/platform=iOS' \
             -derivedDataPath "$RUNNER_TEMP/dd" \
             -skipMacroValidation \
+            -showBuildTimingSummary \
             CODE_SIGNING_ALLOWED=NO \
             SWIFT_COMPILATION_MODE=wholemodule \
             OTHER_SWIFT_FLAGS="\$(inherited) -stats-output-dir $RUNNER_TEMP/stats" \
@@ -227,10 +229,13 @@ jobs:
           echo "build seconds: $(( $(date +%s) - start ))"
           awk '
             $1 == "sample" { if (sum > aggregate) aggregate = sum; sum = 0; next }
-            { if ($1 > peaks[$2]) peaks[$2] = $1; sum += $1 }
+            { if ($1 > peak) peak = $1; sum += $1 }
             END {
-              for (module in peaks) printf "RSS %s: %.1f MiB (sampled process peak)\n", module, peaks[module]/1024
-              printf "RSS aggregate: %.1f MiB (sampled simultaneous peak)\n", aggregate/1024
+              if (peak > 0) printf "RSS process peak: %.1f MiB (sampled)\n", peak/1024
+              if (aggregate > 0)
+                printf "RSS aggregate: %.1f MiB (sampled simultaneous peak)\n", aggregate/1024
+              else
+                print "RSS: unavailable (no compiler process was sampled)"
             }' "$RUNNER_TEMP/rss.txt"
           grep -E 'error:|BUILD (SUCCEEDED|FAILED)' "$RUNNER_TEMP/build.log" | sort -u | head -120 || true
           exit "$BUILD_STATUS"
@@ -243,6 +248,17 @@ jobs:
             ${{ runner.temp }}/rss.txt
             ${{ runner.temp }}/stats
           retention-days: 14
+
+      - name: Verify the built app and report bundled audio resource digests
+        working-directory: ios/JAMbo.swiftpm
+        run: |
+          app="$RUNNER_TEMP/dd/Build/Products/Debug-iphoneos/JAMbo.app"
+          test -f "$app/JAMbo"
+          find "$app" -type f \( -name '*.wav' -o -name '*.json' -o -name 'PrivacyInfo.xcprivacy' \) |
+            sort | while IFS= read -r resource; do
+              hash=$(shasum -a 256 "$resource" | cut -d ' ' -f 1)
+              echo "BUNDLE RESOURCE ${resource#"$app/"} $hash"
+            done
 
       - name: Result
         run: |
