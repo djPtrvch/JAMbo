@@ -494,7 +494,7 @@ final class AppModel {
     init() {
         #if DEBUG
         let modelStart = LifecycleTrace.uptime
-        LifecycleTrace.mark("model.init.begin")
+        LifecycleTrace.mark("model.init.begin", critical: true)
         #endif
         trace("model init")
         project = startProject()
@@ -540,8 +540,16 @@ final class AppModel {
 
     func pauseAudio() {
         endInputRecForBackground()
-        if audioStarted { audio.stop() }
+        if audioStarted {
+            audio.stop(reason: settings.backgroundAudio ? "background_transport_stopped" : "background_audio_disabled")
+        }
     }
+
+    #if DEBUG
+    var backgroundAudioDiagnostics: String {
+        "background_audio=\(settings.backgroundAudio) playing=\(playing) audio_started=\(audioStarted) \(audio.lifecycleState)"
+    }
+    #endif
 
     /// Уход в фон: BACKGROUND AUDIO включён и идёт игра — звук играет дальше (запись входа всё равно кончается), иначе —
     /// пауза: сессия отпускается, другие приложения (видео, музыка) играют без помех (9.11).
@@ -550,11 +558,11 @@ final class AppModel {
         #if DEBUG
         let start = LifecycleTrace.uptime
         let policy = settings.backgroundAudio && playing ? "keep" : "pause"
-        LifecycleTrace.mark("audio.background.begin setting=\(settings.backgroundAudio) playing=\(playing) started=\(audioStarted) policy=\(policy) \(audio.lifecycleState)")
+        LifecycleTrace.mark("audio.background.begin policy=\(policy) \(backgroundAudioDiagnostics)", critical: true)
         #endif
         syncBackgroundAudio()
         #if DEBUG
-        LifecycleTrace.mark("audio.background.end \(audio.lifecycleState)", since: start)
+        LifecycleTrace.mark("audio.background.end \(audio.lifecycleState)", since: start, critical: true)
         #endif
     }
 

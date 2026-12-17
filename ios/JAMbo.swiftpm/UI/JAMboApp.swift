@@ -18,7 +18,7 @@ struct JAMboApp: App {
     init() {
         #if DEBUG
         LifecycleTrace.mark("app.init")
-        LifecycleTrace.mark("app.bundle \(Self.bundleDiagnostics)")
+        LifecycleTrace.mark("app.bundle \(Self.bundleDiagnostics) \(LifecycleTrace.memorySample)", critical: true)
         #endif
         trace("app init")
     }
@@ -31,22 +31,19 @@ struct JAMboApp: App {
         }
         .onChange(of: phase) { _, newPhase in
             #if DEBUG
-            if newPhase == .active {
-                LifecycleTrace.mark("scene.active \(Self.bundleDiagnostics) background_audio_setting=\(model.settings.backgroundAudio)")
-            } else {
-                LifecycleTrace.mark("scene.\(newPhase)")
+            switch newPhase {
+            case .active:
+                LifecycleTrace.mark("scene.active \(Self.bundleDiagnostics) background_audio_setting=\(model.settings.backgroundAudio) \(LifecycleTrace.memorySample)", critical: true)
+            case .background:
+                LifecycleTrace.mark("scene.background \(model.backgroundAudioDiagnostics) \(LifecycleTrace.memorySample)", critical: true)
+            default:
+                LifecycleTrace.mark("scene.\(newPhase)", critical: true)
             }
             #endif
             switch newPhase {
             case .active: model.activate()
             case .background:
-                #if DEBUG
-                let saveStart = LifecycleTrace.uptime
-                #endif
                 model.flushAutosave()
-                #if DEBUG
-                LifecycleTrace.mark("scene.background.autosave.end", since: saveStart)
-                #endif
                 model.enterBackground()
             default: break
             }

@@ -3,6 +3,9 @@ import JAMboAudio
 import AVFoundation
 import AVKit
 import SwiftUI
+#if DEBUG
+import UniformTypeIdentifiers
+#endif
 
 /// SETTINGS (S9d): стрелка назад и «Settings»; подпись SECTIONS и вкладки (APPEARANCE — тоже
 /// вкладка); ниже — с чертой — открытая вкладка. Всё прокручивается пальцем.
@@ -90,7 +93,7 @@ struct EngineSettings: View {
         let now: AnyView = AnyView(TimelineView(.periodic(from: .now, by: 0.5)) { _ in
             SettingsNote(text: "Now: \(m.audio.statusLine)")
         })
-        return FormRows(rows: [
+        var rows: [FormRow] = [
             .view(now),
             .note("Always 48 kHz with a 256-sample buffer; iPadOS may choose another buffer."),
             .toggle("BACKGROUND AUDIO", m.settings.backgroundAudio) { m.setBackgroundAudio($0) },
@@ -98,9 +101,63 @@ struct EngineSettings: View {
             .toggle("MULTICORE", m.settings.multicore) { m.setMulticore($0) },
             .view(poolLine),
             .note("ON: synth tracks are shared between several CPU cores — more tracks and voices before the sound breaks up. OFF: one core."),
-        ])
+        ]
+        #if DEBUG
+        rows.append(.view(AnyView(ExportDiagnosticsButton())))
+        #endif
+        return FormRows(rows: rows)
     }
 }
+
+#if DEBUG
+private struct ExportDiagnosticsButton: View {
+    @State private var document: DiagnosticsDocument?
+    @State private var exporting = false
+    @State private var showError = false
+    @State private var errorMessage = ""
+
+    var body: some View {
+        MenuItem(title: "Export Diagnostics") {
+            do {
+                document = DiagnosticsDocument(data: try LifecycleTrace.exportJournal())
+                exporting = true
+            } catch {
+                report(error)
+            }
+        }
+        .fileExporter(isPresented: $exporting, document: document, contentType: .plainText,
+                      defaultFilename: "JAMbo-Diagnostics") { result in
+            if case .failure(let error) = result { report(error) }
+        }
+        .alert("Export failed", isPresented: $showError) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(errorMessage)
+        }
+    }
+
+    private func report(_ error: Error) {
+        errorMessage = error.localizedDescription
+        showError = true
+    }
+}
+
+private struct DiagnosticsDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.plainText] }
+    let data: Data
+
+    init(data: Data) { self.data = data }
+
+    init(configuration: ReadConfiguration) throws {
+        guard let data = configuration.file.regularFileContents else { throw CocoaError(.fileReadCorruptFile) }
+        self.data = data
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}
+#endif
 
 extension EngineSettings {
     /// Состояние MULTICORE (раз в 0,5 с).

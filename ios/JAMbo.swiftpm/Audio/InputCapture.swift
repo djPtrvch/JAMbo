@@ -107,8 +107,11 @@ public final class InputCapture: @unchecked Sendable {
     }
 
     /// Стоп: снять tap; записанное — в 48 кГц (моно вход — моно сэмпл). nil — ничего не записано.
-    func stop() -> (left: [Float], right: [Float]?)? {
+    func stop(reason: String) -> (left: [Float], right: [Float]?)? {
         if let e = engine {
+            #if DEBUG
+            LifecycleTrace.mark("audio.input.stop.requested reason=\(reason)", critical: true)
+            #endif
             e.inputNode.removeTap(onBus: 0)
             e.stop()
         }
@@ -168,6 +171,9 @@ extension AudioHost {
         do {
             let s = AVAudioSession.sharedInstance()
             if s.category != .playAndRecord {
+                #if DEBUG
+                LifecycleTrace.mark("audio.stop.requested reason=input_category_change \(lifecycleState)", critical: true)
+                #endif
                 engine.stop()
                 try configureSession()
                 try engine.start()
@@ -180,12 +186,12 @@ extension AudioHost {
         } catch {
             trace("input error: \(error.localizedDescription)")
         }
-        _ = input.stop()
+        _ = input.stop(reason: "input_start_failed")
         return false
     }
 
     /// ■: движок входа — стоп; записанное (48 кГц) или nil. Сессия остаётся в режиме записи.
     public func endInput() -> (left: [Float], right: [Float]?)? {
-        return input.stop()
+        return input.stop(reason: "input_capture_finished")
     }
 }

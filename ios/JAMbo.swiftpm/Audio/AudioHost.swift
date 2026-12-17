@@ -32,6 +32,11 @@ public final class AudioHost {
     public private(set) var poolStatus: String = "off"
     private var poolGroup: UnsafeMutableRawPointer? = nil
     private var lastProfile: String = ""
+    #if DEBUG
+    private let renderedFrames = AtomicCounter()
+    private var diagnosticTimer: DispatchSourceTimer?
+    private var lastSampledFrames = 0
+    #endif
 
     /// Нагрузка по разделам и доля дорожек синта на помощниках (строка под MULTICORE, раз в 0,5 с; замер включён,
     /// пока открыта вкладка AUDIO ENGINE).
@@ -70,13 +75,26 @@ public final class AudioHost {
             self?.lastRoute = AudioHost.describe(note)
             self?.refreshLatency()
         })
+        #if DEBUG
+        let timer = DispatchSource.makeTimerSource(queue: .main)
+        timer.schedule(deadline: .now() + .seconds(5), repeating: .seconds(5), leeway: .seconds(1))
+        timer.setEventHandler { [weak self] in
+            guard let self else { return }
+            let total = self.renderedFrames.load()
+            let delta = total &- self.lastSampledFrames
+            self.lastSampledFrames = total
+            LifecycleTrace.mark("audio.sample rendered_frames_total=\(total) rendered_frames_delta=\(delta) \(LifecycleTrace.memorySample)", console: false)
+        }
+        diagnosticTimer = timer
+        timer.resume()
+        #endif
     }
 
     #if DEBUG
     public var lifecycleState: String {
         let session = AVAudioSession.sharedInstance()
         let outputs = session.currentRoute.outputs.map { $0.portType.rawValue }.joined(separator: ",")
-        return "engine_running=\(engine.isRunning) suspended=\(suspended) category=\(session.category.rawValue) outputs=\(outputs)"
+        return "engine_running=\(engine.isRunning) suspended=\(suspended) category=\(session.category.rawValue) outputs=\(outputs) rendered_frames_total=\(renderedFrames.load())"
     }
     #endif
 
@@ -102,6 +120,9 @@ public final class AudioHost {
     }
 
     deinit {
+        #if DEBUG
+        diagnosticTimer?.cancel()
+        #endif
         for o in observers { NotificationCenter.default.removeObserver(o) }
     }
 
@@ -115,7 +136,7 @@ public final class AudioHost {
         do {
             trace("audio: session")
             #if DEBUG
-            LifecycleTrace.mark("audio.session.begin")
+            LifecycleTrace.mark("audio.session.begin", critical: true)
             sessionStart = LifecycleTrace.uptime
             #endif
             try configureSession()
@@ -131,13 +152,13 @@ public final class AudioHost {
             refreshPool()
             trace("audio: running")
             #if DEBUG
-            LifecycleTrace.mark("audio.engine.ready \(lifecycleState)")
+            LifecycleTrace.mark("audio.engine.ready \(lifecycleState)", critical: true)
             #endif
             lastError = ""
         } catch {
             #if DEBUG
             if let sessionStart {
-                LifecycleTrace.mark("audio.session.failed", since: sessionStart)
+                LifecycleTrace.mark("audio.session.failed", since: sessionStart, critical: true)
             }
             #endif
             lastError = error.localizedDescription
@@ -146,15 +167,28 @@ public final class AudioHost {
     }
 
     /// Остановка (уход в фон при выключенном BACKGROUND AUDIO).
-    public func stop() {
+    public func stop(reason: String) {
         #if DEBUG
-        LifecycleTrace.mark("audio.stop.requested \(lifecycleState)")
+        LifecycleTrace.mark("audio.stop.requested reason=\(reason) \(lifecycleState)", critical: true)
         #endif
         suspended = true
         restartWork?.cancel()
         restartWork = nil
         engine.pause()
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        #if DEBUG
+        LifecycleTrace.mark("audio.session.deactivate.begin reason=\(reason) \(lifecycleState)", critical: true)
+        #endif
+        do {
+            try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            #if DEBUG
+            LifecycleTrace.mark("audio.session.deactivate.end reason=\(reason) result=success", critical: true)
+            #endif
+        } catch {
+            #if DEBUG
+            let failure = error as NSError
+            LifecycleTrace.mark("audio.session.deactivate.end reason=\(reason) result=failed domain=\(failure.domain) code=\(failure.code)", critical: true)
+            #endif
+        }
     }
 
     /// Смена конфигурации (подключили или отключили USB-аудио — Digitakt и т. п., наушники): уведомления приходят
@@ -173,6 +207,9 @@ public final class AudioHost {
         restartWork = nil
         if suspended { return }
         restarts += 1
+        #if DEBUG
+        LifecycleTrace.mark("audio.stop.requested reason=configuration_change \(lifecycleState)", critical: true)
+        #endif
         engine.stop()
         do {
             if source == nil { attachSource() }
@@ -203,6 +240,9 @@ public final class AudioHost {
         guard let format = AVAudioFormat(standardFormatWithSampleRate: AudioCore.sampleRate, channels: 2) else { return }
         let core = self.core
         let clock = HostClock()
+        #if DEBUG
+        let renderedFrames = self.renderedFrames
+        #endif
         let node = AVAudioSourceNode(format: format) { _, timestamp, frameCount, bufferList -> OSStatus in
             let start = mach_absolute_time()
             // Время хоста, когда блок начнёт звучать (без задержки выхода — её добавляет интерфейс).
@@ -215,6 +255,9 @@ public final class AudioHost {
                let left = buffers[0].mData?.assumingMemoryBound(to: Float.self),
                let right = buffers[1].mData?.assumingMemoryBound(to: Float.self) {
                 core.render(frames: frames, left: left, right: right, host: host)
+                #if DEBUG
+                renderedFrames.store(renderedFrames.load() &+ frames)
+                #endif
             }
             let elapsed: UInt64 = mach_absolute_time() - start
             core.cpu.measure(ns: clock.nanoseconds(elapsed), frames: frames)
@@ -231,7 +274,8 @@ public final class AudioHost {
         #if DEBUG
         let reason = note.userInfo?[AVAudioSessionInterruptionReasonKey] as? UInt
         let reasonText = reason.map { String($0) } ?? "missing"
-        LifecycleTrace.mark("audio.interruption type=\(raw) reason=\(reasonText) \(lifecycleState)")
+        let options = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+        LifecycleTrace.mark("audio.interruption type=\(raw) reason=\(reasonText) options=\(options) \(lifecycleState)", critical: true)
         #endif
         // Звук остановлен нами (фон без игры) — сессию не забираем у других приложений (видео и т. п.).
         if type == .ended && !exporting && !suspended { start() }
@@ -242,6 +286,9 @@ public final class AudioHost {
         exporting = true
         restartWork?.cancel()
         restartWork = nil
+        #if DEBUG
+        LifecycleTrace.mark("audio.stop.requested reason=offline_export \(lifecycleState)", critical: true)
+        #endif
         engine.pause()
     }
 

@@ -47,17 +47,36 @@ extension AppModel {
         autosaveDue = 0
         guard let snap = autosaveSnapshot() else { return }
         let store = projects
-        saveQueue.async { _ = store.save(snap.0, info: snap.1) }
+        saveQueue.async {
+            #if DEBUG
+            let start = LifecycleTrace.uptime
+            LifecycleTrace.mark("autosave.begin trigger=scheduled", console: false)
+            #endif
+            let saved = store.save(snap.0, info: snap.1)
+            #if DEBUG
+            LifecycleTrace.mark("autosave.end trigger=scheduled result=\(saved ? "saved" : "failed")", since: start, console: false)
+            #endif
+            _ = saved
+        }
     }
 
     /// Уход в фон: записать сразу и дождаться записи (приложение могут выгрузить).
     func flushAutosave() {
+        #if DEBUG
+        let start = LifecycleTrace.uptime
+        LifecycleTrace.mark("autosave.begin trigger=background", critical: true)
+        #endif
         autosaveDue = 0
         let snap = autosaveSnapshot()
         let store = projects
-        saveQueue.sync {
-            if let s = snap { _ = store.save(s.0, info: s.1) }
+        let saved = saveQueue.sync {
+            snap.map { store.save($0.0, info: $0.1) }
         }
+        #if DEBUG
+        let result = saved.map { $0 ? "saved" : "failed" } ?? "unchanged"
+        LifecycleTrace.mark("autosave.end trigger=background result=\(result)", since: start, critical: true)
+        #endif
+        _ = saved
     }
 
     private func autosaveSnapshot() -> (Project, ProjectInfo)? {
