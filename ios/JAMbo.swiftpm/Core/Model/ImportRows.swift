@@ -14,6 +14,33 @@ extension Clip {
 }
 
 extension Project {
+    /// Одна подпись инструмента на столбец и видимый набор строк, в порядке отображения.
+    public func patternInstrumentLabels(rows: [Int]) -> [CellRef: String] {
+        var labels: [CellRef: String] = [:]
+        for (i, track) in tracks.enumerated() {
+            var shown: Set<String> = []
+            for row in rows {
+                guard track.clipFilled(row), let clip = track.clips[row] else { continue }
+                let name: String
+                if let original = clip.importedInstrument {
+                    name = original
+                } else if let own = clip.src {
+                    // Прежние импорты не записывали имя дорожки. Свой звук клипа всё ещё определим.
+                    let engine = SynthKey.engine(own.sample).flatMap { SynthEngines.engine($0) }
+                    name = engine?.full ?? files[own.sample] ?? track.name
+                } else if prevRow && clip.hasTrigs {
+                    name = track.name
+                } else {
+                    continue
+                }
+                if !name.isEmpty && shown.insert(name).inserted {
+                    labels[CellRef(track: i, row: row)] = name
+                }
+            }
+        }
+        return labels
+    }
+
     /// Строка k другого проекта не пустая (у какой-нибудь дорожки триги).
     func rowHasTrigs(_ k: Int) -> Bool {
         return tracks.contains { t in t.clipFilled(k) && t.clips[k]!.hasTrigs }
@@ -77,6 +104,7 @@ extension Project {
                 let snd: TrackSound = c.src ?? (o.home ?? o.sound)
                 let own: TrackSound = tracks[i].home ?? tracks[i].sound
                 c.src = snd == own ? nil : snd
+                c.importedInstrument = c.importedInstrument ?? o.name
                 if c.scale == nil { c.scale = other.scale }
                 if c.root == nil { c.root = other.root }
                 if c.fx == nil { c.fx = other.fx }

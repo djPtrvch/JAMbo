@@ -159,7 +159,10 @@ extension Project {
             if plusCopy && !t.stopped && !t.blank && audible(i) {
                 tracks[i].clips[r] = t.clipCopy(t.slot)
                 // Копия клипа PREV — только паттерн (звук старой дорожки остаётся в PREV).
-                if prevRow && t.slot == Project.prevIndex { tracks[i].clips[r]?.src = nil }
+                if prevRow && t.slot == Project.prevIndex {
+                    tracks[i].clips[r]?.src = nil
+                    tracks[i].clips[r]?.importedInstrument = nil
+                }
             } else {
                 tracks[i].putEmptyClip(r, scale: scale, root: root, defaults: defaults)
             }

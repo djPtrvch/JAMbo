@@ -181,7 +181,10 @@ extension AppModel {
     /// дорожки остаётся в PREV).
     func copyClip(_ c: CellRef) {
         clipClipboard = project.tracks[c.track].clipCopy(c.row)
-        if isPrev(c.row) { clipClipboard?.src = nil }
+        if isPrev(c.row) {
+            clipClipboard?.src = nil
+            clipClipboard?.importedInstrument = nil
+        }
     }
 
     func pasteClip(_ c: CellRef) {
@@ -212,7 +215,10 @@ extension AppModel {
             deny(b)
             return
         }
-        if isPrev(a.row) { clip.src = nil }
+        if isPrev(a.row) {
+            clip.src = nil
+            clip.importedInstrument = nil
+        }
         edit { p in p.tracks[b.track].setClip(b.row, clip) }
         viewPage = min(viewPage, seq.pages.count - 1)
     }

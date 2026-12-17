@@ -26,6 +26,26 @@ final class ImportRowsTests: XCTestCase {
         XCTAssertTrue(p.tracks[0].clips[0]!.hasTrigs, "своя строка не тронута")
     }
 
+    func testPatternLabelsFollowImportsAndMix() throws {
+        var p = project("a", trigsRows: [0])
+        p.tracks[0].name = "Kick"
+        var other = project("a", trigsRows: [0, 1])
+        other.tracks[0].name = "Pad"
+        XCTAssertTrue(p.patternInstrumentLabels(rows: [0]).isEmpty)
+        let (mixed, _) = p.mixed(into: other, playing: true, leaving: [])
+        let prev = Params.patternSlots - 1
+        XCTAssertEqual(mixed.patternInstrumentLabels(rows: [0, 1, prev]), [
+            CellRef(track: 0, row: 0): "Pad",
+            CellRef(track: 0, row: prev): "Kick",
+        ])
+
+        XCTAssertEqual(p.importRows(from: other), 2)
+        XCTAssertNil(p.tracks[0].clips[1]?.src, "Одинаковый звук не дублируется в проекте")
+        let restored = try JSONDecoder().decode(Project.self, from: JSONEncoder().encode(p))
+        XCTAssertEqual(restored.patternInstrumentLabels(rows: [0, 1, 2]), [CellRef(track: 0, row: 1): "Pad"])
+        XCTAssertEqual(restored.patternInstrumentLabels(rows: [2]), [CellRef(track: 0, row: 2): "Pad"])
+    }
+
     /// Строки называются именем проекта; несколько — с номером, до 12 знаков.
     func testRowNamesFromProject() {
         var p = project("a", trigsRows: [0])

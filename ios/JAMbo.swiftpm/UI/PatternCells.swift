@@ -13,6 +13,7 @@ struct ClipCellView: View {
     let lifted: Bool
     let target: Bool
     var selected: Bool = false
+    var title: String? = nil
 
     var body: some View {
         let t: Track? = cell.track < model.project.tracks.count ? model.project.tracks[cell.track] : nil
@@ -32,7 +33,7 @@ struct ClipCellView: View {
             if let t = t, filled {
                 let rows = ClipThumb.rows(t, cell.row)
                 ClipThumb(cells: rows)
-                    .padding(.horizontal, 6).padding(.top, rows.count == Params.maxPages ? 14 : 5).padding(.bottom, 7)
+                    .padding(.horizontal, 6).padding(.top, title != nil && rows.count == Params.maxPages ? 14 : 5).padding(.bottom, 7)
             }
             if active && model.playing { ProgressBar(fraction: progress(t)) }
             // Клип тянут на пустую ячейку — загорается «+» (встанет новый клип).
@@ -40,8 +41,8 @@ struct ClipCellView: View {
         }
         .tile(denied ? theme.rec.opacity(0.35) : bg, radius: 6)
         .overlay(alignment: .topLeading) {
-            if let t, filled {
-                Text(t.name)
+            if let title, filled {
+                Text(title)
                     .font(.system(size: 9))
                     .foregroundStyle(theme.dim)
                     .lineLimit(1)

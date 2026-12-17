@@ -84,6 +84,7 @@ public struct SettingsMore: Equatable, Sendable {
     var multicore: Bool = true
     var displayScale: Int = 48
     var knobColumns: Bool = false
+    var importedPatternLabels: Bool = true
     var metronomeVol: Double = 100
 
     public init() {}
@@ -305,6 +306,11 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// SETTINGS → APPEARANCE → KNOB GROUPS (16.11, решение пользователя): группы ручек сеток 4×4 — строками (false,
     /// по умолчанию) или столбцами (true, как до 8.11). Только раскладка на экране: ручка хранится по группе и месту
     /// (p-lock, LFO/ENV, автоматизация, MIDI KNOB группа.место не меняются).
+    public var importedPatternLabels: Bool {
+        get { return more[0].importedPatternLabels }
+        set { more[0].importedPatternLabels = newValue }
+    }
+
     public var knobColumns: Bool {
         get { return more[0].knobColumns }
         set { more[0].knobColumns = newValue }
@@ -367,6 +373,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         let ds: Int = c.value("displayScale", 48)
         displayScale = AppSettings.displayScales.contains(ds) ? ds : 48
         knobColumns = c.value("knobColumns", false)
+        importedPatternLabels = c.value("importedPatternLabels", true)
         randomDrums = c.value("randomDrums", false)
         randomChords = c.value("randomChords", false)
         randomSwing = c.value("randomSwing", false)
@@ -414,6 +421,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         try c.write(arrangeFollow, "arrangeFollow")
         try c.write(displayScale, "displayScale")
         try c.write(knobColumns, "knobColumns")
+        if !importedPatternLabels { try c.write(false, "importedPatternLabels") }
         try c.write(randomDrums, "randomDrums")
         try c.write(randomChords, "randomChords")
         try c.write(randomSwing, "randomSwing")

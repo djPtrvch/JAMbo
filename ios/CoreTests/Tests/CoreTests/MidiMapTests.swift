@@ -205,6 +205,9 @@ final class MidiMapTests: XCTestCase {
         XCTAssertFalse(AppSettings.decode(Data("{}".utf8)).masterHold)
         // Старый файл без ключа — группы строками.
         XCTAssertFalse(AppSettings.decode(Data("{}".utf8)).knobColumns)
+        XCTAssertTrue(AppSettings.decode(Data("{}".utf8)).importedPatternLabels)
+        copy.importedPatternLabels = false
+        XCTAssertFalse(AppSettings.decode(copy.encode()).importedPatternLabels)
         XCTAssertEqual(AppSettings.decode(nil), AppSettings())
         XCTAssertNotEqual(back, AppSettings())
     }

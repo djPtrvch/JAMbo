@@ -285,6 +285,10 @@ enum AppearanceSettings {
             .note("Zoom of the level displays in the master effect windows (COMP, CLIP, LIM): from 0 dBFS down to −48, −32 or −16 dB."),
             .toggle("KNOB GROUPS IN COLUMNS", m.settings.knobColumns) { v in m.updateSettings { $0.knobColumns = v } },
             .note("OFF: each row of the 4×4 knob grid is one group (sound, envelope and filter, sends, mix). ON: each column is one group, as before. Locks, LFO assignments, automation and MIDI stay with their knobs."),
+            .toggle("PATTERN INSTRUMENT NAMES", m.settings.importedPatternLabels) { v in
+                m.updateSettings { $0.importedPatternLabels = v }
+            },
+            .note("Show instrument names for MIX transitions and clips imported from other projects."),
             .toggle("FX ANIMATION", m.settings.fxPictures) { m.setFxPictures($0) },
             .note("While an FX knob is turned, the sample window shows a picture of the effect."),
             .toggle("MIX BUTTON MOMENTARY", m.settings.mixHold) { v in m.updateSettings { $0.mixHold = v } },

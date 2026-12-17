@@ -327,6 +327,8 @@ public struct Clip: Codable, Equatable, Sendable {
     }
     /// Скорость паттерна (S14): степень двойки — 1 (×2), 0 или nil (×1), −1…−4 (1/2…1/16).
     public var rate: Int?
+    /// Название инструмента в исходном проекте, если клип пришёл через IMPORT или MIX PREV.
+    public var importedInstrument: String?
 
     public static let rates: [Int] = [1, 0, -1, -2, -3, -4]
     public static let rateNames: [String] = ["2", "1", "1/2", "1/4", "1/8", "1/16"]

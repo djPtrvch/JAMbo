@@ -21,6 +21,7 @@ struct ProjectsPage: View {
     var song: () -> Void = {}
     @State private var input: ProjectInput? = nil
     @State private var text: String = ""
+    @State private var saveAsConfirmed = false
     @State private var overwrite: ProjectInfo? = nil
     @State private var opening: ProjectInfo? = nil
     /// EXPORT: готовый временный файл (окно сохранения в «Файлы»); ошибка EXPORT или IMPORT.
@@ -35,6 +36,17 @@ struct ProjectsPage: View {
             imported(model.projectImport)
         }
         .inputAlert(inputTitle, shown: inputShown, text: $text) { enter() }
+        .fullScreenCover(isPresented: saveAsShown, onDismiss: finishSaveAs) {
+            SaveAsNamePanel(text: $text, new: {
+                text = ProjectSession.randomName(model.projectList, avoiding: [ProjectSession.clean(text), model.session.name])
+            }, cancel: {
+                input = nil
+            }, confirm: {
+                saveAsConfirmed = true
+                input = nil
+            })
+            .presentationBackground(.clear)
+        }
         .fileMover(isPresented: exportShown, file: exported) { _ in exported = nil }
         .onChange(of: model.projectImport) { _, r in imported(r) }
         .noticeAlert(failure ?? "", shown: failureShown)
@@ -70,7 +82,7 @@ struct ProjectsPage: View {
                     model.newProject()
                 },
                 MenuChoice(title: "SAVE", current: false) { save() },
-                MenuChoice(title: "SAVE AS", current: false) { ask(.saveAs, ProjectSession.randomName(model.projectList)) },
+                MenuChoice(title: "SAVE AS", current: false) { ask(.saveAs, model.session.name) },
             ])
             MenuChoiceButtons(items: [
                 MenuChoice(title: "EXPORT", current: false) { export() },
@@ -212,7 +224,17 @@ struct ProjectsPage: View {
     }
 
     private var inputShown: Binding<Bool> {
-        Binding(get: { input != nil }, set: { if !$0 { input = nil } })
+        Binding(get: { input != nil && input != .saveAs }, set: { if !$0 && input != .saveAs { input = nil } })
+    }
+
+    private var saveAsShown: Binding<Bool> {
+        Binding(get: { input == .saveAs }, set: { if !$0 && input == .saveAs { input = nil } })
+    }
+
+    private func finishSaveAs() {
+        guard saveAsConfirmed else { return }
+        saveAsConfirmed = false
+        saveNamedProject(ProjectSession.clean(text))
     }
 
     private var overwriteShown: Binding<Bool> {
@@ -235,11 +257,7 @@ struct ProjectsPage: View {
         input = nil
         switch what {
         case .saveAs, .saveNew:
-            if let same = model.projectNamed(name) {
-                overwrite = same
-            } else {
-                model.saveProjectAs(name, replace: nil)
-            }
+            saveNamedProject(name)
         case .renameId(let id):
             model.renameProject(id: id, to: name)
         case nil:
@@ -247,10 +265,58 @@ struct ProjectsPage: View {
         }
     }
 
+    private func saveNamedProject(_ name: String) {
+        if let same = model.projectNamed(name) {
+            overwrite = same
+        } else {
+            model.saveProjectAs(name, replace: nil)
+        }
+    }
+
     private func confirmOverwrite() {
         guard let same = overwrite else { return }
         overwrite = nil
         model.saveProjectAs(same.name, replace: same)
+    }
+}
+
+/// Отдельная панель позволяет менять черновик имени, не закрывая окно.
+private struct SaveAsNamePanel: View {
+    @Binding var text: String
+    let new: () -> Void
+    let cancel: () -> Void
+    let confirm: () -> Void
+    @FocusState private var editing: Bool
+
+    var body: some View {
+        verticalStack(spacing: 12) {
+            Text("SAVE AS")
+                .font(.system(size: 16, weight: .semibold))
+                .flexibleFrame(maxWidth: .infinity)
+                .overlay(alignment: .trailing) {
+                    Button("New", action: new)
+                        .font(.system(size: 13, weight: .medium))
+                        .padding(.horizontal, 8)
+                }
+            TextField("Project name", text: $text)
+                .textFieldStyle(.roundedBorder)
+                .focused($editing)
+                .submitLabel(.done)
+                .onSubmit(confirm)
+            horizontalStack(spacing: 8) {
+                Button("Cancel", role: .cancel, action: cancel)
+                    .flexibleFrame(maxWidth: .infinity)
+                Button("OK", action: confirm)
+                    .flexibleFrame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+        }
+        .padding(16)
+        .fixedFrame(width: 290)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22))
+        .flexibleFrame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.black.opacity(0.35).ignoresSafeArea())
+        .onAppear { editing = true }
     }
 }
 

@@ -307,6 +307,7 @@ extension Project {
                 var pc = c
                 // Звук, которым клип звучал (у клипа со своим звуком — его).
                 pc.src = tracks[i].sound
+                pc.importedInstrument = pc.importedInstrument ?? tracks[i].name
                 if clipVolumes { pc.src?.vol = tracks[i].vol(slot: tracks[i].slot) }
                 prev = pc
                 let wait: Bool = i < leaving.count && leaving[i]

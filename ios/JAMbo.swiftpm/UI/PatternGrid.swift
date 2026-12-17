@@ -40,11 +40,13 @@ struct PatternGrid: View {
         measuredView { geo in
             let g = GridGeometry(size: geo.size, step: layout.step, tracks: model.project.tracks.count, rows: model.gridRowsShown)
             let w = model.gridWindow
+            let titles = model.settings.importedPatternLabels
+                ? model.project.patternInstrumentLabels(rows: w.rows.compactMap { $0 }) : [:]
             layerStack(alignment: .topLeading) {
                 // Жест сетки — только на ячейках (колонка строк и дорожки); кнопки справа и меню — свои касания.
                 layerStack(alignment: .topLeading) {
-                    cells(g)
-                    ghostView(g)
+                    cells(g, titles: titles)
+                    ghostView(g, titles: titles)
                     bandView
                 }
                 .fixedFrame(width: g.size.width - g.sceneW - Layout.gap, height: g.size.height, alignment: .topLeading)
@@ -80,16 +82,16 @@ struct PatternGrid: View {
         }
     }
 
-    private func cells(_ g: GridGeometry) -> some View {
+    private func cells(_ g: GridGeometry, titles: [CellRef: String]) -> some View {
         let w = model.gridWindow
         let group: Bool = groupLifted
         return ForEach(0..<g.rows, id: \.self) { r in
-            rowCells(g, r, w, group)
+            rowCells(g, r, w, group, titles: titles)
         }
     }
 
     /// Строка сетки: ячейка строки и клипы дорожек (или «+» под последней) — AnyView (S14, объём кода сборки).
-    private func rowCells(_ g: GridGeometry, _ r: Int, _ w: (rows: [Int?], plusRow: Int?, top: Int, maxTop: Int), _ group: Bool) -> AnyView {
+    private func rowCells(_ g: GridGeometry, _ r: Int, _ w: (rows: [Int?], plusRow: Int?, top: Int, maxTop: Int), _ group: Bool, titles: [CellRef: String]) -> AnyView {
         if let k = w.rows[r] {
             let lifted: Bool = dragRow == k && ghost != nil
             return layerStack(alignment: .topLeading) {
@@ -102,7 +104,7 @@ struct PatternGrid: View {
                 ForEach(0..<g.tracks, id: \.self) { i in
                     let cell = CellRef(track: i, row: k)
                     ClipCellView(model: model, cell: cell, lifted: isLifted(cell, group),
-                                 target: target == cell, selected: model.gridSel.contains(cell))
+                                 target: target == cell, selected: model.gridSel.contains(cell), title: titles[cell])
                         .fixedFrame(width: g.trackW, height: g.rowH)
                         .midiMarks(model, [.button(MidiButtons.clip(i, r))])
                         .offset(g.origin(col: i, row: r))
@@ -149,8 +151,8 @@ struct PatternGrid: View {
     }
 
     /// Поднятые клипы по одному или в группе используют одинаковые размеры и масштаб.
-    private func liftedClip(_ g: GridGeometry, _ cell: CellRef) -> some View {
-        ClipCellView(model: model, cell: cell, lifted: false, target: false)
+    private func liftedClip(_ g: GridGeometry, _ cell: CellRef, title: String?) -> some View {
+        ClipCellView(model: model, cell: cell, lifted: false, target: false, title: title)
             .fixedFrame(width: g.trackW, height: g.rowH)
             .scaleEffect(1.06)
     }
@@ -163,7 +165,7 @@ struct PatternGrid: View {
     }
 
     /// Выделение рамкой под пальцем: копии видимых выделенных клипов — на своих местах со сдвигом пальца.
-    private func groupGhost(_ g: GridGeometry, _ p: CGPoint) -> some View {
+    private func groupGhost(_ g: GridGeometry, _ p: CGPoint, titles: [CellRef: String]) -> some View {
         let w = model.gridWindow
         let start: CGPoint = dragId.flatMap { presses[$0]?.start } ?? p
         let dx: CGFloat = p.x - start.x
@@ -177,7 +179,7 @@ struct PatternGrid: View {
         }
         return layerStack(alignment: .topLeading) {
             ForEach(0..<list.count, id: \.self) { n in
-                liftedClip(g, list[n].cell)
+                liftedClip(g, list[n].cell, title: titles[list[n].cell])
                     .offset(x: list[n].at.width + dx, y: list[n].at.height + dy)
             }
         }
@@ -186,22 +188,23 @@ struct PatternGrid: View {
     }
 
     /// Поднятое пальцем — AnyView (S14, объём кода сборки).
-    private func ghostView(_ g: GridGeometry) -> AnyView {
+    private func ghostView(_ g: GridGeometry, titles: [CellRef: String]) -> AnyView {
         if let p = ghost, groupLifted {
-            return AnyView(groupGhost(g, p))
+            return AnyView(groupGhost(g, p, titles: titles))
         } else if let p = ghost, let k = dragRow {
             // Строка целиком: колонка строк и клипы всех дорожек.
             let row = layerStack(alignment: .topLeading) {
                 SceneCellView(model: model, row: k).fixedFrame(width: g.sceneW, height: g.rowH)
                 ForEach(0..<g.tracks, id: \.self) { i in
-                    ClipCellView(model: model, cell: CellRef(track: i, row: k), lifted: false, target: false)
+                    let cell = CellRef(track: i, row: k)
+                    ClipCellView(model: model, cell: cell, lifted: false, target: false, title: titles[cell])
                         .fixedFrame(width: g.trackW, height: g.rowH)
                         .offset(x: g.origin(col: i, row: 0).width)
                 }
             }
             return positionedGhost(row, x: 0, y: p.y - g.rowH / 2)
         } else if let p = ghost, let c = dragCell {
-            return positionedGhost(AnyView(liftedClip(g, c)), x: p.x - g.trackW / 2, y: p.y - g.rowH / 2)
+            return positionedGhost(AnyView(liftedClip(g, c, title: titles[c])), x: p.x - g.trackW / 2, y: p.y - g.rowH / 2)
         }
         return AnyView(EmptyView())
     }

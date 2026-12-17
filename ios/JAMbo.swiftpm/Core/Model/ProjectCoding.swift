@@ -162,6 +162,7 @@ extension Clip {
         fx = c.optional("fx")
         src = c.optional("src")
         rate = c.optional("rate")
+        importedInstrument = c.optional("importedInstrument")
     }
 
     /// Запись — как прежняя синтезированная (необязательные — только если есть).
@@ -176,6 +177,7 @@ extension Clip {
         try c.writeOptional(fx, "fx")
         try c.writeOptional(src, "src")
         try c.writeOptional(rate, "rate")
+        try c.writeOptional(importedInstrument, "importedInstrument")
     }
 }
 

@@ -62,9 +62,9 @@ public struct ProjectSession: Sendable {
     }
 
     /// Случайное имя для первого SAVE и SAVE AS: «Прилагательное Существительное», не занятое (иначе — с номером).
-    public static func randomName(_ list: [ProjectInfo], seed: UInt64? = nil) -> String {
+    public static func randomName(_ list: [ProjectInfo], seed: UInt64? = nil, avoiding: Set<String> = []) -> String {
         var g = SplitMix(seed ?? UInt64.random(in: 0...UInt64.max))
-        let names = Set(list.map { $0.name })
+        let names = Set(list.map { $0.name }).union(avoiding)
         var last = ""
         for _ in 0..<20 {
             let a: String = nameAdjectives[Int(g.next() % UInt64(nameAdjectives.count))]
