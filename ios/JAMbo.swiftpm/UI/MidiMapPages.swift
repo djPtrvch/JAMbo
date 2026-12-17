@@ -90,7 +90,15 @@ struct MidiMapOptions: View {
                     opt("note", "Note", m.src.type == .note) { $0.src.type = .note }]
         case .control:
             let all: [MidiControl] = model.midiContinuous(m.target) ? MidiControl.allCases : [.momentary, .toggle, .latch]
-            return all.map { c in opt(c.rawValue, c.title, m.control == c) { $0.control = c } }
+            let current = model.midiButtonControl(m)
+            return all.map { c in
+                MidiOption(id: c.rawValue, label: c.title, current: c == current) {
+                    model.mapUpdate { $0.control = c }
+                    if c != .latch, case .button(let name) = m.target, let page = MidiButtons.fxModPage(name) {
+                        model.setPageToggle(page, c == .toggle)
+                    }
+                }
+            }
         case .encoder:
             return MidiEncoder.allCases.map { e in
                 var o = opt(e.rawValue, MidiMapOptions.encName(e), m.enc == e) { $0.enc = e }

@@ -124,7 +124,7 @@ struct MidiMapMain: View {
             AnyView(MidiNumberLine(model: model, m: m)),
             line("Channel", "\(m.src.ch + 1)", .channel),
             line("Event type", m.src.type == .cc ? "CC" : "Note", .event),
-            line("Control type", m.control.title, .control)
+            line("Control type", model.midiButtonControl(m).title, .control)
         ]
         if continuous && m.control == .rel { r.append(line("Encoder", MidiMapOptions.encName(m.enc), .encoder)) }
         if showsRange { r.append(line("Range", "\(pct(m.min)) – \(pct(m.max)) %", .range)) }

@@ -262,7 +262,6 @@ struct RootView: View {
     /// с EQ и окном модуля мастера — до края миниатюр страниц, справа измеритель. Ветки — AnyView (S14: вложенные if
     /// давали огромный тип и много кода у компилятора; состояние внутри ветки сохраняется — тип ветки тот же).
     private func center(_ layout: Layout) -> AnyView {
-        if model.padSoloPanel { return AnyView(WithMeter(model: model) { MixerWindow(model: model, layout: layout) }) }
         if model.browser != nil {
             // Браузер библиотеки — на месте центра (как EQ), справа измеритель.
             return AnyView(WithMeter(model: model) { LibraryBrowser(model: model) })

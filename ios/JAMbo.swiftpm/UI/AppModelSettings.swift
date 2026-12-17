@@ -38,16 +38,27 @@ extension AppModel {
         let index = channelHolds.firstIndex { $0.channel == target && $0.midi == midi }
         if down {
             guard index == nil, channelHoldEnabled(target) else { return }
-            if channelHolds.isEmpty { channelBeforeHold = channel == target ? .track : channel }
+            if channelHolds.isEmpty {
+                channelBeforeHold = (channel == target ? .track : channel, PagePreviewContext(padPage),
+                                     viewPage, spanView, midiPreviewRange)
+            }
             channelHolds.append((target, midi))
             if !midi { _ = closeWindowOnChannelDoubleTap(target) }
             select(channel: target)
         } else if let index {
             let wasLast = index == channelHolds.count - 1
             channelHolds.remove(at: index)
-            let previous = channelHolds.last?.channel ?? channelBeforeHold ?? .track
+            let origin = channelBeforeHold
+            let previous = channelHolds.last?.channel ?? origin?.channel ?? .track
             if channelHolds.isEmpty { channelBeforeHold = nil }
-            if wasLast && channel == target && previous != target { select(channel: previous) }
+            if wasLast && channel == target && previous != target {
+                select(channel: previous)
+                if channelHolds.isEmpty, let origin, origin.context == PagePreviewContext(padPage) {
+                    viewPage = min(origin.page, seq.pages.count - 1)
+                    spanView = origin.span
+                    midiPreviewRange = origin.preview
+                }
+            }
         }
     }
 

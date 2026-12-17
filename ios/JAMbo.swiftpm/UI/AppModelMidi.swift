@@ -54,7 +54,12 @@ extension AppModel {
         let pad = JamboPad()
         let fromPad = isJamboPadInput(source, port: port)
         let press = isCc ? msg.data2 >= 64 : on
-        if !press, let target = midiRun.heldInputs[key] {
+        // У пэдов JAMboPAD в CC приходит velocity. Для FX/MOD/SHIFT любое ненулевое значение означает касание.
+        func buttonPress(_ name: String) -> Bool {
+            if fromPad && isCc && (MidiButtons.fxModPage(name) != nil || name == "SHIFT") { return msg.data2 != 0 }
+            return press
+        }
+        if let target = midiRun.heldInputs[key], !buttonPress(target) {
             traceMidi(port, src, msg.data2, target)
             midiEdge(target, key: key, down: false, cancelled: fromPad && isCc && msg.data2 == 1 && target.hasPrefix("STEP "),
                      lengthGesture: fromPad && isCc && msg.data2 == 1)
@@ -65,7 +70,11 @@ extension AppModel {
         if (midiLearn.on || midiLearn.mapTarget != nil) && (isCc || on) {
             midiLearn.last = src.label
             if let t = midiLearn.mapTarget ?? midiLearn.target {
-                if !press && !midiContinuous(t) { return }
+                if !midiContinuous(t) {
+                    if case .button(let name) = t {
+                        guard buttonPress(name) else { return }
+                    } else if !press { return }
+                }
                 // Тот же источник уже назначен — без записи настроек на каждое сообщение (поток CC при повороте).
                 let current = midiMapping(t)
                 if let current, current.src == src && (current.usesAllInputs || current.input == source) { return }
@@ -102,14 +111,21 @@ extension AppModel {
             midiRun.feedbackHold[src] = Date.timeIntervalSinceReferenceDate
             if case .button(let name) = m.target, !midiContinuous(m.target) {
                 traceMidi(port, src, msg.data2, name)
+                let down = buttonPress(name)
+                if MidiButtons.fxModPage(name) != nil && m.control == .latch {
+                    midiLatch(name, down)
+                    return
+                }
                 if (fromPad && isCc && MidiSettings.isPadButton(name)) ||
                     MidiButtons.number(name, prefix: "PAGE ") != nil || m.control == .momentary ||
                     name == "OCTAVE ▲" || name == "OCTAVE ▼" || name == "CHORD" ||
-                    ((name == "FX" || name == "MOD") && m.control != .latch) ||
+                    MidiButtons.fxModPage(name) != nil ||
                     (MidiButtons.channel(name) != nil && m.control != .latch) {
-                    if press { midiEdge(name, key: key, down: true) }
+                    if down { midiEdge(name, key: key, down: true) }
                     return
                 }
+                applyMapping(m, isCc: isCc, value: msg.data2, press: down)
+                return
             }
             applyMapping(m, isCc: isCc, value: msg.data2, press: press)
             return
@@ -177,7 +193,6 @@ extension AppModel {
     }
 
     func releaseMidiInputs(except active: Set<Int32>) {
-        midiRun.padMuteInputs.formIntersection(active)
         for key in midiRun.noteInputs where !active.contains(key.endpoint) {
             midiNote(MidiMessage(kind: .noteOff, channel: key.message.ch, data1: key.message.num), source: key.endpoint)
         }
@@ -204,7 +219,8 @@ extension AppModel {
         midiRun.lengthBlocked.removeAll()
         midiRun.lengthCopies.removeAll()
         midiRun.padProject = []
-        midiRun.padSoloFrame = []
+        midiRun.padSoloFrames.removeAll()
+        midiRun.mixUsedForSolo = false
         midiRun.feedback.reset()
         midiRun.feedbackHold.removeAll()
         midiRun.assignmentPickup.removeAll()
@@ -403,15 +419,26 @@ extension AppModel {
             return
         }
         guard !midiRun.tempoChordUsed else { return }
+        if target == .mix { midiRun.mixUsedForSolo = false }
         midiRun.channelOrigin = channel
         guard channelHoldEnabled(target) else { return }
         let name = target == .mix ? "MIX" : "MST"
         let pending = DispatchWorkItem { [weak self] in
-            guard let self, self.midiRun.down.contains(name), !self.midiRun.tempoChordUsed else { return }
+            guard let self, self.midiRun.down.contains(name), !self.midiRun.tempoChordUsed,
+                  target != .mix || !self.midiRun.mixUsedForSolo else { return }
             self.channelHold(target, midi: true, down: true)
         }
         midiRun.channelPress = pending
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: pending)
+    }
+
+    /// MUTE + MIX действует на дорожки без открытия MIX, даже если MIX уже успел открыться в momentary.
+    func useMidiSolo() {
+        guard midiMixHeld, !midiRun.mixUsedForSolo else { return }
+        midiRun.mixUsedForSolo = true
+        midiRun.channelPress?.cancel()
+        midiRun.channelPress = nil
+        channelHold(.mix, midi: true, down: false)
     }
 
     func midiChannelRelease(_ target: Channel, cancelled: Bool) {
@@ -425,10 +452,11 @@ extension AppModel {
             if !midiRun.down.contains("MIX") && !midiRun.down.contains("MST") {
                 midiRun.tempoChordUsed = false
             }
-        } else if !cancelled {
+        } else if !cancelled && (target != .mix || !midiRun.mixUsedForSolo) {
             if channelHoldEnabled(target) { _ = closeWindowOnChannelDoubleTap(target) }
             else { tapChannel(target) }
         }
+        if target == .mix { midiRun.mixUsedForSolo = false }
         if !midiRun.down.contains("MIX") && !midiRun.down.contains("MST") { midiRun.channelOrigin = nil }
     }
 

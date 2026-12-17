@@ -133,16 +133,16 @@ extension AppModel {
             if morph != on { toggleMorph() }
             return
         }
-        if name == "FX" || name == "MOD" {
-            let page: GridPage = name == "FX" ? .fx : .mod
-            if latched(page) && !knobShift {
+        if let page = MidiButtons.fxModPage(name) {
+            if knobShift {
+                if on { setPageToggle(page, !latched(page)) }
+            } else {
                 setLatchedPage(page, on)
-                return
             }
+            return
         }
-        let holds = MidiButtons.sources + ["FX", "MOD"]
         let prefixes: [String] = ["STEP ", "KEY "]
-        if holds.contains(name) || prefixes.contains(where: { name.hasPrefix($0) }) ||
+        if MidiButtons.sources.contains(name) || prefixes.contains(where: { name.hasPrefix($0) }) ||
             MidiButtons.channel(name).map({ channelHoldEnabled($0) }) == true {
             midiButton(name, on)
             return

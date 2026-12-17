@@ -38,6 +38,10 @@ struct PagesColumn: View {
                     }
                 }
                 outline(rowH: rowH)
+                let editing = model.viewPages
+                if model.midiPreviewRange?.range == editing, editing.count > 1 {
+                    rangeOutline(editing, rowH: rowH, color: theme.text, inset: 0)
+                }
             }
             .rectangularHitArea()
             .gesture(touches(step: rowH + 4))
@@ -71,12 +75,17 @@ struct PagesColumn: View {
         let t: Track = model.seq
         let from = press?.range?.lowerBound ?? t.playFrom
         let to = press?.range?.upperBound ?? t.playTo
-        let top: CGFloat = CGFloat(from) * (rowH + 4) - 3
-        let h: CGFloat = CGFloat(to - from + 1) * (rowH + 4) - 4 + 6
+        return rangeOutline(from...max(from, to), rowH: rowH, color: theme.accent, inset: -3)
+    }
+
+    private func rangeOutline(_ range: ClosedRange<Int>, rowH: CGFloat, color: Color, inset: CGFloat) -> some View {
+        let step = rowH + PagesColumn.spacing
+        let top = CGFloat(range.lowerBound) * step + inset
+        let height = CGFloat(range.count) * step - PagesColumn.spacing - 2 * inset
         return RoundedRectangle(cornerRadius: 8)
-            .stroke(theme.accent, lineWidth: 1)
-            .fixedFrame(height: h)
-            .padding(.horizontal, -3)
+            .strokeBorder(color, lineWidth: 1)
+            .fixedFrame(height: height)
+            .padding(.horizontal, inset)
             .offset(y: top)
             .allowsHitTesting(false)
     }
@@ -356,7 +365,7 @@ struct PageThumb: View {
             .padding(4)
             .background(current ? theme.panel2 : theme.panel, in: RoundedRectangle(cornerRadius: 6))
             .overlay {
-                if current && (!model.spanView || model.midiPreviewRange != nil) {
+                if current && model.viewPages.count == 1 && !model.spanView {
                     RoundedRectangle(cornerRadius: 6).strokeBorder(theme.text, lineWidth: 1)
                 }
             }

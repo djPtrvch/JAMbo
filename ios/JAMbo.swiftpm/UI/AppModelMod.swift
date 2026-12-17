@@ -62,16 +62,27 @@ extension AppModel {
 
     func latched(_ page: GridPage) -> Bool { return page == .fx ? settings.latchFx : settings.latchMod }
 
+    func setPageToggle(_ page: GridPage, _ on: Bool) {
+        guard latched(page) != on else { return }
+        updateSettings { s in
+            if page == .fx { s.latchFx = on } else { s.latchMod = on }
+        }
+        if !on { setPageHeld(page, false) }
+    }
+
+    /// У экранной кнопки и обычного MIDI-маппинга один режим. LATCH остаётся аппаратным переключателем.
+    func midiButtonControl(_ mapping: MidiMapping) -> MidiControl {
+        guard mapping.control != .latch, case .button(let name) = mapping.target,
+              let page = MidiButtons.fxModPage(name) else { return mapping.control }
+        return latched(page) ? .toggle : .momentary
+    }
+
     /// Нажатие FX или MOD. SHIFT + тап — режим toggle кнопки (и обратно); в режиме toggle тап включает страницу,
     /// следующий — выключает, включённая toggle-кнопка выключает другую; иначе — удержание. Пока держат SHIFT + MORPH
     /// (все дорожки), SHIFT занята MORPH: FX и MOD переключают страницу, режим toggle не меняется (17.11).
     func pagePress(_ page: GridPage) {
         if knobShift {
-            let on = !latched(page)
-            updateSettings { s in
-                if page == .fx { s.latchFx = on } else { s.latchMod = on }
-            }
-            if !on { setPageHeld(page, false) }
+            setPageToggle(page, !latched(page))
             return
         }
         if latched(page) {

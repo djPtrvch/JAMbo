@@ -460,11 +460,11 @@ final class AppModel {
     @ObservationIgnored var _mixMode: Int = 0
     /// Окно микшера при MIX (16.11): открыто ли (тап по окну полос — открыть, ✕ — закрыть).
     @ObservationIgnored var _mixerOpen: Bool = false
-    @ObservationIgnored var _padSoloPanel = false
     /// Последний тап по MIX или MST (двойной — закрыть окно микшера или модуля мастера).
     @ObservationIgnored var mixTapAt: (channel: Channel, at: Date)? = nil
     @ObservationIgnored var _midiPreviewRange: MidiPreviewRange? = nil
-    @ObservationIgnored var channelBeforeHold: Channel? = nil
+    @ObservationIgnored var channelBeforeHold: (channel: Channel, context: PagePreviewContext, page: Int,
+                                                span: Bool, preview: MidiPreviewRange?)? = nil
     @ObservationIgnored var channelHolds: [(channel: Channel, midi: Bool)] = []
     /// FREQ, MASK и LOUD при MIX.
     @ObservationIgnored let mixAn = MixAnalysis()

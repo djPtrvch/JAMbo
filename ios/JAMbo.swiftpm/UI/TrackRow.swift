@@ -25,9 +25,23 @@ struct ChannelCell: View {
     let model: AppModel
     let title: String
     let channel: Channel
-    @GestureState private var pressed = false
 
-    var body: some View {
+    @ViewBuilder var body: some View {
+        if model.channelHoldEnabled(channel) {
+            face.gesture(ButtonPress(enabled: !model.midiLearn.on, pressed: {
+                model.channelHold(channel, midi: false, down: true)
+            }, released: { _ in
+                model.channelHold(channel, midi: false, down: false)
+            }))
+            .onDisappear { model.channelHold(channel, midi: false, down: false) }
+        } else {
+            face.onTapGesture {
+                if !model.midiLearn.on { model.tapChannel(channel) }
+            }
+        }
+    }
+
+    private var face: some View {
         let selected: Bool = model.channel == channel
         return Text(title)
             // Жирность — как у дорожек: выбранная heavy, остальные semibold.
@@ -40,13 +54,6 @@ struct ChannelCell: View {
             }
             .framed(theme.trackBg, line: selected ? theme.accent : Color.clear)
             .rectangularHitArea()
-            .onTapGesture {
-                if !model.channelHoldEnabled(channel) { model.tapChannel(channel) }
-            }
-            .gesture(DragGesture(minimumDistance: 0).updating($pressed) { _, state, _ in state = true },
-                     isEnabled: model.channelHoldEnabled(channel) && !model.midiLearn.on)
-            .onChange(of: pressed) { _, down in model.channelHold(channel, midi: false, down: down) }
-            .onDisappear { model.channelHold(channel, midi: false, down: false) }
     }
 }
 

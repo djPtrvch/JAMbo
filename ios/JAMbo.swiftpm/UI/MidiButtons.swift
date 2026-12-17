@@ -25,6 +25,14 @@ enum MidiButtons {
         }
     }
 
+    static func fxModPage(_ name: String) -> GridPage? {
+        switch name {
+        case "FX": return .fx
+        case "MOD": return .mod
+        default: return nil
+        }
+    }
+
     static let fixed: [String] = ["PLAY", "REC", "PATTERNS", "ARRANGE", "EQ", "ROLL", "UNDO", "REDO", "METRONOME", "CHORD", "OCTAVE ▲",
                                   "OCTAVE ▼", "FX", "MOD", "MORPH", "MIX", "MST",
                                   "ARM MST", "GRID ▲", "GRID ▼", "SHIFT", "ARP", "SOUND ◀", "SOUND ▶", "PAGE ◀", "PAGE ▶", "PAGE ▲",
@@ -157,6 +165,23 @@ extension AppModel {
         if midiRun.stepDown.isEmpty { beginGesture() }
         midiRun.stepDown[key] = press
         heldSteps.insert(index)
+        // Продлить ноту сразу по нажатию цели. Порядок отпускания пэдов не должен менять результат.
+        if channel == .track, seq.step(index)?.on == false,
+           let source = midiRun.stepDown.filter({
+               $0.value.page == page && $0.value.index < index && $0.value.at < at &&
+                   heldSteps.contains($0.value.index) && seq.step($0.value.index)?.on == true
+           }).min(by: { $0.value.at < $1.value.at }) {
+            let origin = source.value.index
+            let old = seq.step(origin)
+            midiRun.stepDown[source.key]?.consumed = true
+            midiRun.stepDown[key]?.consumed = true
+            setNoteLength(origin, index - origin + 1)
+            if let old, let endpoint = key.endpoint, endpoint == source.key.endpoint,
+               origin % Params.stepsPerPage == 0, let result = seq.step(origin) {
+                midiRun.lengthCopies[endpoint] = MidiStepCopy(index: origin, tapIndex: index, page: page,
+                                                              old: old, copied: result)
+            }
+        }
     }
 
     func midiStepRelease(_ key: MidiStepKey, cancelled: Bool, lengthGesture: Bool = false) {
@@ -179,19 +204,9 @@ extension AppModel {
             }).min(by: { $0.value.at < $1.value.at }) {
                 midiRun.stepDown[source.key]?.consumed = true
                 let origin = source.value.index
-                let extendsNote = channel == .track && origin < index && step.at - source.value.at >= 0.35 &&
-                    seq.step(origin)?.on == true && seq.step(index)?.on == false
-                let changed = extendsNote ? origin : index
-                let old: Step?
-                if extendsNote {
-                    old = seq.step(origin)
-                    setNoteLength(origin, index - origin + 1)
-                } else {
-                    old = copyStep(from: origin, to: index)
-                }
-                if let old, let endpoint = key.endpoint, endpoint == source.key.endpoint,
-                   origin % Params.stepsPerPage == 0, let result = seq.step(changed) {
-                    midiRun.lengthCopies[endpoint] = MidiStepCopy(index: changed, tapIndex: index, page: step.page,
+                if let old = copyStep(from: origin, to: index), let endpoint = key.endpoint,
+                   endpoint == source.key.endpoint, origin % Params.stepsPerPage == 0, let result = seq.step(index) {
+                    midiRun.lengthCopies[endpoint] = MidiStepCopy(index: index, tapIndex: index, page: step.page,
                                                                  old: old, copied: result)
                 }
             } else {
@@ -368,7 +383,12 @@ extension AppModel {
     private func midiPressTrackButton(_ name: String) -> Bool {
         let tracks: Int = project.tracks.count
         if let n = MidiButtons.number(name, prefix: "MUTE "), n >= 1 && n <= tracks {
-            if midiMixHeld { toggleSolo(n - 1) } else { toggleMute(n - 1) }
+            if midiMixHeld {
+                useMidiSolo()
+                toggleSolo(n - 1)
+            } else {
+                toggleMute(n - 1)
+            }
             return true
         }
         if let n = MidiButtons.number(name, prefix: "SOLO "), n >= 1 && n <= tracks {

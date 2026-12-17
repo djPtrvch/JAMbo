@@ -287,6 +287,8 @@ enum AppearanceSettings {
             .note("OFF: each row of the 4×4 knob grid is one group (sound, envelope and filter, sends, mix). ON: each column is one group, as before. Locks, LFO assignments, automation and MIDI stay with their knobs."),
             .toggle("FX ANIMATION", m.settings.fxPictures) { m.setFxPictures($0) },
             .note("While an FX knob is turned, the sample window shows a picture of the effect."),
+            .toggle("MIX MOMENTARY", m.settings.mixHold) { v in m.updateSettings { $0.mixHold = v } },
+            .toggle("MASTER MOMENTARY", m.settings.masterHold) { v in m.updateSettings { $0.masterHold = v } },
         ])
     }
 }
@@ -296,8 +298,6 @@ enum MixSettings {
     static func view(_ model: AppModel) -> some View {
         let m: AppModel = model
         return FormRows(rows: [
-            .toggle("MIX WHILE HELD", m.settings.mixHold) { v in m.updateSettings { $0.mixHold = v } },
-            .toggle("MASTER WHILE HELD", m.settings.masterHold) { v in m.updateSettings { $0.masterHold = v } },
             .toggle("CHANGE KEY", m.settings.mixKey) { m.setMixKey($0) },
             .note("ON: on a MIX transition the scale and root note change to the new project. OFF: the scale and root note stay as they are."),
             .toggle("CROSSFADER", m.settings.mixCrossfader) { m.setMixCrossfader($0) },

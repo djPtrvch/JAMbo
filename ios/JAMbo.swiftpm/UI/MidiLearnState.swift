@@ -258,8 +258,8 @@ struct MidiRuntime {
     /// Контроллеры (JAMboPAD): отправленное состояние и поколение выходов при отправке.
     var padProject: [UInt8] = []
     var padTrackFlashes: [UInt8] = []
-    var padSoloFrame: [UInt8] = []
-    var padMuteInputs: Set<Int32> = []
+    var padSoloFrames: [Int32: [UInt8]] = [:]
+    var mixUsedForSolo = false
     var padPage: PadPage? = nil
     var padContext: UInt8 = 0
     var scaleSent = false
