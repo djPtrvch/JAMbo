@@ -287,8 +287,9 @@ enum AppearanceSettings {
             .note("OFF: each row of the 4×4 knob grid is one group (sound, envelope and filter, sends, mix). ON: each column is one group, as before. Locks, LFO assignments, automation and MIDI stay with their knobs."),
             .toggle("FX ANIMATION", m.settings.fxPictures) { m.setFxPictures($0) },
             .note("While an FX knob is turned, the sample window shows a picture of the effect."),
-            .toggle("MIX MOMENTARY", m.settings.mixHold) { v in m.updateSettings { $0.mixHold = v } },
-            .toggle("MASTER MOMENTARY", m.settings.masterHold) { v in m.updateSettings { $0.masterHold = v } },
+            .toggle("MIX BUTTON MOMENTARY", m.settings.mixHold) { v in m.updateSettings { $0.mixHold = v } },
+            .toggle("MASTER BUTTON MOMENTARY", m.settings.masterHold) { v in m.updateSettings { $0.masterHold = v } },
+            .note("Open the page while holding its button. Release to return."),
         ])
     }
 }

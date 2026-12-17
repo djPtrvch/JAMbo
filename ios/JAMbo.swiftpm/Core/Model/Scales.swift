@@ -86,4 +86,13 @@ public enum Scales {
             return m
         }
     }
+
+    /// Клавиша MIDI задаёт ступень и октаву. Нота вне гаммы сохраняется без транспонирования.
+    public static func chord(scale: Int, root: Int, midiNote: Int, kind: Int = 0) -> [Int] {
+        let offset = wrap(midiNote - root, 12)
+        let steps = all[wrap(scale, all.count)].steps
+        guard let degree = steps.firstIndex(of: offset) else { return [midiNote] }
+        let octave = (midiNote - root - offset) / 12 - 1
+        return chord(scale: scale, root: root, octave: octave, degree: degree, kind: kind)
+    }
 }

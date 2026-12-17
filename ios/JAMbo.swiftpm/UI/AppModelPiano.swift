@@ -114,11 +114,10 @@ extension AppModel {
         return Set(s.notes)
     }
 
-    /// Ноты, обведённые белым: ноты зажатого шага, иначе выбранные (нет выбранных — корневая).
+    /// Ноты, обведённые белым: ноты зажатого шага, иначе ноты для следующего трига.
     var shownNotes: Set<Int> {
         if channel == .track, let held = heldSteps.min() { return Set(track.step(held)?.notes ?? []) }
-        let sel = selNotes[selectedTrack]
-        return sel.isEmpty ? [keyNote(0)] : Set(sel)
+        return Set(trigNotes)
     }
 
     /// Ноты звучащего шага выбранной дорожки (белая заливка, пока дорожка мигает).
@@ -182,6 +181,7 @@ extension AppModel {
         // С AUTO запись — аранжировки, ноты в паттерн не пишутся.
         if recOn && playing && !(arrAuto && arrPlay) && heldSteps.isEmpty && channel == .track {
             recIndex = record(track: ti, notes: notes, velocity: settings.velocity ? velocity : nil)
+            if own { inputNotes() }
         } else if own {
             inputNotes()
         }

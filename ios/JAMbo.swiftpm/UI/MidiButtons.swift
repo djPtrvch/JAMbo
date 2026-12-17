@@ -383,12 +383,7 @@ extension AppModel {
     private func midiPressTrackButton(_ name: String) -> Bool {
         let tracks: Int = project.tracks.count
         if let n = MidiButtons.number(name, prefix: "MUTE "), n >= 1 && n <= tracks {
-            if midiMixHeld {
-                useMidiSolo()
-                toggleSolo(n - 1)
-            } else {
-                toggleMute(n - 1)
-            }
+            toggleMute(n - 1)
             return true
         }
         if let n = MidiButtons.number(name, prefix: "SOLO "), n >= 1 && n <= tracks {

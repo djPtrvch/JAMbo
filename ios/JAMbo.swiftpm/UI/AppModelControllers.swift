@@ -16,8 +16,6 @@ extension AppModel {
         return midi.outputs.filter { c.owns($0.name) }.map { $0.id }
     }
 
-    var midiMixHeld: Bool { return midiRun.down.contains("MIX") && !midiRun.tempoChordUsed }
-
     var padPage: PadPage {
         PadPage(channel: channel, trackID: track.id, slot: seq.open,
                 block: seq.editedBlock, page: viewPages.lowerBound)
@@ -60,7 +58,7 @@ extension AppModel {
             midiRun.padTrackFlashes = flashes
         } else {
             midiRun.padProject = []
-            midiRun.padSoloFrames.removeAll()
+            midiRun.padSoloResetOutputs.removeAll()
             midiRun.padPage = nil
             midiRun.scaleSent = false
         }
@@ -78,19 +76,19 @@ extension AppModel {
     }
 
     private func sendPadProject(_ frame: [UInt8], flashes: [UInt8], projectChanged: Bool, flashChanged: Bool) {
-        let solo = JamboPad.soloMessage(tracks: project.tracks, enabled: midiMixHeld)
         for output in midi.outputs where JamboPad().owns(output.name) || midiRun.padSide[output.id] != nil {
             let version = midiRun.padSide[output.id].flatMap { midiLearn.pads[$0]?.version } ?? 0
             let supportsFlash = version >= JamboPad.trackFlashVersion
-            let soloChanged = version >= JamboPad.soloVersion && midiRun.padSoloFrames[output.id] != solo
-            guard projectChanged || (supportsFlash && flashChanged) || soloChanged else { continue }
+            let resetSolo = version >= JamboPad.soloVersion && !midiRun.padSoloResetOutputs.contains(output.id)
+            guard projectChanged || (supportsFlash && flashChanged) || resetSolo else { continue }
             var bytes = frame
             if version >= 0x000900 { bytes.append(midiRun.padContext) }
             if supportsFlash { bytes += flashes }
-            if soloChanged {
-                // Прошивка принимает SOLO с транспорта последнего PROJECT. Передать оба сообщения вместе.
+            if resetSolo {
+                // Сбросить индикацию, которую могла оставить предыдущая версия JAMbo на подключённом пэде.
+                let solo = JamboPad.soloMessage(tracks: [], enabled: false)
                 midi.send(SysEx7.words(bytes) + SysEx7.words(solo), to: output.id)
-                midiRun.padSoloFrames[output.id] = solo
+                midiRun.padSoloResetOutputs.insert(output.id)
             } else {
                 midi.sendSysEx(bytes, to: [output.id])
             }
@@ -102,7 +100,7 @@ extension AppModel {
         midiRun.padSide = [:]
         midiRun.padInputSide = [:]
         midiLearn.pads = [:]
-        midiRun.padSoloFrames.removeAll()
+        midiRun.padSoloResetOutputs.removeAll()
         updateJacks()
         let pad = JamboPad()
         guard settings.midi.isOn(pad.name) else { return }
@@ -137,9 +135,7 @@ extension AppModel {
             case .pageLength(let n, let context):
                 guard padPage == midiRun.padPage, context == midiRun.padContext else { return }
                 midiPatternLength(n, source: source)
-            case .muteMode(let active):
-                if active { useMidiSolo() }
-            case .pad: break
+            case .muteMode, .pad: break
             }
             return
         }
@@ -154,7 +150,7 @@ extension AppModel {
         if midiLearn.pads[side]?.version != out.version {
             midiRun.padProject = []
         }
-        for (id, outputSide) in midiRun.padSide where outputSide == side { midiRun.padSoloFrames[id] = nil }
+        for (id, outputSide) in midiRun.padSide where outputSide == side { midiRun.padSoloResetOutputs.remove(id) }
         midiLearn.pads[side] = out
         updateJacks()
     }

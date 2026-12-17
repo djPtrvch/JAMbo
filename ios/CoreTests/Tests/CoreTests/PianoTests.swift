@@ -46,6 +46,23 @@ final class PianoTests: XCTestCase {
         XCTAssertFalse(t.clearPassStep(5))
     }
 
+    func testMIDIRootChordRecordsAllVoicesAndInsertsThemIntoStep() {
+        let chord = Scales.chord(scale: 1, root: 5, midiNote: 60, kind: 1)
+        XCTAssertEqual(chord, [60, 63, 67, 70])
+        XCTAssertEqual(Scales.chord(scale: 1, root: 5, midiNote: 61, kind: 0), [61, 65, 68])
+        XCTAssertEqual(Scales.chord(scale: 1, root: 5, midiNote: 62, kind: 0), [62])
+        XCTAssertEqual(Scales.chord(scale: 0, root: 0, midiNote: 0), [0, 4, 7])
+        XCTAssertEqual(Scales.chord(scale: 0, root: 0, midiNote: 127), [127, 119, 122])
+        var track = Track(index: 0)
+        track.toggleStep(2, notes: chord)
+        track.recordNotes(3, chord, merge: false, overdub: false, velocity: 0.5)
+        track.recordLength(3, 4)
+        XCTAssertEqual(track.step(2)?.notes, chord)
+        XCTAssertEqual(track.step(3)?.notes, chord)
+        XCTAssertEqual(track.step(3)?.vels, [64, 64, 64, 64])
+        XCTAssertEqual(track.step(3)?.len, 4)
+    }
+
     func testRecordClock() {
         // Шаг 6000 кадров; следующий шаг 10 на кадре 60000.
         let q = RecordClock.tick(frame: 57500, nextTick: 10, nextFrame: 60000, stepFrames: 6000, quantize: true)

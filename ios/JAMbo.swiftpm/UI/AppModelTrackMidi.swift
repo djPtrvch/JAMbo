@@ -60,7 +60,10 @@ extension AppModel {
             let id: Int = MidiSettings.keyId(track: t, channel: msg.channel, note: msg.data1, source: source)
             // Повторный Note On без Note Off — прежняя нота отпускается.
             if keyHolds[id] != nil { keyUp(id: id) }
-            keyDown(id: id, notes: [msg.data1], velocity: v, track: t)
+            let notes = chordEnabled(track: t)
+                ? Scales.chord(scale: project.scale, root: project.root, midiNote: msg.data1, kind: chordKind[t])
+                : [msg.data1]
+            keyDown(id: id, notes: notes, velocity: v, track: t)
         }
     }
 }

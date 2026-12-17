@@ -1031,10 +1031,15 @@ final class AppModel {
         return live.playPos[s]
     }
 
-    /// Ноты трига: выбранные на клавиатуре (S1c), иначе корневая нота октавы.
+    /// Ноты трига: выбранные на клавиатуре (S1c), иначе корневая клавиша текущего режима.
     var trigNotes: [Int] {
         let sel = selNotes[selectedTrack]
-        return sel.isEmpty ? [Scales.baseNote(root: project.root, octave: octave)] : sel.sorted()
+        if chordOn, sel.count <= 1 {
+            let rootNote = sel.first ?? keyNote(0)
+            return Scales.chord(scale: project.scale, root: project.root, midiNote: rootNote,
+                                kind: chordKind[selectedTrack]).sorted()
+        }
+        return sel.isEmpty ? [keyNote(0)] : sel.sorted()
     }
 
     /// Правка выбранной дорожки.

@@ -219,8 +219,6 @@ extension AppModel {
         midiRun.lengthBlocked.removeAll()
         midiRun.lengthCopies.removeAll()
         midiRun.padProject = []
-        midiRun.padSoloFrames.removeAll()
-        midiRun.mixUsedForSolo = false
         midiRun.feedback.reset()
         midiRun.feedbackHold.removeAll()
         midiRun.assignmentPickup.removeAll()
@@ -419,26 +417,15 @@ extension AppModel {
             return
         }
         guard !midiRun.tempoChordUsed else { return }
-        if target == .mix { midiRun.mixUsedForSolo = false }
         midiRun.channelOrigin = channel
         guard channelHoldEnabled(target) else { return }
         let name = target == .mix ? "MIX" : "MST"
         let pending = DispatchWorkItem { [weak self] in
-            guard let self, self.midiRun.down.contains(name), !self.midiRun.tempoChordUsed,
-                  target != .mix || !self.midiRun.mixUsedForSolo else { return }
+            guard let self, self.midiRun.down.contains(name), !self.midiRun.tempoChordUsed else { return }
             self.channelHold(target, midi: true, down: true)
         }
         midiRun.channelPress = pending
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: pending)
-    }
-
-    /// MUTE + MIX действует на дорожки без открытия MIX, даже если MIX уже успел открыться в momentary.
-    func useMidiSolo() {
-        guard midiMixHeld, !midiRun.mixUsedForSolo else { return }
-        midiRun.mixUsedForSolo = true
-        midiRun.channelPress?.cancel()
-        midiRun.channelPress = nil
-        channelHold(.mix, midi: true, down: false)
     }
 
     func midiChannelRelease(_ target: Channel, cancelled: Bool) {
@@ -452,11 +439,10 @@ extension AppModel {
             if !midiRun.down.contains("MIX") && !midiRun.down.contains("MST") {
                 midiRun.tempoChordUsed = false
             }
-        } else if !cancelled && (target != .mix || !midiRun.mixUsedForSolo) {
+        } else if !cancelled {
             if channelHoldEnabled(target) { _ = closeWindowOnChannelDoubleTap(target) }
             else { tapChannel(target) }
         }
-        if target == .mix { midiRun.mixUsedForSolo = false }
         if !midiRun.down.contains("MIX") && !midiRun.down.contains("MST") { midiRun.channelOrigin = nil }
     }
 

@@ -71,7 +71,15 @@ extension AppModel {
 
     /// Режим аккордов клавиш выбранной дорожки (у кнопки RANDOM — нет).
     var chordOn: Bool {
-        return chordMode[selectedTrack] && !randomButton
+        return chordEnabled(track: selectedTrack)
+    }
+
+    /// MIDI может играть дорожку, которая сейчас не выбрана. Режим берётся с дорожки назначения.
+    func chordEnabled(track i: Int) -> Bool {
+        guard project.tracks.indices.contains(i), chordMode[i], !project.tracks[i].arp.mode else { return false }
+        let t = project.tracks[i]
+        if drumRoleOf(t) != nil { return !settings.randomDrums }
+        return !settings.randomSamples || !t.hasCuts
     }
 
     /// Слово на кнопке CHORD: ARP — в режиме ARP; RANDOM — на ударной (при DRUMS) и нарезанной дорожке.
