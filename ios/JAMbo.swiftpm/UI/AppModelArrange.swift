@@ -1,5 +1,4 @@
 import Core
-import JAMboAudio
 import SwiftUI
 
 /// Выбранный блок аранжировщика: дорожка и номер блока.

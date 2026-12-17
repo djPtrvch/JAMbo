@@ -1,5 +1,4 @@
 import Core
-import JAMboAudio
 import SwiftUI
 
 // REC в редакторе сэмпла (S11e): кнопка, меню RECORD FROM, форма волны во время записи.

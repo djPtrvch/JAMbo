@@ -1,5 +1,4 @@
 import Core
-import JAMboAudio
 import SwiftUI
 
 /// Меню звука → MIDI: вход и выход нот выбранной дорожки (TrackMidi, в проекте, с UNDO). Вход — устройство (ALL INPUTS,

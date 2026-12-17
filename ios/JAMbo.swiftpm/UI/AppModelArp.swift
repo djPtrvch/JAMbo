@@ -1,5 +1,4 @@
 import Core
-import JAMboAudio
 import Foundation
 
 // Арпеджиатор (docs/ai/sequencer.md, «Арпеджиатор»): режим кнопки CHORD — CHORD или ARP, настройки дорожки (в проекте,

@@ -1,5 +1,4 @@
 import Core
-import JAMboAudio
 import SwiftUI
 
 /// Бутерброд → SYNC (S13e): GENERAL — SYNC QUANTUM; MIDI CLOCK — вкл./выкл., SEND / RECEIVE,

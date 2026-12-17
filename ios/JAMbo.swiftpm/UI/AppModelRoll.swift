@@ -1,5 +1,4 @@
 import Core
-import JAMboAudio
 import Foundation
 
 /// Пианоролл (S8): окно на месте центра; PATTERNS, EQ, редактор сэмпла и окна модулей мастера не открыты вместе с ним;

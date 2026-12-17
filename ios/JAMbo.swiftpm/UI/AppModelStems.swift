@@ -1,5 +1,4 @@
 import Core
-import JAMboAudio
 import Foundation
 
 // Запись стемов и мастера (S11d): ● у ручки громкости в MIX и ● MASTER под окном при MIX.

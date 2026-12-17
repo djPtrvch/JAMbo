@@ -1,5 +1,4 @@
 import Core
-import JAMboAudio
 import Foundation
 
 /// Измеритель справа и метры MIX: канал, стерео или моно, громкость дорожки с измерителя.

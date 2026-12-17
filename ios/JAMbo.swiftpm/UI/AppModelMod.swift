@@ -1,5 +1,4 @@
 import Core
-import JAMboAudio
 import Foundation
 
 // MOD (удержание MOD): ручки LFO1–3 и ENV выбранной дорожки. Назначение: удерживать LFO1–3 или ENV и вращать ручку

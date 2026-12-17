@@ -1,5 +1,4 @@
 import Core
-import JAMboAudio
 import Foundation
 
 // EXPORT / IMPORT проекта файлом .jambo (S11a; контейнер — ProjectPack).

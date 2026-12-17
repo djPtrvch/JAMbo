@@ -1,5 +1,4 @@
 import Core
-import JAMboAudio
 import Foundation
 
 /// Вкладки SETTINGS (S9d; частоты и размера буфера в настройках нет — всегда 48 кГц и 256; SCALE дисплеев

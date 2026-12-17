@@ -1,5 +1,4 @@
 import Core
-import JAMboAudio
 import UIKit
 
 /// HEAD TRACK (8.11, docs/ai/fx-eq.md): отслеживание головы в строке MONITOR окна коррекции. Тап — вкл./выкл. (не
