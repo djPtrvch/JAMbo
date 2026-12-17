@@ -34,9 +34,6 @@ struct ProjectsPage: View {
             model.refreshProjects()
             imported(model.projectImport)
         }
-        .onChange(of: text) { old, new in
-            if new.count > ProjectSession.nameLimit && new.count > old.count { text = old }
-        }
         .inputAlert(inputTitle, shown: inputShown, text: $text) { enter() }
         .fileMover(isPresented: exportShown, file: exported) { _ in exported = nil }
         .onChange(of: model.projectImport) { _, r in imported(r) }
@@ -233,16 +230,18 @@ struct ProjectsPage: View {
 
     private func enter() {
         let what: ProjectInput? = input
+        // Paste and system text composition update the draft freely. Apply the limit only on confirmation.
+        let name = ProjectSession.clean(text)
         input = nil
         switch what {
         case .saveAs, .saveNew:
-            if let same = model.projectNamed(text) {
+            if let same = model.projectNamed(name) {
                 overwrite = same
             } else {
-                model.saveProjectAs(text, replace: nil)
+                model.saveProjectAs(name, replace: nil)
             }
         case .renameId(let id):
-            model.renameProject(id: id, to: text)
+            model.renameProject(id: id, to: name)
         case nil:
             break
         }

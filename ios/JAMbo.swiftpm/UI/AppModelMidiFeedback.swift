@@ -157,7 +157,11 @@ extension AppModel {
     /// Кнопка горит (как на экране; у кнопок без состояния — UNDO, OCTAVE, стрелки сетки — никогда).
     func midiLit(_ name: String) -> Bool {
         if let i = MidiButtons.sources.firstIndex(of: name) {
-            return channel != .track || heldSources.contains(i + 1)
+            switch channel {
+            case .track: return heldSources.contains(i + 1)
+            case .mix: return mixMode == MidiButtons.mixOrder[i]
+            case .master: return !masterBypass(MidiButtons.masterOrder[i])
+            }
         }
         if let i = MidiButtons.mixModes.firstIndex(of: name) {
             return channel == .mix && mixMode == MidiButtons.mixOrder[i]
