@@ -13,7 +13,7 @@
 ## Swift и Playgrounds
 
 - Package.swift — в виде, который создаёт Playgrounds; правится только через Playgrounds. Значок — только `.placeholder(icon: …)`.
-- На экспериментальной ветке `codex/playgrounds-modular` пакет сохраняет `.iOSApplication` и добавляет локальную цель `Core`. `AppModule` включает `Audio/`, `UI/` и ресурсы, зависит от `Core`. `CoreTests` продолжает собирать те же файлы через существующую ссылку. Проверки ветки и подтверждение на iPad — в [HANDOFF.md](../HANDOFF.md).
+- На экспериментальной ветке `codex/playgrounds-modular` пакет сохраняет `.iOSApplication`. Вариант с тремя модулями собирает `Audio/` отдельной целью `JAMboAudio`, которая зависит от `Core`. `AppModule` включает `UI/` и ресурсы, зависит от обеих целей. Межмодульный доступ через `public`. `CoreTests` собирает то же дерево `Core` через существующую ссылку. Проверки и контрольный вариант с двумя модулями — в [HANDOFF.md](../HANDOFF.md).
 - Swift 5 (не режим Swift 6), минимальная iPadOS 18. Только Swift и фреймворки Apple: без C/C++/Objective-C целей, сторонних пакетов, unsafeFlags, своих entitlements и ключей Info.plist (исключение: UIBackgroundModes: audio, additionalInfoPlistContentFilePath; проверять после правки манифеста). Атомарные значения — Synchronization (запасной вариант — os_unfair_lock с tryLock).
 - Файл не длиннее ~600 строк; тело View короче ~40 строк.
 - Компилятор Playgrounds медленный («unable to type-check in reasonable time»): выражения — по шагам с явными типами, числовые константы — готовым числом, массивы-литералы ≤ ~100 элементов (данные — из Resources).
