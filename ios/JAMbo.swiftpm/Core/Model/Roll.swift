@@ -9,7 +9,7 @@ public struct RollNote: Equatable, Sendable {
     public let len: Int
     public let vel: Double?
 
-    package init(pos: Int, index: Int, k: Int, pitch: Int, len: Int, vel: Double?) {
+    public init(pos: Int, index: Int, k: Int, pitch: Int, len: Int, vel: Double?) {
         self.pos = pos
         self.index = index
         self.k = k

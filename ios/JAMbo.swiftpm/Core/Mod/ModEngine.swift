@@ -130,7 +130,7 @@ public final class ModEngine {
 
     /// Форма LFO: wave 0 Sine, 1 Triangle, 2 Saw, 3 Square, иначе Random.
     @inline(__always)
-    package static func shape(_ wave: Int, _ ph: Double, _ r: Double) -> Double {
+    public static func shape(_ wave: Int, _ ph: Double, _ r: Double) -> Double {
         switch wave {
         case 0: return sin(ph * 2 * Double.pi)
         case 1: return ph < 0.25 ? ph * 4 : (ph < 0.75 ? 2 - ph * 4 : ph * 4 - 4)

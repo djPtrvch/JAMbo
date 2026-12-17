@@ -1,6 +1,6 @@
 /// Условие A:B: триг срабатывает на проходе A из каждых B проходов паттерна.
-package enum TrigCondition {
-    package static let id = "trigCondition"
+public enum TrigCondition {
+    public static let id = "trigCondition"
     /// Ноль — OFF. Старшая тетрада — период, младшая — номер прохода с нуля.
     private static let codes: [UInt8] = {
         var result: [UInt8] = [0]
@@ -31,7 +31,7 @@ package enum TrigCondition {
 
 extension Track {
     /// Режим отображения ручки хранится вместе с дорожкой, независимо от значения условия.
-    package var showsTrigCondition: Bool {
+    public var showsTrigCondition: Bool {
         get { return params["trigConditionMode"] == 1 }
         set { params["trigConditionMode"] = newValue ? 1 : nil }
     }

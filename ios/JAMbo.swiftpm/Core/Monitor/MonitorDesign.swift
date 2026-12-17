@@ -165,7 +165,7 @@ public struct TranslationPreset {
     public var filters: [Filter]
     public var room: String? = nil
 
-    package init(name: String, mono: Bool?, filters: [Filter], room: String? = nil) {
+    public init(name: String, mono: Bool?, filters: [Filter], room: String? = nil) {
         self.name = name
         self.mono = mono
         self.filters = filters

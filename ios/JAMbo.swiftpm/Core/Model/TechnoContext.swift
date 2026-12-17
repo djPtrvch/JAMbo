@@ -1,7 +1,7 @@
 import Foundation
 
 /// События соседних дорожек, спроецированные на шаги генерируемого клипа.
-package struct TechnoContext {
+public struct TechnoContext {
     struct Frame {
         var attacks: Int = 0
         var accent: Int = 0
@@ -31,7 +31,7 @@ package struct TechnoContext {
         return (total, displaced)
     }
 
-    package init(kicks: [Set<Int>]? = nil) {
+    public init(kicks: [Set<Int>]? = nil) {
         guard let kicks = kicks else { return }
         frames = Array(repeating: Frame(), count: kicks.count * 16)
         let bit = 1 << TechnoRole.kick.rawValue
@@ -63,7 +63,7 @@ package struct TechnoContext {
         }
     }
 
-    package func degree(at step: Int, length: Int, scale: Int, root: Int) -> Int? {
+    public func degree(at step: Int, length: Int, scale: Int, root: Int) -> Int? {
         let intervals = Scales.all[Scales.wrap(scale, Scales.all.count)].steps
         var scores = Array(repeating: 0.0, count: 12)
         let end = min(frames.count, step + length)
@@ -90,13 +90,13 @@ package struct TechnoContext {
     }
 }
 
-package struct TechnoSource {
+public struct TechnoSource {
     var role: TechnoRole
-    package var sliceRoles: [Int: TechnoRole] = [:]
-    package var cuts: [Int: TechnoRole] = [:]
-    package var defaultCutRole: TechnoRole?
+    public var sliceRoles: [Int: TechnoRole] = [:]
+    public var cuts: [Int: TechnoRole] = [:]
+    public var defaultCutRole: TechnoRole?
 
-    package init(role: TechnoRole, sliceRoles: [Int: TechnoRole] = [:],
+    public init(role: TechnoRole, sliceRoles: [Int: TechnoRole] = [:],
                  cuts: [Int: TechnoRole] = [:], defaultCutRole: TechnoRole? = nil) {
         self.role = role
         self.sliceRoles = sliceRoles
@@ -107,7 +107,7 @@ package struct TechnoSource {
 
 extension Project {
     /// Сопоставление в половинах шестнадцатой сохраняет оба шага дорожки со скоростью ×2.
-    package func technoContext(target: Int, pages range: ClosedRange<Int>, sources: [Int: TechnoSource],
+    public func technoContext(target: Int, pages range: ClosedRange<Int>, sources: [Int: TechnoSource],
                        excluding: Set<Int> = []) -> TechnoContext {
         let per = Params.stepsPerPage
         let track = tracks[target]

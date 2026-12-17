@@ -3,9 +3,9 @@ import Foundation
 // TEXTURE и GRANULAR (ТЗ «Texture и Granular», GRANULAR — ТЗ «Granular»): значения на ручках 1.1–1.4 (ручки хранятся
 // 0…100, как у всех синтов) и формулы GRANULAR (эталон — docs/prototype/texture-granular.html, вкладка Granular).
 
-package enum TexGran {
+public enum TexGran {
     /// Длина сэмпла GRANULAR выбранной дорожки, с (ставит интерфейс; 0 — нет): POSITION на ручке — в секундах.
-    package static var sourceSeconds: Double = 0
+    public static var sourceSeconds: Double = 0
 
     /// Длина зерна GRANULAR, с: 0,01 · 80^v (10…800 мс).
     @inline(__always) static func grainSize(_ v: Double) -> Double { return 0.01 * pow(80, v) }

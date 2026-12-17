@@ -31,7 +31,7 @@ extension Track {
 
     /// Секвенция короче своих страниц и кончается на последней странице (решение пользователя: одна сплошная
     /// секвенция — новые шаги встают сразу за последним шагом, а не с новой страницы).
-    package var endsShortOnLastPage: Bool {
+    public var endsShortOnLastPage: Bool {
         let n = Params.stepsPerPage
         return length < pages.count * n && (length + n - 1) / n == pages.count
     }
@@ -50,7 +50,7 @@ extension Track {
     /// Шаги steps — сразу за последним шагом секвенции (скрытые шаги за длиной заменяются, страницы добавляются);
     /// длина растёт на их число; если играли все — играют все. false — больше 8 страниц.
     @discardableResult
-    package mutating func appendSteps(_ steps: [Step]) -> Bool {
+    public mutating func appendSteps(_ steps: [Step]) -> Bool {
         let n = Params.stepsPerPage
         let from: Int = length
         let newLen: Int = from + steps.count

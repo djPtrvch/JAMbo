@@ -7,13 +7,13 @@ import Foundation
 
 /// Кольцевой буфер точки съёма: пишет колбэк, читает интерфейс (без блокировок; разрыв на стыке — только в картинке).
 public final class SpectrumTap: @unchecked Sendable {
-    package static let capacity = 8192
+    public static let capacity = 8192
     static let mask = capacity - 1
     let buf: UnsafeMutablePointer<Float>
     /// Всего записано отсчётов.
     let written = AtomicCounter()
 
-    package var framesWritten: Int { written.load() }
+    public var framesWritten: Int { written.load() }
 
     public init() {
         buf = .allocate(capacity: SpectrumTap.capacity)

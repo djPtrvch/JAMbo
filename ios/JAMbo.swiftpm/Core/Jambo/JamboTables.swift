@@ -3,11 +3,11 @@ import Foundation
 // Свои движки JAMbo: константы и таблицы. Таблицы считаются один раз
 // (вне колбэка) в Double (точность эталонов) и хранятся во Float.
 
-package enum Jambo {
+public enum Jambo {
     static let drum = 16
-    package static let analog = 17
+    public static let analog = 17
     static let fm = 18
-    package static let wtable = 19
+    public static let wtable = 19
     /// Ударные (S12, этап 3).
     static let snare = 20
     static let hat = 21
@@ -23,12 +23,12 @@ package enum Jambo {
     /// TEXTURE и GRANULAR (ТЗ «Texture и Granular», «Granular»): стерео-выход; TEXTURE моно (слот 0), GRANULAR
     /// полифоничен (голос на ноту).
     static let texture = 25
-    package static let granular = 26
+    public static let granular = 26
 
     /// Монофоничный движок (слот 0): ударные (KICK, 20–23), SUB и TEXTURE.
     @inline(__always) static func mono(_ e: Int) -> Bool { return e == drum || (e >= snare && e <= texture) }
     /// Стерео-выход движка (TEXTURE, GRANULAR): фильтр голоса по двум каналам, Pan — баланс.
-    @inline(__always) package static func stereo(_ e: Int) -> Bool { return e == texture || e == granular }
+    @inline(__always) public static func stereo(_ e: Int) -> Bool { return e == texture || e == granular }
 
     // HAT: средний тон ряда 808 (геометрическое среднее шести частот), уровень выхода.
     static let hatMean = 416.4
