@@ -93,7 +93,7 @@ Playgrounds на iPad собирает приложение отладочной
    типов по функциям и выражениям, память и объём IR по файлам (скрипты `ios/tools/build-profile-report.py`,
    `ios/tools/build-stats-report.py`).
 3. Читать лог задачи в GitHub Actions по SHA коммита (для первичного просмотра достаточно последних ~185 строк):
-   - `CALIBRATION HEAD: memory … MB, IR insts N, IR functions …` — главное число N (повторяется в самом конце лога);
+   - `CALIBRATION HEAD: memory … MB, IR insts N, IR functions …` — статистика штатной сборки. В экспериментальном профиле `CALIBRATION HEAD/<модуль>` показывает каждую объектную компиляцию, `TOTAL` — максимум Frontend.MaxMallocUsage и суммарный IR, `RSS process peak` — максимум RSS одного процесса по выборке раз в секунду, `RSS aggregate` — максимальная одновременная сумма по процессам;
    - `CODE BYTES / TOP TYPES / TOP FUNCTIONS` — байты машинного кода по видам функций (value witness, outlined,
      closure…), по типам и по функциям: где объём (а не только число функций) — по ним выбирать правку;
    - `error:` / `BUILD FAILED` в шаге сборки — ошибка компиляции UI, исправить до отправки на iPad;
