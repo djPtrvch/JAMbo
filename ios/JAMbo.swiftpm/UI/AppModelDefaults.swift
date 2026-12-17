@@ -82,13 +82,12 @@ extension AppModel {
     /// Двойной тап: к своему значению по умолчанию; уже на нём (или своего нет) — к заводскому.
     func resetKnob(_ slot: Int) {
         guard let scope = defaultScope(slot), let p = param(slot), !p.id.isEmpty else { return }
-        let c: String? = KnobDefaults.companion(p.id)
+        // RATE resets its speed in the current mode. SHIFT + tap selects Pitch or Stretch.
+        let c: String? = p.id == "rate" ? nil : KnobDefaults.companion(p.id)
         let cur: Double = baseValue(p)
         let curC: Double? = c.map { companionValue($0) }
         var v: Double = p.def
         var cv: Double? = c.map { Params.byId[$0]?.def ?? 0 }
-        // RATE: режим PTCH / TSTR сбрасывается только к своему по умолчанию (заводской сброс его не трогает).
-        if p.id == "rate" { cv = curC }
         if let own = knobDefaults.value(scope, p.id) {
             let ownC: Double? = c.flatMap { knobDefaults.value(scope, $0) }
             let same: Bool = abs(own - cur) < 1e-9 && (ownC == nil || ownC == curC)

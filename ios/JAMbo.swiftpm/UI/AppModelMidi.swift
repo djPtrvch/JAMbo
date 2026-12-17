@@ -365,8 +365,8 @@ extension AppModel {
             return
         }
         ensureAudio()
-        let now: Double = Date.timeIntervalSinceReferenceDate
-        if let t = midiRun.pressTap[s], now - t < 0.35 {
+        let tap = KnobTap(time: ProcessInfo.processInfo.systemUptime, shifted: knobShift)
+        if let previous = midiRun.pressTap[s], tap.pairs(with: previous) {
             midiRun.pressTap[s] = nil
             if knobShift { knobShiftTap(s, undo: true) }
             if heldSteps.isEmpty && canAssign, let src = heldSource {
@@ -375,7 +375,7 @@ extension AppModel {
                 knobDoubleTap(s)
             }
         } else {
-            midiRun.pressTap[s] = now
+            midiRun.pressTap[s] = tap
             if knobShift && channel != .mix { armPressSave(s) }
         }
         if channel != .mix {

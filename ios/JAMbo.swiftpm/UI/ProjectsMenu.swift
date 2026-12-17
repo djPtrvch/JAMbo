@@ -289,34 +289,54 @@ private struct SaveAsNamePanel: View {
     @FocusState private var editing: Bool
 
     var body: some View {
-        verticalStack(spacing: 12) {
+        verticalStack(spacing: 16) {
             Text("SAVE AS")
-                .font(.system(size: 16, weight: .semibold))
+                .font(.system(size: 17, weight: .semibold))
                 .flexibleFrame(maxWidth: .infinity)
                 .overlay(alignment: .trailing) {
                     Button("New", action: new)
                         .font(.system(size: 13, weight: .medium))
-                        .padding(.horizontal, 8)
+                        .padding(.horizontal, 7)
+                        .fixedFrame(height: 44)
+                        .rectangularHitArea()
+                        .buttonStyle(.plain)
                 }
             TextField("Project name", text: $text)
-                .textFieldStyle(.roundedBorder)
+                .font(.system(size: 17))
+                .textFieldStyle(.plain)
+                .padding(.horizontal, 13)
+                .fixedFrame(height: 44)
+                .background(Color(uiColor: .secondarySystemFill), in: Capsule())
                 .focused($editing)
                 .submitLabel(.done)
                 .onSubmit(confirm)
             horizontalStack(spacing: 8) {
-                Button("Cancel", role: .cancel, action: cancel)
-                    .flexibleFrame(maxWidth: .infinity)
-                Button("OK", action: confirm)
-                    .flexibleFrame(maxWidth: .infinity)
+                action("Cancel", run: cancel)
+                    .keyboardShortcut(.cancelAction)
+                action("OK", run: confirm)
             }
-            .buttonStyle(.bordered)
         }
-        .padding(16)
-        .fixedFrame(width: 290)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22))
+        .padding(.horizontal, 14)
+        .padding(.top, 22)
+        .padding(.bottom, 14)
+        .flexibleFrame(maxWidth: 310)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 29))
+        .padding(.horizontal, 16)
         .flexibleFrame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black.opacity(0.35).ignoresSafeArea())
         .onAppear { editing = true }
+    }
+
+    private func action(_ title: String, run: @escaping () -> Void) -> some View {
+        Button(action: run) {
+            Text(title)
+                .font(.system(size: 17, weight: .medium))
+                .flexibleFrame(maxWidth: .infinity)
+                .fixedFrame(height: 44)
+                .background(Color(uiColor: .secondarySystemFill), in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 }
 

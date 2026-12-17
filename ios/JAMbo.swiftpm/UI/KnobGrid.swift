@@ -10,7 +10,7 @@ import SwiftUI
 struct KnobGrid: View {
     let model: AppModel
     @State private var turns: [SpatialEventCollection.Event.ID: KnobTurn] = [:]
-    @State private var lastTap: [Int: Date] = [:]
+    @State private var lastTap: [Int: KnobTap] = [:]
     @State private var lift: TrackLift? = nil
     @State private var gridSize: CGSize = .zero
 
@@ -148,7 +148,8 @@ struct KnobGrid: View {
             model.beginGesture()
             return
         }
-        if let t = lastTap[s], Date().timeIntervalSince(t) < 0.35 {
+        let tap = KnobTap(time: ProcessInfo.processInfo.systemUptime, shifted: model.knobShift)
+        if let previous = lastTap[s], tap.pairs(with: previous) {
             lastTap[s] = nil
             // SHIFT + двойной тап снимает p-lock: синхронизацию, переключённую первым тапом, — обратно.
             if model.knobShift { model.knobShiftTap(s, undo: true) }
@@ -159,7 +160,7 @@ struct KnobGrid: View {
             }
             turn.consumed = true
         } else {
-            lastTap[s] = Date()
+            lastTap[s] = tap
             // SHIFT: короткий тап (при отпускании) — Dly Time и Speed LFO по темпу / свободно; удержание 1 с —
             // значение ручки — своё по умолчанию.
             if model.knobShift && model.channel != .mix {
@@ -266,7 +267,7 @@ struct KnobGrid: View {
 
     private func up(_ id: SpatialEventCollection.Event.ID) {
         guard let turn = turns.removeValue(forKey: id) else { return }
-        if turn.shiftTap { model.knobShiftTap(turn.slot) }
+        if turn.shiftTap && model.knobShift { model.knobShiftTap(turn.slot) }
         if !turns.values.contains(where: { $0.slot == turn.slot }) {
             model.knobFingers.remove(turn.slot)
             model.knobTouch(turn.slot, false)
@@ -286,6 +287,16 @@ struct TrackLift {
     var to: Int
     let start: CGPoint
     var cur: CGPoint
+}
+
+/// A normal tap and a SHIFT tap have separate double-tap sequences on screen and over MIDI.
+struct KnobTap {
+    let time: Double
+    let shifted: Bool
+
+    func pairs(with previous: KnobTap) -> Bool {
+        return shifted == previous.shifted && time - previous.time < 0.35
+    }
 }
 
 /// Поворот ручки одним пальцем.

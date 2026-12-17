@@ -246,7 +246,7 @@ struct MidiRuntime {
     var pageTap: MidiPageTap? = nil
     var chordHold: DispatchWorkItem? = nil
     /// Последнее нажатие ручки по позиции (двойное — двойной тап).
-    var pressTap: [Int: Double] = [:]
+    var pressTap: [Int: KnobTap] = [:]
     /// Нажатия ручек с SHIFT (режим TOUCH, 18.11): отпустили без поворота — SHIFT + тап; держат 1 с — значение по
     /// умолчанию (как пальцем); номер — поколение нажатия (отложенное запоминание проверяет, что нажатие то же).
     var pressShift: [Int: Int] = [:]
