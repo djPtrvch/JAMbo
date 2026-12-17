@@ -13,11 +13,12 @@
 ## Swift и Playgrounds
 
 - Package.swift — в виде, который создаёт Playgrounds; правится только через Playgrounds. Значок — только `.placeholder(icon: …)`.
+- На экспериментальной ветке `codex/playgrounds-modular` пакет сохраняет `.iOSApplication` и добавляет локальную цель `Core`. `AppModule` включает `Audio/`, `UI/` и ресурсы, зависит от `Core`. `CoreTests` продолжает собирать те же файлы через существующую ссылку. Проверки ветки и подтверждение на iPad — в [HANDOFF.md](../HANDOFF.md).
 - Swift 5 (не режим Swift 6), минимальная iPadOS 18. Только Swift и фреймворки Apple: без C/C++/Objective-C целей, сторонних пакетов, unsafeFlags, своих entitlements и ключей Info.plist (исключение: UIBackgroundModes: audio, additionalInfoPlistContentFilePath; проверять после правки манифеста). Атомарные значения — Synchronization (запасной вариант — os_unfair_lock с tryLock).
 - Файл не длиннее ~600 строк; тело View короче ~40 строк.
 - Компилятор Playgrounds медленный («unable to type-check in reasonable time»): выражения — по шагам с явными типами, числовые константы — готовым числом, массивы-литералы ≤ ~100 элементов (данные — из Resources).
 - Объём сборки: при повторных попытках в Playgrounds сравнить строку CALIBRATION для текущей и предыдущей версии в Swift build profile. История замеров и порядок калибровки — [методика замера](skills/swift-build-size/SKILL.md). Ориентир для Resources — около 2 МБ; новые головы и комнаты поставлять отдельными пакетами для IMPORT. Меню и формы — списком (MenuChoice, MenuChoiceRow, FormRows), для больших веток if/switch и длинных цепочек модификаторов применять AnyView по результатам профиля и убирать лишние обёртки. Набор значений, который лежит во многих видах или часто копируется (тема, описание параметра), — неизменяемый final class, не структура (Theme, ParamDef, EditorColors): копия класса — одна ссылка, у структуры — функции копирования каждого поля в каждом виде.
-- Имена своих типов не совпадают с типами SwiftUI и Foundation (Scene, View, Text, Color, Path…): Core и UI — один модуль.
+- Имена своих типов не совпадают с типами SwiftUI и Foundation (Scene, View, Text, Color, Path…). В штатном манифесте Core и UI находятся в одном модуле.
 - При изменении модели обеспечь миграцию сохранённых проектов и пресетов. Прототип для iPad передаётся ZIP-архивом папки .swiftpm.
 - Разрешения Microphone и Camera через Capabilities при использовании соответствующих функций.
 
