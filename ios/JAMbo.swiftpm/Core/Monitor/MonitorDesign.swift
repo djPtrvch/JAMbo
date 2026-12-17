@@ -165,6 +165,13 @@ public struct TranslationPreset {
     public var filters: [Filter]
     public var room: String? = nil
 
+    package init(name: String, mono: Bool?, filters: [Filter], room: String? = nil) {
+        self.name = name
+        self.mono = mono
+        self.filters = filters
+        self.room = room
+    }
+
     /// Список пресетов из JSON ({"presets": […]}); ошибка — пусто, пресет без имени или фильтр без частоты — пропуск.
     public static func list(_ data: Data?) -> [TranslationPreset] {
         guard let d = data, let root = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any],

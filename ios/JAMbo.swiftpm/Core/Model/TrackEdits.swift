@@ -31,7 +31,7 @@ extension Track {
 
     /// Секвенция короче своих страниц и кончается на последней странице (решение пользователя: одна сплошная
     /// секвенция — новые шаги встают сразу за последним шагом, а не с новой страницы).
-    var endsShortOnLastPage: Bool {
+    package var endsShortOnLastPage: Bool {
         let n = Params.stepsPerPage
         return length < pages.count * n && (length + n - 1) / n == pages.count
     }

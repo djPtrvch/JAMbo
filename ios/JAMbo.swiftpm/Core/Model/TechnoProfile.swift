@@ -1,11 +1,11 @@
 // Профиль выбирается на одну генерацию. В проекте хранятся только получившиеся шаги.
 
-struct TechnoRandom: RandomNumberGenerator {
+package struct TechnoRandom: RandomNumberGenerator {
     private var state: UInt64
 
-    init(seed: UInt64) { state = seed }
+    package init(seed: UInt64) { state = seed }
 
-    mutating func next() -> UInt64 {
+    package mutating func next() -> UInt64 {
         state &+= 0x9E3779B97F4A7C15
         var x = state
         x = (x ^ (x >> 30)) &* 0xBF58476D1CE4E5B9
@@ -13,7 +13,7 @@ struct TechnoRandom: RandomNumberGenerator {
         return x ^ (x >> 31)
     }
 
-    mutating func chance(_ p: Double) -> Bool { Double.random(in: 0..<1, using: &self) < p }
+    package mutating func chance(_ p: Double) -> Bool { Double.random(in: 0..<1, using: &self) < p }
 
     mutating func integer(_ lower: Int, _ upper: Int) -> Int {
         Int.random(in: lower...upper, using: &self)
@@ -29,10 +29,10 @@ struct TechnoRandom: RandomNumberGenerator {
     }
 }
 
-enum TechnoRole: Int, CaseIterable {
+package enum TechnoRole: Int, CaseIterable {
     case kick, snare, clap, hat, perc, bass, lead, keys, arp, pad
 
-    init(_ drum: DrumRhythm.Role) {
+    package init(_ drum: DrumRhythm.Role) {
         switch drum {
         case .kick: self = .kick
         case .snare: self = .snare
@@ -42,7 +42,7 @@ enum TechnoRole: Int, CaseIterable {
         }
     }
 
-    init(_ part: MelodyRhythm.Role) {
+    package init(_ part: MelodyRhythm.Role) {
         switch part {
         case .bass: self = .bass
         case .lead: self = .lead
@@ -91,12 +91,12 @@ enum TechnoRole: Int, CaseIterable {
     }
 }
 
-enum TechnoProfile: Int, CaseIterable {
+package enum TechnoProfile: Int, CaseIterable {
     case hypnotic, dub, deep, driving, broken, acid
 
     static let weights: [Double] = [25, 15, 20, 20, 10, 10]
 
-    static func choose(_ context: TechnoContext? = nil, using rng: inout TechnoRandom) -> Self {
+    package static func choose(_ context: TechnoContext? = nil, using rng: inout TechnoRandom) -> Self {
         var weights = Self.weights
         if let activity = context?.kickActivity, activity.total > 0 {
             let displaced = Double(activity.displaced) / Double(activity.total)
@@ -110,7 +110,7 @@ enum TechnoProfile: Int, CaseIterable {
         return allCases[rng.pick(weights)]
     }
 
-    var swing: ClosedRange<Int> {
+    package var swing: ClosedRange<Int> {
         switch self {
         case .hypnotic, .acid: return 50...54
         case .dub: return 52...57
@@ -139,7 +139,7 @@ enum TechnoProfile: Int, CaseIterable {
         [1.35, 1, 0.95], [0.65, 1, 1.55], [1, 1.15, 1.35],
     ]
 
-    func progression(using rng: inout TechnoRandom) -> [Int] {
+    package func progression(using rng: inout TechnoRandom) -> [Int] {
         let staticChance: Double = self == .hypnotic || self == .acid ? 0.88 : 0.7
         return rng.chance(staticChance) ? [1] : [1, rng.chance(0.5) ? 7 : 6]
     }

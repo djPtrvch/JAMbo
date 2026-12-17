@@ -1,11 +1,20 @@
 import Foundation
 
-struct TechnoGeneration {
+package struct TechnoGeneration {
     var profile: TechnoProfile
     var context = TechnoContext()
     var turnaround = false
     var percussionVoice = 0
     var splitParadiddle = false
+
+    package init(profile: TechnoProfile, context: TechnoContext = TechnoContext(),
+                 turnaround: Bool = false, percussionVoice: Int = 0, splitParadiddle: Bool = false) {
+        self.profile = profile
+        self.context = context
+        self.turnaround = turnaround
+        self.percussionVoice = percussionVoice
+        self.splitParadiddle = splitParadiddle
+    }
 
     typealias Event = SliceRhythm.Event
     typealias Pattern = [[Event]]

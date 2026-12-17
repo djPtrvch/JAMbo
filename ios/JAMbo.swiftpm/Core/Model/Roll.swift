@@ -8,6 +8,15 @@ public struct RollNote: Equatable, Sendable {
     public let pitch: Int
     public let len: Int
     public let vel: Double?
+
+    package init(pos: Int, index: Int, k: Int, pitch: Int, len: Int, vel: Double?) {
+        self.pos = pos
+        self.index = index
+        self.k = k
+        self.pitch = pitch
+        self.len = len
+        self.vel = vel
+    }
 }
 
 public enum Roll {

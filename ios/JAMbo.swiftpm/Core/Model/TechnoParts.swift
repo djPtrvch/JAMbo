@@ -49,7 +49,7 @@ extension MelodyRhythm {
 
     /// Прежние ряды ступеней для PAD, KEYS и ARP. Интервалы в полутонах зависят от выбранной гаммы.
     /// Индекс ряда общий на прогрессию.
-    static let technoKinds: [[Int]] = hexRows("0246 02468 046")
+    package static let technoKinds: [[Int]] = hexRows("0246 02468 046")
 
     /// Прогрессии пэда Techno (ступени на страницы 1…4): своя у PAD, первая — тоника; гармония баса и лида — общая.
     static let padProgressions: [[Int]] = hexRows("1767 1671 1776 1617 1716 1667")

@@ -62,7 +62,7 @@ final class BandStereo {
     /// Кадр (при MIX): новые отсчёты колец гониометра.
     func tick(_ s: MasterScope) {
         if setups.count < 6 { return }
-        let end: Int = s.gonioL.written.load()
+        let end: Int = s.gonioL.framesWritten
         let n: Int = seen < 0 ? 0 : min(BandStereo.cap, end - seen)
         seen = end
         if n <= 0 { return }

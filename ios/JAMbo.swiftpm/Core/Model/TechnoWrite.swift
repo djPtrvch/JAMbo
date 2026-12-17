@@ -130,14 +130,14 @@ extension Track {
 }
 
 /// Партия одной дорожки ансамбля (считается до правки проекта).
-enum EnsembleJob {
+package enum EnsembleJob {
     case drums(note: Int, role: DrumRhythm.Role)
     case slices(pieces: [SliceRhythm.Piece], cuts: [Int: SliceRhythm.Cut], note: Int)
     case part(role: MelodyRhythm.Role, octave: Int, root: Int, single: Bool)
 }
 
 extension Project {
-    mutating func writeTechnoJob(_ job: EnsembleJob, track i: Int, pages range: ClosedRange<Int>,
+    package mutating func writeTechnoJob(_ job: EnsembleJob, track i: Int, pages range: ClosedRange<Int>,
                                  degrees: [Int], kind: Int, octave: Int,
                                        generation: TechnoGeneration, shared: Bool, swing: Double?,
                                        results: inout [Int: [Int]], using rng: inout TechnoRandom) {
@@ -173,7 +173,7 @@ extension Project {
 
     /// Обрабатывает ансамбль на рабочей копии Project до штатной публикации AppModel.edit.
     @discardableResult
-    mutating func writeTechnoEnsemble(_ jobs: [(Int, ClosedRange<Int>, EnsembleJob)], sources: [Int: TechnoSource],
+    package mutating func writeTechnoEnsemble(_ jobs: [(Int, ClosedRange<Int>, EnsembleJob)], sources: [Int: TechnoSource],
                                       octaves: [Int], autoSwing: Bool, results: inout [Int: [Int]],
                                       using rng: inout TechnoRandom) -> [Int] {
         // Равный приоритет сохраняет порядок дорожек. KIT готовится целиком, начиная с его бочки.

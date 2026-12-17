@@ -44,7 +44,7 @@ final class ScopeState {
                 carry[k] = 0
             }
             let tap = s.taps[k]
-            let end: Int = tap.written.load()
+            let end: Int = tap.framesWritten
             if !on[k] {
                 if seen[k] >= 0 { clear(k) }
                 seen[k] = -1
@@ -56,7 +56,7 @@ final class ScopeState {
             tap.read(into: buf, count: n, end: end)
             fold(k, n, spc, w)
         }
-        let end: Int = s.gonioL.written.load()
+        let end: Int = s.gonioL.framesWritten
         s.gonioL.read(into: gl, count: ScopeState.gonioN, end: end)
         s.gonioR.read(into: gr, count: ScopeState.gonioN, end: end)
         gonioOk = end > 0
