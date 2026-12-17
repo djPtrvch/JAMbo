@@ -133,7 +133,8 @@ extension AppModel {
         let t = project.tracks[i]
         if !t.clipFilled(k) {
             let s = project.scale, r = project.root
-            edit { p in p.tracks[i].putEmptyClip(k, scale: s, root: r) }
+            let defaults = knobDefaults
+            edit { p in p.tracks[i].putEmptyClip(k, scale: s, root: r, defaults: defaults) }
             viewPage = 0
             queueClip(i, k)
         } else if k == t.slot && !t.stopped {
@@ -219,7 +220,8 @@ extension AppModel {
     // MARK: — строки
 
     func addRow() {
-        edit { p in p.addRow() }
+        let defaults = knobDefaults
+        edit { p in p.addRow(defaults: defaults) }
         gridTop = Params.patternSlots
     }
 

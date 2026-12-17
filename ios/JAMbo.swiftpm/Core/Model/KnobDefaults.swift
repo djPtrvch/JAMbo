@@ -53,13 +53,27 @@ public struct KnobDefaults: Codable, Equatable, Sendable {
         return values[KnobDefaults.key(scope, id)]
     }
 
-    /// Звук и MOD дорожки — по своим значениям.
+    /// Новая дорожка: звук, MOD, EQ и эффекты её новых клипов.
     public func apply(to t: inout Track) {
         applySound(to: &t)
         for id in Params.modIds + Params.lfoSyncIds {
             if let v = value("mod", id) { t.params[id] = v }
         }
         if let b = eqTrack { t.eq.apply(KnobDefaults.eqPreset(b), tracks: 0) }
+        let fx = trackFx()
+        if !fx.isEmpty {
+            for k in t.clips.indices {
+                guard let clip = t.clips[k] else { continue }
+                t.clips[k]?.fx = (clip.fx ?? [:]).merging(fx) { current, _ in current }
+            }
+        }
+    }
+
+    /// Эффекты новой дорожки или клипа. Duck остаётся общим для проекта.
+    func trackFx() -> [String: Double] {
+        var result: [String: Double] = [:]
+        for id in Params.fxIds where Project.trackFx(id) { result[id] = value("fx", id) }
+        return result
     }
 
     /// Ручки звука дорожки (сэмплер или движок синта) — по своим значениям его области.

@@ -63,8 +63,9 @@ extension Track {
     }
 
     /// Клип с пустым паттерном (одна пустая страница) в ячейку k.
-    public mutating func putEmptyClip(_ k: Int, scale: Int?, root: Int?) {
-        clips[k] = Clip(scale: scale, root: root)
+    public mutating func putEmptyClip(_ k: Int, scale: Int?, root: Int?, defaults: KnobDefaults? = nil) {
+        let fx = defaults?.trackFx() ?? [:]
+        clips[k] = Clip(scale: scale, root: root, fx: fx.isEmpty ? nil : fx)
     }
 
     /// Клип в ячейку k (вместо прежнего) — независимая копия.
@@ -138,7 +139,7 @@ extension Project {
     }
 
     /// «+» под строками: COPY PLAYING — копии клипов играющих (и слышимых) дорожек, остальным — пустые паттерны.
-    public mutating func addRow() {
+    public mutating func addRow(defaults: KnobDefaults? = nil) {
         if !canAddRow { return }
         let r = visibleRows
         for i in tracks.indices {
@@ -149,7 +150,7 @@ extension Project {
                 // Копия клипа PREV — только паттерн (звук старой дорожки остаётся в PREV).
                 if prevRow && t.slot == Project.prevIndex { tracks[i].clips[r]?.src = nil }
             } else {
-                tracks[i].putEmptyClip(r, scale: scale, root: root)
+                tracks[i].putEmptyClip(r, scale: scale, root: root, defaults: defaults)
             }
         }
         rows = r + 1

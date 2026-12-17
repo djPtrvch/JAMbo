@@ -223,6 +223,7 @@ struct KnobGrid: View {
             t.moved = true
             // Поворот с SHIFT — не тап и не запоминание значения по умолчанию.
             t.shiftTap = false
+            lastTap[t.slot] = nil
             t.lastY = y
             turns[id] = t
             return

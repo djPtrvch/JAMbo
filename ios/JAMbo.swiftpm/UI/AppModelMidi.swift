@@ -300,6 +300,7 @@ extension AppModel {
         ensureAudio()
         // Поворот нажатого с SHIFT энкодера — не тап и не запоминание значения по умолчанию.
         midiRun.pressShift[s] = nil
+        midiRun.pressTap[s] = nil
         if heldSteps.isEmpty, canAssign, let src = heldSource, let p = param(s) {
             guard let cur = midiAssignmentNorm(s) else { return }
             let n = input.knobValue(m, cur: cur)

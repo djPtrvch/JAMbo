@@ -3,6 +3,43 @@ import XCTest
 
 /// Свои значения ручек по умолчанию: области, спутники, новый проект и дорожка.
 final class KnobDefaultsTests: XCTestCase {
+    func testFXDefaultsFollowNewClipsAndTracksWithoutChangingExistingClips() throws {
+        var d = KnobDefaults()
+        d.values["fx/rev.size"] = 63
+        d.values["fx/dly.time"] = 4.25
+        d.values["fx/dly.sync"] = 0
+        d.values["fx/od.drive"] = 72
+        d.values["fx/sc.attack"] = 12
+        let saved = KnobDefaults.decode(d.encode())
+
+        var p = Project()
+        p.setFx(track: 0, "rev.size", 25)
+        p.fx["sc.attack"] = 7
+        p.addRow(defaults: saved)
+        p.tracks[0].putEmptyClip(3, scale: p.scale, root: p.root, defaults: saved)
+        p.addTrack()
+        let last = p.tracks.count - 1
+        saved.apply(to: &p.tracks[last])
+        XCTAssertEqual(p.tracks[0].clips[0]?.fx?["rev.size"], 25)
+        for (track, slot) in [(0, 1), (0, 3), (last, 0), (last, 1)] {
+            let f = try XCTUnwrap(p.tracks[track].clips[slot]?.fx)
+            XCTAssertEqual(f["rev.size"], 63)
+            XCTAssertEqual(f["dly.time"], 4.25)
+            XCTAssertEqual(f["dly.sync"], 0)
+            XCTAssertEqual(f["od.drive"], 72)
+            XCTAssertNil(f["sc.attack"])
+        }
+        XCTAssertEqual(p.fx["sc.attack"], 7)
+        p.tracks[0].activate(3)
+        let reloaded = try JSONDecoder().decode(Project.self, from: JSONEncoder().encode(p))
+        XCTAssertEqual(reloaded.fxValue(track: 0, "dly.time"), 4.25)
+        XCTAssertEqual(reloaded.fxValue(track: 0, "dly.sync"), 0)
+        var fresh = Project()
+        saved.apply(to: &fresh)
+        XCTAssertEqual(fresh.fxValue(track: 0, "rev.size"), 63)
+        XCTAssertEqual(fresh.fxValue(track: 0, "sc.attack"), 12)
+    }
+
     func testApplyToProjectAndTrack() {
         var d = KnobDefaults()
         d.values[KnobDefaults.key("sampler", "filter")] = -40
