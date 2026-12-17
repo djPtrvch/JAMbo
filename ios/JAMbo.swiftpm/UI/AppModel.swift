@@ -1,4 +1,3 @@
-import Core
 import Foundation
 import Observation
 
@@ -546,7 +545,15 @@ final class AppModel {
     /// пауза: сессия отпускается, другие приложения (видео, музыка) играют без помех (9.11).
     func enterBackground() {
         inBackground = true
+        #if DEBUG
+        let start = LifecycleTrace.uptime
+        let policy = settings.backgroundAudio && playing ? "keep" : "pause"
+        LifecycleTrace.mark("audio.background.begin setting=\(settings.backgroundAudio) playing=\(playing) started=\(audioStarted) policy=\(policy) \(audio.lifecycleState)")
+        #endif
         syncBackgroundAudio()
+        #if DEBUG
+        LifecycleTrace.mark("audio.background.end \(audio.lifecycleState)", since: start)
+        #endif
     }
 
     /// В фоне: звук — только пока идёт игра (остановили по MIDI или кончилась аранжировка — сессия отпускается).

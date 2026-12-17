@@ -1,4 +1,3 @@
-import Core
 import CoreMIDI
 import Foundation
 import Observation

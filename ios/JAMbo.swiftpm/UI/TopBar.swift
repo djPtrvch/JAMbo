@@ -1,4 +1,3 @@
-import Core
 import SwiftUI
 
 /// Верхняя панель: меню, BPM, метроном | SCALE, ROOT, UNDO, PLAY, REC, REDO, пианоролл, EQ | PATTERNS, ARRANGE, CPU.

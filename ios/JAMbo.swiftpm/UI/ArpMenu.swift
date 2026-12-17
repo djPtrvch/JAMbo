@@ -1,4 +1,3 @@
-import Core
 import SwiftUI
 
 /// Раздел ARP в меню под CHORD (не на ударной дорожке): GATE; OCTAVES, RATE и LATCH — в окне CHORD в режиме ARP.

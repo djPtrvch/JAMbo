@@ -1,4 +1,3 @@
-import Core
 import Foundation
 
 // Правки из интерфейса: шаги, ручки (с p-lock), страницы.

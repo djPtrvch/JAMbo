@@ -1,4 +1,3 @@
-import Core
 import SwiftUI
 
 /// Окно MIDI MAP (S13c): плавающее, не закрывает экран, перетаскивается за

@@ -1,4 +1,3 @@
-import Core
 import SwiftUI
 
 /// Кривые окна коррекции наушников поверх поля EQ: PHONE CURVE (профиль наушников, белая), CORRECT CURVE (своя

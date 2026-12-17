@@ -1,4 +1,3 @@
-import Core
 import Foundation
 
 // EXPORT / IMPORT проекта файлом .jambo (S11a; контейнер — ProjectPack).

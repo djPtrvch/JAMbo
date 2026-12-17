@@ -1,4 +1,4 @@
-import Core
+import Foundation
 import SwiftUI
 
 @main
@@ -8,6 +8,9 @@ struct JAMboApp: App {
     init() {
         #if DEBUG
         LifecycleTrace.mark("app.init")
+        let bundle = Bundle.main
+        let modes = bundle.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String]
+        LifecycleTrace.mark("app.bundle id=\(bundle.bundleIdentifier ?? "missing") background_modes=\(modes?.joined(separator: ",") ?? "missing")")
         #endif
         trace("app init")
     }
@@ -25,7 +28,13 @@ struct JAMboApp: App {
             switch newPhase {
             case .active: model.activate()
             case .background:
+                #if DEBUG
+                let saveStart = LifecycleTrace.uptime
+                #endif
                 model.flushAutosave()
+                #if DEBUG
+                LifecycleTrace.mark("scene.background.autosave.end", since: saveStart)
+                #endif
                 model.enterBackground()
             default: break
             }

@@ -1,4 +1,3 @@
-import Core
 import Foundation
 
 /// Имена кнопок — целей MIDI (S13b). Кнопка AUTO заменена на ROLL (пианоролл, решение

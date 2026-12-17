@@ -1,4 +1,3 @@
-import Core
 import Foundation
 
 // Ансамбль (SETTINGS → RANDOM → STEPS ALL TRACKS; docs/ai/sequencer.md, «Случайная партия»): SHIFT + тап по CHORD

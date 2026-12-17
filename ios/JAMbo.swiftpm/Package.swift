@@ -1,7 +1,6 @@
 // swift-tools-version: 5.9
 
-// Диагностический контроль для сравнения возврата из фона.
-// Манифест приложения Swift Playgrounds с локальной целью Core.
+// Монолитный контроль для сравнения фонового режима в Swift Playgrounds.
 
 import PackageDescription
 import AppleProductTypes
@@ -39,14 +38,12 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "AppModule",
-            dependencies: ["Core"],
             path: ".",
-            sources: ["Audio", "UI"],
+            sources: ["Audio", "Core", "UI"],
             resources: [
                 .process("Resources")
             ]
-        ),
-        .target(name: "Core", path: "Core")
+        )
     ],
     swiftLanguageVersions: [.version("5")]
 )

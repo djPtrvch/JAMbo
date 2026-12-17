@@ -1,4 +1,3 @@
-import Core
 import AVFoundation
 import Foundation
 
@@ -60,6 +59,9 @@ public final class AudioHost {
             self?.handleInterruption(note)
         })
         observers.append(center.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
+            #if DEBUG
+            if let self { LifecycleTrace.mark("audio.engine.configuration \(self.lifecycleState)") }
+            #endif
             self?.scheduleRestart()
         })
         observers.append(center.addObserver(forName: AVAudioSession.routeChangeNotification, object: session, queue: .main) { [weak self] note in
@@ -68,6 +70,14 @@ public final class AudioHost {
             self?.refreshLatency()
         })
     }
+
+    #if DEBUG
+    public var lifecycleState: String {
+        let session = AVAudioSession.sharedInstance()
+        let outputs = session.currentRoute.outputs.map { $0.portType.rawValue }.joined(separator: ",")
+        return "engine_running=\(engine.isRunning) suspended=\(suspended) category=\(session.category.rawValue) outputs=\(outputs)"
+    }
+    #endif
 
     /// «причина (прежний выход)» смены маршрута.
     private static func describe(_ note: Notification) -> String {
@@ -109,7 +119,7 @@ public final class AudioHost {
             #endif
             try configureSession()
             #if DEBUG
-            LifecycleTrace.mark("audio.session.active", since: sessionStart)
+            LifecycleTrace.mark("audio.session.active category=\(AVAudioSession.sharedInstance().category.rawValue)", since: sessionStart)
             sessionStart = nil
             #endif
             trace("audio: node")
@@ -119,6 +129,9 @@ public final class AudioHost {
             refreshLatency()
             refreshPool()
             trace("audio: running")
+            #if DEBUG
+            LifecycleTrace.mark("audio.engine.ready \(lifecycleState)")
+            #endif
             lastError = ""
         } catch {
             #if DEBUG
@@ -133,6 +146,9 @@ public final class AudioHost {
 
     /// Остановка (уход в фон при выключенном BACKGROUND AUDIO).
     public func stop() {
+        #if DEBUG
+        LifecycleTrace.mark("audio.stop.requested \(lifecycleState)")
+        #endif
         suspended = true
         restartWork?.cancel()
         restartWork = nil
@@ -211,6 +227,11 @@ public final class AudioHost {
     private func handleInterruption(_ note: Notification) {
         guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
               let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
+        #if DEBUG
+        let reason = note.userInfo?[AVAudioSessionInterruptionReasonKey] as? UInt
+        let reasonText = reason.map { String($0) } ?? "missing"
+        LifecycleTrace.mark("audio.interruption type=\(raw) reason=\(reasonText) \(lifecycleState)")
+        #endif
         // Звук остановлен нами (фон без игры) — сессию не забираем у других приложений (видео и т. п.).
         if type == .ended && !exporting && !suspended { start() }
     }

@@ -1,4 +1,3 @@
-import Core
 import SwiftUI
 
 /// История телеметрии модуля мастера для дисплея окна (и FREEZE): последние 4 с кадров DynTele
