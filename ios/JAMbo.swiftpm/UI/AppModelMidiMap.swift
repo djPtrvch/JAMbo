@@ -1,4 +1,5 @@
 import Core
+import JAMboAudio
 import Foundation
 
 /// Окно MIDI MAP (S13c): правка маппинга цели в закреплённом условии; устройства меню MIDI → DEVICES.

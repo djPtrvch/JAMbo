@@ -1,4 +1,5 @@
 import Core
+import JAMboAudio
 import Foundation
 
 // Клавиатура, гамма и запись нот с REC.

@@ -6,11 +6,11 @@ import Foundation
 /// Сэмплы приложения: в памяти (SampleData по ключу) и на диске — Application Support/Samples/<ключ>.caf
 /// (float32, 48 кГц; проекты ссылаются на ключ — S9). Ключ — по содержимому файла (SHA-256), сэмпл хранится один раз.
 /// Декодирование — вне основного потока; регистрация и снимки — в основном.
-final class SampleStore {
-    private(set) var samples: [String: SampleData] = [:]
-    let dir: URL
+public final class SampleStore {
+    public private(set) var samples: [String: SampleData] = [:]
+    public let dir: URL
 
-    init() {
+    public init() {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
         dir = base.appendingPathComponent("Samples", isDirectory: true)
@@ -18,26 +18,26 @@ final class SampleStore {
     }
 
     /// Загруженный файл: ключ, имя, данные, высота (только для индикации).
-    struct Loaded {
-        let key: String
-        let name: String
-        let data: SampleData
-        let root: Int?
+    public struct Loaded {
+        public let key: String
+        public let name: String
+        public let data: SampleData
+        public let root: Int?
     }
 
-    func data(_ key: String) -> SampleData? {
+    public func data(_ key: String) -> SampleData? {
         return samples[key]
     }
 
     /// Зарегистрировать (основной поток).
-    func add(_ key: String, _ data: SampleData) {
+    public func add(_ key: String, _ data: SampleData) {
         samples[key] = data
     }
 
     /// Сэмпл из файла «Файлов» — аудио или видео (8.11): аудио читается AVAudioFile; видео — звуковая дорожка
     /// (AVAssetExportSession, M4A во временный файл), дальше как аудио: 48 кГц float32, своя копия .caf, нота.
     /// Ключ — по байтам исходного файла (файл отображается в память, не читается целиком). Без звука — nil.
-    static func decodeMedia(_ url: URL, dir: URL) async -> Loaded? {
+    public static func decodeMedia(_ url: URL, dir: URL) async -> Loaded? {
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
         guard let bytes = try? Data(contentsOf: url, options: .alwaysMapped), !bytes.isEmpty else { return nil }
@@ -75,7 +75,7 @@ final class SampleStore {
 
     /// Аудио из архива (S11c) и IMPORT библиотеки: байты файла name — как файл из «Файлов» (ключ по байтам, копия
     /// .caf); видео — его звуковая дорожка (8.11, videoSound); без звука — nil.
-    static func decode(bytes: Data, name: String, dir: URL) async -> Loaded? {
+    public static func decode(bytes: Data, name: String, dir: URL) async -> Loaded? {
         if bytes.isEmpty { return nil }
         let key = SampleStore.key(bytes)
         let dest = dir.appendingPathComponent("\(key).caf")
@@ -95,7 +95,7 @@ final class SampleStore {
     }
 
     /// EXPORT (S11c): сэмпл — WAV 32-бит float 48 кГц (своя копия; исходный файл не хранится); нет — nil.
-    static func wav(key: String, dir: URL, cached: SampleData?) -> Data? {
+    public static func wav(key: String, dir: URL, cached: SampleData?) -> Data? {
         guard let d = cached ?? read(key: key, dir: dir) else { return nil }
         let l = Array(UnsafeBufferPointer(start: d.left, count: d.frames))
         let r: [Float]? = d.channels == 2 ? Array(UnsafeBufferPointer(start: d.right, count: d.frames)) : nil
@@ -103,7 +103,7 @@ final class SampleStore {
     }
 
     /// Сэмпл проекта с диска по ключу (S9b); нет файла — nil (дорожка без звука).
-    static func read(key: String, dir: URL) -> SampleData? {
+    public static func read(key: String, dir: URL) -> SampleData? {
         let url = dir.appendingPathComponent("\(key).caf")
         guard let file = try? AVAudioFile(forReading: url) else { return nil }
         return read(file)
@@ -111,7 +111,7 @@ final class SampleStore {
 
     /// Сэмпл из файла проекта .jambo (S11a): байты своей копии .caf — в
     /// Samples/<ключ>.caf. Уже лежит — не трогается. Ключ — только буквы и цифры (имя файла), иначе false.
-    static func importPacked(_ s: PackSample, dir: URL) -> Bool {
+    public static func importPacked(_ s: PackSample, dir: URL) -> Bool {
         if s.key.isEmpty || !s.key.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) { return false }
         let dest = dir.appendingPathComponent("\(s.key).caf")
         if let file = try? AVAudioFile(forReading: dest), file.length > 0 { return true }
@@ -126,12 +126,12 @@ final class SampleStore {
     }
 
     /// Байты своей копии сэмпла (Samples/<ключ>.caf) для EXPORT; нет файла — nil.
-    static func packed(key: String, dir: URL) -> Data? {
+    public static func packed(key: String, dir: URL) -> Data? {
         return try? Data(contentsOf: dir.appendingPathComponent("\(key).caf"))
     }
 
     /// Отредактированная копия (TRIM, NORMALIZE, MONO): ключ по её отсчётам, копия на диске.
-    static func store(_ data: SampleData, dir: URL) -> String {
+    public static func store(_ data: SampleData, dir: URL) -> String {
         var hasher = SHA256()
         hasher.update(data: Data(bytes: data.left, count: data.frames * 4))
         if data.channels == 2 { hasher.update(data: Data(bytes: data.right, count: data.frames * 4)) }
@@ -140,7 +140,7 @@ final class SampleStore {
         return key
     }
 
-    static func key(_ bytes: Data) -> String {
+    public static func key(_ bytes: Data) -> String {
         return hex(SHA256.hash(data: bytes))
     }
 

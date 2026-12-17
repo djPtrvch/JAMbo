@@ -4,7 +4,7 @@ import Foundation
 /// MIDI OUT дорожек: свой поток (таймер 1 мс) разбирает очередь нот колбэка (Sampler.midiOut), MidiOutPlan даёт
 /// Note On и Note Off с моментами, когда слышен звук (+ MIDI OFFSET), MidiHost шлёт их с метками времени CoreMIDI.
 /// Выходы дорожек, задержку выхода и MIDI OFFSET задаёт главный поток (update) — под замком.
-final class MidiOutPump: @unchecked Sendable {
+public final class MidiOutPump: @unchecked Sendable {
     private let core: AudioCore
     private let host: MidiHost
     private let queue = DispatchQueue(label: "JAMbo.midiOut", qos: .userInteractive)
@@ -17,12 +17,12 @@ final class MidiOutPump: @unchecked Sendable {
     private var plan = MidiOutPlan()
     private let clock = HostClock()
 
-    init(core: AudioCore, host: MidiHost) {
+    public init(core: AudioCore, host: MidiHost) {
         self.core = core
         self.host = host
     }
 
-    func start() {
+    public func start() {
         if timer != nil { return }
         let t = DispatchSource.makeTimerSource(queue: queue)
         t.schedule(deadline: .now(), repeating: .milliseconds(1), leeway: .microseconds(500))
@@ -32,7 +32,7 @@ final class MidiOutPump: @unchecked Sendable {
     }
 
     /// Главный поток: выходы дорожек (по номеру), задержка выхода звука и MIDI OFFSET (с).
-    func update(routes r: [MidiOutRoute?], latency l: Double, offset o: Double) {
+    public func update(routes r: [MidiOutRoute?], latency l: Double, offset o: Double) {
         lock.lock()
         routes = r
         latency = l

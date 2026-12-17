@@ -3,19 +3,19 @@ import AVFoundation
 import Foundation
 
 /// Аудиосессия 48 кГц и один AVAudioSourceNode, в колбэке которого считается весь звук (AudioCore.render).
-final class AudioHost {
-    let core = AudioCore()
+public final class AudioHost {
+    public let core = AudioCore()
     let engine = AVAudioEngine()
     private var source: AVAudioSourceNode?
     private var observers: [NSObjectProtocol] = []
     private var restartWork: DispatchWorkItem? = nil
     /// Счёт перезапусков движка: звук стоял — шаги секвенсора отстали от MIDI-клока (привязать заново).
-    private(set) var restarts: Int = 0
+    public private(set) var restarts: Int = 0
     private var latency: Double = -1
     /// Диагностика тормозов с USB-аудио (строка «Now:»): смены маршрута; прошлый замер скорости колбэка.
     private(set) var routeChanges: Int = 0
     /// Звук остановлен (stop): перезапуск по смене выхода и по концу прерывания не идёт — сессия свободна для других.
-    private(set) var suspended = false
+    public private(set) var suspended = false
     /// Последняя смена маршрута: причина и прежний выход (диагностика переключений динамик ↔ интерфейс).
     private(set) var lastRoute: String = ""
     private var rateHost: Double = 0
@@ -23,19 +23,19 @@ final class AudioHost {
     private var speed: Double = 0
     private(set) var lastError: String = ""
     /// Запись входа (tap на узле входа) — Audio/InputCapture.swift.
-    let input = InputCapture()
+    public let input = InputCapture()
     /// MULTICORE (SETTINGS → AUDIO ENGINE): дорожки синта на помощниках в аудио-группе выхода.
-    var multicore: Bool = true {
+    public var multicore: Bool = true {
         didSet { if multicore != oldValue { refreshPool() } }
     }
     /// Состояние MULTICORE для строки в настройках.
-    private(set) var poolStatus: String = "off"
+    public private(set) var poolStatus: String = "off"
     private var poolGroup: UnsafeMutableRawPointer? = nil
     private var lastProfile: String = ""
 
     /// Нагрузка по разделам и доля дорожек синта на помощниках (строка под MULTICORE, раз в 0,5 с; замер включён,
     /// пока открыта вкладка AUDIO ENGINE).
-    var loadLine: String {
+    public var loadLine: String {
         let pool = core.pool
         let all: Int = pool.takeAllJobs()
         let mine: Int = pool.takeHelperJobs()
@@ -53,7 +53,7 @@ final class AudioHost {
     /// Экспорт песни: движок стоит, AudioCore.render зовёт фоновый поток — перезапусков нет.
     private(set) var exporting: Bool = false
 
-    init() {
+    public init() {
         let center = NotificationCenter.default
         let session = AVAudioSession.sharedInstance()
         observers.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: session, queue: .main) { [weak self] note in
@@ -95,7 +95,7 @@ final class AudioHost {
     }
 
     /// Запуск звука (при старте приложения и возврате из фона).
-    func start() {
+    public func start() {
         if exporting { return }
         suspended = false
         do {
@@ -116,7 +116,7 @@ final class AudioHost {
     }
 
     /// Остановка (уход в фон при выключенном BACKGROUND AUDIO).
-    func stop() {
+    public func stop() {
         suspended = true
         restartWork?.cancel()
         restartWork = nil
@@ -200,14 +200,14 @@ final class AudioHost {
     }
 
     /// Экспорт песни (SongExporter): вывод на динамик — стоп; после — снова.
-    func beginExport() {
+    public func beginExport() {
         exporting = true
         restartWork?.cancel()
         restartWork = nil
         engine.pause()
     }
 
-    func endExport() {
+    public func endExport() {
         exporting = false
         do { try engine.start() } catch { start() }
     }
@@ -237,13 +237,13 @@ final class AudioHost {
     }
 
     /// Время хоста сейчас (с) и задержка выхода (с) — для записи нот: что слышно сейчас.
-    func hostNow() -> Double {
+    public func hostNow() -> Double {
         return HostClock().now()
     }
 
     /// Задержка выхода для расчётов (клок, MIDI OUT, запись нот) — запомненная при запуске звука и смене маршрута:
     /// система с USB-аудио (Digitakt) отдаёт то 1, то 11 мс, и моменты шагов дёргались бы на каждом кадре.
-    var outputLatency: Double {
+    public var outputLatency: Double {
         if latency < 0 { latency = AVAudioSession.sharedInstance().outputLatency }
         return latency
     }
@@ -269,7 +269,7 @@ final class AudioHost {
     }
 
     /// Фактическое состояние звука — строка «Now:» в DIAGNOSTICS.
-    var statusLine: String {
+    public var statusLine: String {
         let s = AVAudioSession.sharedInstance()
         let rate = String(format: "%.1f kHz", s.sampleRate / 1000)
         let buffer = Int((s.ioBufferDuration * s.sampleRate).rounded())
@@ -291,15 +291,15 @@ final class AudioHost {
 }
 
 /// Перевод тиков mach_absolute_time в наносекунды (без выделений — годится для колбэка).
-struct HostClock {
+public struct HostClock {
     /// Сейчас, секунды хоста (та же шкала, что host у блока).
-    func now() -> Double {
+    public func now() -> Double {
         return nanoseconds(mach_absolute_time()) / 1e9
     }
 
     private let scale: Double
 
-    init() {
+    public init() {
         var info = mach_timebase_info_data_t()
         mach_timebase_info(&info)
         scale = Double(info.numer) / Double(info.denom)

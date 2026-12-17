@@ -1,4 +1,5 @@
 import Core
+import JAMboAudio
 import Foundation
 
 /// Меню полосы EQ (долгое нажатие по точке, тап по TYPE): полоса, точка, у которой открыть, и поле EQ, в котором

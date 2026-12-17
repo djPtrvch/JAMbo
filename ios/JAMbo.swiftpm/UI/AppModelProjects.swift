@@ -1,4 +1,5 @@
 import Core
+import JAMboAudio
 import Foundation
 
 // Проекты (S9b): открытие при запуске, автосохранение в запись Autosave, сэмплы проекта с диска.

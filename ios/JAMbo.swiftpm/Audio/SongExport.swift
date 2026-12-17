@@ -3,18 +3,20 @@ import AVFoundation
 import Foundation
 
 /// Формат экспорта песни: WAV (16 / 24 / 32 float) или M4A (AAC 256 / 320 kbps или ALAC без потерь); 44,1 или 48 кГц.
-struct SongFormat: Equatable {
-    enum Kind: Equatable { case wav, m4a }
-    enum Quality: Equatable { case aac256, aac320, lossless }
+public struct SongFormat: Equatable {
+    public enum Kind: Equatable { case wav, m4a }
+    public enum Quality: Equatable { case aac256, aac320, lossless }
 
-    var kind: Kind = .wav
-    var bits: Int = 24
-    var rate: Double = 48000
-    var quality: Quality = .aac320
+    public var kind: Kind = .wav
+    public var bits: Int = 24
+    public var rate: Double = 48000
+    public var quality: Quality = .aac320
     /// Хвост после конца песни (с); nil — AUTO: до тишины ниже −90 dB, не дольше 10 с.
-    var tail: Double? = nil
+    public var tail: Double? = nil
 
-    var ext: String { return kind == .wav ? "wav" : "m4a" }
+    public init() {}
+
+    public var ext: String { return kind == .wav ? "wav" : "m4a" }
 
     /// Настройки файла AVAudioFile.
     var settings: [String: Any] {
@@ -43,16 +45,18 @@ struct SongFormat: Equatable {
 /// Экспорт песни быстрее реального времени: вывод на динамик стоит (AudioHost.exporting), AudioCore.render
 /// зовётся подряд на фоновом потоке; аранжировка играет с начала до конца, затем хвосты эффектов — пока звук не
 /// стихнет ниже −90 dB (не дольше 10 с). 48 кГц движка → частота файла — AVAudioConverter.
-final class SongExporter: @unchecked Sendable {
+public final class SongExporter: @unchecked Sendable {
     /// Отмена из интерфейса.
-    let cancelled = AtomicCounter()
+    public let cancelled = AtomicCounter()
     static let block: Int = 256
     static let chunk: Int = 4096
     static let tailMax: Double = 10
     static let quiet: Float = 0.0000316
 
+    public init() {}
+
     /// Перед PLAY: команды и снимки дошли до движка, переход A/B референса доиграл (не пишется).
-    func preroll(_ core: AudioCore) {
+    public func preroll(_ core: AudioCore) {
         let n: Int = SongExporter.block
         let l = UnsafeMutablePointer<Float>.allocate(capacity: n)
         let r = UnsafeMutablePointer<Float>.allocate(capacity: n)
@@ -65,7 +69,7 @@ final class SongExporter: @unchecked Sendable {
     }
 
     /// Песня в файл url; expected — ожидаемая длина без хвоста (кадры 48 кГц, для полосы хода). true — записан.
-    func run(_ core: AudioCore, fmt: SongFormat, url: URL, expected: Int, progress: @escaping (Double) -> Void) -> Bool {
+    public func run(_ core: AudioCore, fmt: SongFormat, url: URL, expected: Int, progress: @escaping (Double) -> Void) -> Bool {
         let src: AVAudioFormat? = AVAudioFormat(standardFormatWithSampleRate: AudioCore.sampleRate, channels: 2)
         guard let srcFmt = src,
               let file = try? AVAudioFile(forWriting: url, settings: fmt.settings, commonFormat: .pcmFormatFloat32, interleaved: false),

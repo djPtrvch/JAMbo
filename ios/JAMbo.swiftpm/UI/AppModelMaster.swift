@@ -1,4 +1,5 @@
 import Core
+import JAMboAudio
 import Foundation
 
 /// Меню окна модуля мастера: выбор модуля (тап по названию), PRESETS — у кнопки anchor; bounds — окно модуля (меню в нём помещается). Координаты «root».

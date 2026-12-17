@@ -12,14 +12,14 @@ import Synchronization
 // интерфейса пишутся входы 1 и 2.
 
 /// Вход звука в меню RECORD FROM: uid порта ("" — вход по умолчанию) и имя записи (встроенный микрофон — MIC).
-struct InputPort: Identifiable, Equatable {
-    let uid: String
-    let label: String
-    let name: String
-    var id: String { return uid }
+public struct InputPort: Identifiable, Equatable {
+    public let uid: String
+    public let label: String
+    public let name: String
+    public var id: String { return uid }
 }
 
-final class InputCapture: @unchecked Sendable {
+public final class InputCapture: @unchecked Sendable {
     private struct Buf {
         var left: [Float] = []
         var right: [Float] = []
@@ -34,17 +34,17 @@ final class InputCapture: @unchecked Sendable {
     var running: Bool { return engine != nil }
 
     /// Записанное до сих пор (форма волны во время записи).
-    func withBuffer(_ body: ([Float], [Float]) -> Void) {
+    public func withBuffer(_ body: ([Float], [Float]) -> Void) {
         buf.withLock { b in body(b.left, b.stereo ? b.right : b.left) }
     }
 
     /// Ключ пояснения микрофона есть (Capabilities → Microphone в Playgrounds); без него запрос доступа роняет приложение.
-    static var allowed: Bool {
+    public static var allowed: Bool {
         return Bundle.main.object(forInfoDictionaryKey: "NSMicrophoneUsageDescription") != nil
     }
 
     /// Доступ к входу уже дан (сессия — в режиме записи).
-    static var granted: Bool {
+    public static var granted: Bool {
         return allowed && AVAudioApplication.shared.recordPermission == .granted
     }
 
@@ -56,7 +56,7 @@ final class InputCapture: @unchecked Sendable {
 
     /// Входы для меню (встроенный микрофон, USB, аудиоинтерфейс, гарнитура); до разрешения доступа iOS их не
     /// показывает — тогда один пункт, вход по умолчанию.
-    static func ports() -> [InputPort] {
+    public static func ports() -> [InputPort] {
         let list: [AVAudioSessionPortDescription] = granted ? (AVAudioSession.sharedInstance().availableInputs ?? []) : []
         if list.isEmpty { return [InputPort(uid: "", label: "iPad microphone", name: "MIC")] }
         return list.map { p in
@@ -163,7 +163,7 @@ extension AudioHost {
     /// REC с входа: разрешение (первый раз — сессия переходит в режим записи), выбранный вход, движок входа.
     /// false — нет доступа или вход не открылся.
     @MainActor
-    func beginInput(_ uid: String) async -> Bool {
+    public func beginInput(_ uid: String) async -> Bool {
         if !(await InputCapture.requestAccess()) { return false }
         do {
             let s = AVAudioSession.sharedInstance()
@@ -185,7 +185,7 @@ extension AudioHost {
     }
 
     /// ■: движок входа — стоп; записанное (48 кГц) или nil. Сессия остаётся в режиме записи.
-    func endInput() -> (left: [Float], right: [Float]?)? {
+    public func endInput() -> (left: [Float], right: [Float]?)? {
         return input.stop()
     }
 }

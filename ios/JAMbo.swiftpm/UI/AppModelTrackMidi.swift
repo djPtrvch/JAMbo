@@ -1,4 +1,5 @@
 import Core
+import JAMboAudio
 import Foundation
 
 /// MIDI дорожек (меню звука → MIDI): правка с UNDO, выходы для MidiOutPump (каждый кадр UI), ноты с входов —

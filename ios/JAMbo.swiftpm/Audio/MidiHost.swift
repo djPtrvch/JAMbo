@@ -4,29 +4,35 @@ import Foundation
 import Observation
 
 /// Устройство MIDI в меню: uniqueID CoreMIDI и имя.
-struct MidiEndpoint: Identifiable, Equatable {
-    let id: Int32
-    let name: String
+public struct MidiEndpoint: Identifiable, Equatable {
+    public let id: Int32
+    public let name: String
     /// uniqueID сущности CoreMIDI (вход и выход одного устройства — одна сущность; 0 — нет): по нему ответ пэда
     /// на входе сопоставляется с его выходом.
-    var entity: Int32 = 0
+    public var entity: Int32 = 0
+
+    public init(id: Int32, name: String, entity: Int32 = 0) {
+        self.id = id
+        self.name = name
+        self.entity = entity
+    }
 }
 
 /// CoreMIDI (S13a): клиент, вход со всех источников (USB, сеть, Bluetooth — всё, что видит система), список
 /// устройств. Сообщения приходят в потоке CoreMIDI и уходят на главный поток (ноты, CC); клок — в S13e.
 /// Обратная связь (S13d) — send с главного потока, по таймеру UI (вне колбэка).
 @Observable
-final class MidiHost {
+public final class MidiHost {
     /// Входы и выходы — для меню DEVICES (обновляются при подключении и отключении).
-    private(set) var inputs: [MidiEndpoint] = []
-    private(set) var outputs: [MidiEndpoint] = []
+    public private(set) var inputs: [MidiEndpoint] = []
+    public private(set) var outputs: [MidiEndpoint] = []
     @ObservationIgnored private var client = MIDIClientRef()
     @ObservationIgnored private var inPort = MIDIPortRef()
     @ObservationIgnored private var outPort = MIDIPortRef()
     @ObservationIgnored private var connected: [MIDIEndpointRef] = []
     /// Выходы по uniqueID (обратная связь); растёт при каждом переподключении — значения шлются заново.
     @ObservationIgnored private var destinations: [Int32: MIDIEndpointRef] = [:]
-    @ObservationIgnored private(set) var generation: Int = 0
+    @ObservationIgnored public private(set) var generation: Int = 0
     /// Буфер отправки (один, на главном потоке): один пакет на 64 слова.
     @ObservationIgnored private let sendList = UnsafeMutablePointer<MIDIEventList>.allocate(capacity: 1)
     /// Ноты MIDI OUT дорожек (MidiOutPump, свой поток): свой буфер; выходы — копией под замком.
@@ -35,15 +41,17 @@ final class MidiHost {
     @ObservationIgnored private var shared: [Int32: MIDIEndpointRef] = [:]
     /// Разъёмы пэдов JAMboPAD (JamboPad.jack) → выходы этого пэда: ноты туда уходят командой DIN_OUT. Под замком.
     @ObservationIgnored private var jacks: [Int32: [Int32]] = [:]
-    @ObservationIgnored private(set) var started: Bool = false
+    @ObservationIgnored public private(set) var started: Bool = false
     /// Сообщение, uniqueID источника и время прихода (секунды хоста, метка пакета) — на главном потоке.
-    @ObservationIgnored var onMessage: ((MidiMessage, Int32, Double) -> Void)? = nil
+    @ObservationIgnored public var onMessage: ((MidiMessage, Int32, Double) -> Void)? = nil
     /// Готовый SysEx (байты без F0 и F7) и uniqueID источника — на главном потоке.
-    @ObservationIgnored var onSysEx: (([UInt8], Int32) -> Void)? = nil
+    @ObservationIgnored public var onSysEx: (([UInt8], Int32) -> Void)? = nil
     /// Сборка SysEx по входам — только в потоке CoreMIDI.
     @ObservationIgnored private var sysexReaders: [Int32: SysExReader] = [:]
 
-    func start() {
+    public init() {}
+
+    public func start() {
         if started { return }
         let made: OSStatus = MIDIClientCreateWithBlock("JAMbo" as CFString, &client) { [weak self] note in
             guard note.pointee.messageID == .msgSetupChanged else { return }
@@ -103,13 +111,13 @@ final class MidiHost {
     }
 
     /// Выход подключён (по uniqueID).
-    func hasDestination(_ id: Int32) -> Bool {
+    public func hasDestination(_ id: Int32) -> Bool {
         return destinations[id] != nil
     }
 
     /// Сообщения UMP (по слову) на выход: по 16 слов на список — помещается в MIDIEventList, даже если каждое слово
     /// займёт свой пакет (MIDIEventListAdd без места вернул бы NULL). Только с главного потока.
-    func send(_ words: [UInt32], to id: Int32) {
+    public func send(_ words: [UInt32], to id: Int32) {
         guard started, let dst = destinations[id], !words.isEmpty else { return }
         let size: Int = MemoryLayout<MIDIEventList>.size
         var packet: UnsafeMutablePointer<MIDIEventPacket> = MIDIEventListInit(sendList, ._1_0)
@@ -132,7 +140,7 @@ final class MidiHost {
     }
 
     /// SysEx (байты без F0 и F7) на выходы ids. Только с главного потока.
-    func sendSysEx(_ bytes: [UInt8], to ids: [Int32]) {
+    public func sendSysEx(_ bytes: [UInt8], to ids: [Int32]) {
         let words: [UInt32] = SysEx7.words(bytes)
         for id in ids { send(words, to: id) }
     }
@@ -182,7 +190,7 @@ final class MidiHost {
     }
 
     /// Сообщения с метками времени (такты mach) на выходы ids (клок — на несколько устройств): по 16 на список.
-    func sendTimed(_ events: [(at: UInt64, word: UInt32)], to ids: [Int32]) {
+    public func sendTimed(_ events: [(at: UInt64, word: UInt32)], to ids: [Int32]) {
         guard started, !events.isEmpty else { return }
         var dsts: [MIDIEndpointRef] = []
         for i in ids {
@@ -207,7 +215,7 @@ final class MidiHost {
     }
 
     /// Разъёмы пэдов и их выходы (главный поток, при ответе пэда на HELLO).
-    func setJacks(_ j: [Int32: [Int32]]) {
+    public func setJacks(_ j: [Int32: [Int32]]) {
         lock.lock()
         jacks = j
         lock.unlock()
@@ -261,7 +269,7 @@ final class MidiHost {
     }
 
     /// Отменить отправленные, но ещё не ушедшие по времени сообщения на выходах ids.
-    func flush(_ ids: [Int32]) {
+    public func flush(_ ids: [Int32]) {
         guard started else { return }
         for i in ids {
             if let dst = destinations[i] { MIDIFlushOutput(dst) }

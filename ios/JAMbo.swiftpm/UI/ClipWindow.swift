@@ -1,4 +1,5 @@
 import Core
+import JAMboAudio
 import SwiftUI
 
 /// Дисплей окна клиппера (вид LEVEL; решение пользователя: один дисплей, без WAVE и кнопки VIEW):

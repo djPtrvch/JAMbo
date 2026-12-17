@@ -1,4 +1,5 @@
 import Core
+import JAMboAudio
 import SwiftUI
 
 /// Дисплей окна лимитера: пик в dB за 4 с (справа новое), 60 кадров в секунду; справа блок LIM.

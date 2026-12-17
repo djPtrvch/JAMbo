@@ -1,4 +1,5 @@
 import Core
+import JAMboAudio
 import Foundation
 import Observation
 
