@@ -277,6 +277,8 @@ struct ProjectsPage: View {
 
 /// Отдельная панель позволяет менять черновик имени, не закрывая окно.
 private struct ProjectNamePanel: View {
+    private static let nameFont: Font = .system(size: 17)
+
     let title: String
     @Binding var text: String
     let new: (() -> Void)?
@@ -296,7 +298,7 @@ private struct ProjectNamePanel: View {
                 .overlay(alignment: .trailing) {
                     if let new {
                         Button("New", action: new)
-                            .font(TrackFace.nameFont)
+                            .font(Self.nameFont)
                             .padding(.horizontal, 7)
                             .fixedFrame(height: 44)
                             .rectangularHitArea()
@@ -304,7 +306,7 @@ private struct ProjectNamePanel: View {
                     }
                 }
             TextField("Project name", text: $text)
-                .font(.system(size: 17))
+                .font(Self.nameFont)
                 .textFieldStyle(.plain)
                 .padding(.horizontal, 13)
                 .fixedFrame(height: 44)
