@@ -128,7 +128,7 @@ final class ProjectFileTests: XCTestCase {
             "slices", "vol", "trim", "table", "grain", "assigns", "morphOrig", "morphOrigAssign",
             "morphEdited", "eq", "home", "midi", "blocks", "color", "autos", "warps", "drumStyle",
             "arp", "keyOctave"], except: ["editBlock"])
-        check(Clip(), ["pages", "length", "playFrom", "playTo", "scale", "root", "fx", "src", "rate"])
+        check(Clip(), ["pages", "length", "playFrom", "playTo", "scale", "root", "fx", "src", "rate", "importedInstrument"])
         check(Step(), ["on", "len", "notes", "lens", "vels", "locks", "sound", "soundLocks"])
         check(SceneRow(), ["name", "repeats"])
         check(ModAssign(lfo: 1, amount: 0), ["lfo", "amount", "track"])
