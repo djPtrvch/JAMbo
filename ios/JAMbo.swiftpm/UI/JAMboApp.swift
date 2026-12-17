@@ -7,12 +7,18 @@ import SwiftUI
 struct JAMboApp: App {
     @State private var model = AppModel()
 
+    #if DEBUG
+    private static let bundleDiagnostics: String = {
+        let bundle = Bundle.main
+        let modes = bundle.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String]
+        return "id=\(bundle.bundleIdentifier ?? "missing") background_modes=\(modes?.joined(separator: ",") ?? "missing")"
+    }()
+    #endif
+
     init() {
         #if DEBUG
         LifecycleTrace.mark("app.init")
-        let bundle = Bundle.main
-        let modes = bundle.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String]
-        LifecycleTrace.mark("app.bundle id=\(bundle.bundleIdentifier ?? "missing") background_modes=\(modes?.joined(separator: ",") ?? "missing")")
+        LifecycleTrace.mark("app.bundle \(Self.bundleDiagnostics)")
         #endif
         trace("app init")
     }
@@ -25,7 +31,11 @@ struct JAMboApp: App {
         }
         .onChange(of: phase) { _, newPhase in
             #if DEBUG
-            LifecycleTrace.mark("scene.\(newPhase)")
+            if newPhase == .active {
+                LifecycleTrace.mark("scene.active \(Self.bundleDiagnostics) background_audio_setting=\(model.settings.backgroundAudio)")
+            } else {
+                LifecycleTrace.mark("scene.\(newPhase)")
+            }
             #endif
             switch newPhase {
             case .active: model.activate()
