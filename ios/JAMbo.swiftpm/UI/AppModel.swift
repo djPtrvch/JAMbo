@@ -26,6 +26,7 @@ final class AppModel {
     }
 
     let audio = AudioHost()
+    @ObservationIgnored private var backgroundObserver: NSObjectProtocol?
     /// Ход игры из колбэка (позиции шагов, мигание) — отдельно, чтобы не перерисовывать всё.
     let live = LiveState()
     private(set) var project = Project() {
@@ -560,9 +561,14 @@ final class AppModel {
         }
         RunLoop.main.add(timer, forMode: .common)
         pump = timer
+        backgroundObserver = observeUIKitBackground()
         #if DEBUG
         LifecycleTrace.mark("model.init.end", since: modelStart)
         #endif
+    }
+
+    deinit {
+        if let backgroundObserver { NotificationCenter.default.removeObserver(backgroundObserver) }
     }
 
     // MARK: — звук

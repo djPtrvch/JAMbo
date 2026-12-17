@@ -2,9 +2,7 @@ import Core
 import JAMboAudio
 import Foundation
 import SwiftUI
-#if DEBUG
 import UIKit
-#endif
 
 @main
 struct JAMboApp: App {
@@ -40,7 +38,6 @@ struct JAMboApp: App {
         }
         .onChange(of: phase) { _, newPhase in
             #if DEBUG
-            let phaseStart = LifecycleTrace.uptime
             switch newPhase {
             case .active:
                 LifecycleTrace.mark("scene.active \(Self.bundleDiagnostics) background_audio_setting=\(model.settings.backgroundAudio) \(LifecycleTrace.memorySample)", critical: true)
@@ -50,22 +47,33 @@ struct JAMboApp: App {
                 LifecycleTrace.mark("scene.\(newPhase) \(LifecycleTrace.unfinished)", critical: true)
             }
             #endif
-            switch newPhase {
-            case .active: model.activate()
-            case .background:
-                #if DEBUG
-                let background = LifecycleTrace.operation("scene.background", log: false)
-                defer { background.end() }
-                #endif
-                model.flushAutosave()
-                model.enterBackground()
-                #if DEBUG
-                LifecycleTrace.mark("scene.background.end \(model.backgroundAudioDiagnostics) \(LifecycleTrace.unfinished)",
-                                    since: phaseStart, critical: true)
-                #endif
-            default: break
-            }
+            if newPhase == .active { model.activate() }
         }
+    }
+}
+
+extension AppModel {
+    func observeUIKitBackground() -> NSObjectProtocol {
+        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification,
+                                               object: nil, queue: .main) { [weak self] _ in
+            self?.handleUIKitBackground()
+        }
+    }
+
+    private func handleUIKitBackground() {
+        #if DEBUG
+        let startedAt = LifecycleTrace.uptime
+        let background = LifecycleTrace.operation("uikit.background.handler", log: false)
+        LifecycleTrace.mark("uikit.background.handler.begin main=\(Thread.isMainThread) \(backgroundAudioDiagnostics) \(LifecycleTrace.memorySample) \(LifecycleTrace.unfinished)",
+                            critical: true)
+        defer {
+            background.end()
+            LifecycleTrace.mark("uikit.background.handler.end main=\(Thread.isMainThread) \(backgroundAudioDiagnostics) \(LifecycleTrace.unfinished)",
+                                since: startedAt, critical: true)
+        }
+        #endif
+        flushAutosave()
+        enterBackground()
     }
 }
 
