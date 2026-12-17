@@ -98,9 +98,20 @@ public final class AudioHost {
     public func start() {
         if exporting { return }
         suspended = false
+        #if DEBUG
+        var sessionStart: TimeInterval?
+        #endif
         do {
             trace("audio: session")
+            #if DEBUG
+            LifecycleTrace.mark("audio.session.begin")
+            sessionStart = LifecycleTrace.uptime
+            #endif
             try configureSession()
+            #if DEBUG
+            LifecycleTrace.mark("audio.session.active", since: sessionStart)
+            sessionStart = nil
+            #endif
             trace("audio: node")
             if source == nil { attachSource() }
             trace("audio: engine start")
@@ -110,6 +121,11 @@ public final class AudioHost {
             trace("audio: running")
             lastError = ""
         } catch {
+            #if DEBUG
+            if let sessionStart {
+                LifecycleTrace.mark("audio.session.failed", since: sessionStart)
+            }
+            #endif
             lastError = error.localizedDescription
             trace("audio error: \(lastError)")
         }

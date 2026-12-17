@@ -7,6 +7,9 @@ struct JAMboApp: App {
     @State private var model = AppModel()
 
     init() {
+        #if DEBUG
+        LifecycleTrace.mark("app.init")
+        #endif
         trace("app init")
     }
     @Environment(\.scenePhase) private var phase
@@ -17,6 +20,9 @@ struct JAMboApp: App {
                 .preferredColorScheme(model.appearance.scheme)
         }
         .onChange(of: phase) { _, newPhase in
+            #if DEBUG
+            LifecycleTrace.mark("scene.\(newPhase)")
+            #endif
             switch newPhase {
             case .active: model.activate()
             case .background:

@@ -492,6 +492,10 @@ final class AppModel {
     @ObservationIgnored var _defaultSaved: DefaultSaved? = nil
 
     init() {
+        #if DEBUG
+        let modelStart = LifecycleTrace.uptime
+        LifecycleTrace.mark("model.init.begin")
+        #endif
         trace("model init")
         project = startProject()
         installSynth()
@@ -508,6 +512,9 @@ final class AppModel {
         }
         RunLoop.main.add(timer, forMode: .common)
         pump = timer
+        #if DEBUG
+        LifecycleTrace.mark("model.init.end", since: modelStart)
+        #endif
     }
 
     // MARK: — звук
@@ -523,7 +530,12 @@ final class AppModel {
     /// Приложение стало активным: возврат из фона (первый запуск звука — первым касанием).
     func activate() {
         inBackground = false
-        if audioStarted { audio.start() }
+        if audioStarted {
+            #if DEBUG
+            LifecycleTrace.mark("audio.foreground")
+            #endif
+            audio.start()
+        }
     }
 
     func pauseAudio() {
