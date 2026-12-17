@@ -34,15 +34,19 @@ final class ImportRowsTests: XCTestCase {
         XCTAssertTrue(p.patternInstrumentLabels(rows: [0]).isEmpty)
         let (mixed, _) = p.mixed(into: other, playing: true, leaving: [])
         let prev = Params.patternSlots - 1
-        XCTAssertEqual(mixed.patternInstrumentLabels(rows: [0, 1, prev]), [
+        XCTAssertEqual(mixed.patternInstrumentLabels(rows: [0, 1, prev]).filter { $0.key.track == 0 }, [
             CellRef(track: 0, row: 0): "Pad",
+            CellRef(track: 0, row: 1): "Pad",
             CellRef(track: 0, row: prev): "Kick",
         ])
 
         XCTAssertEqual(p.importRows(from: other), 2)
         XCTAssertNil(p.tracks[0].clips[1]?.src, "Одинаковый звук не дублируется в проекте")
         let restored = try JSONDecoder().decode(Project.self, from: JSONEncoder().encode(p))
-        XCTAssertEqual(restored.patternInstrumentLabels(rows: [0, 1, 2]), [CellRef(track: 0, row: 1): "Pad"])
+        XCTAssertEqual(restored.patternInstrumentLabels(rows: [0, 1, 2]), [
+            CellRef(track: 0, row: 1): "Pad",
+            CellRef(track: 0, row: 2): "Pad",
+        ])
         XCTAssertEqual(restored.patternInstrumentLabels(rows: [2]), [CellRef(track: 0, row: 2): "Pad"])
     }
 
@@ -77,6 +81,7 @@ final class ImportRowsTests: XCTestCase {
         XCTAssertEqual(p.tracks.count, 10)
         XCTAssertEqual(p.tracks[9].sample, "b9")
         XCTAssertNil(p.tracks[9].clips[1]!.src)
+        XCTAssertEqual(p.patternInstrumentLabels(rows: [1])[CellRef(track: 9, row: 1)], o.tracks[9].name)
     }
 
     /// Запуск клипа со своим звуком: звук дорожки — его, правки — в него; обратно — свой звук дорожки.

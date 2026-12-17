@@ -32,8 +32,8 @@ struct ClipCellView: View {
         return layerStack(alignment: .bottomLeading) {
             if let t = t, filled {
                 let rows = ClipThumb.rows(t, cell.row)
-                ClipThumb(cells: rows)
-                    .padding(.horizontal, 6).padding(.top, title != nil && rows.count == Params.maxPages ? 14 : 5).padding(.bottom, 7)
+                ClipThumb(cells: rows, titleClearance: title == nil ? 0 : 10)
+                    .padding(.horizontal, 6).padding(.top, 5).padding(.bottom, 7)
             }
             if active && model.playing { ProgressBar(fraction: progress(t)) }
             // Клип тянут на пустую ячейку — загорается «+» (встанет новый клип).
@@ -121,6 +121,7 @@ struct ProgressBar: View {
 /// Миниатюра клипа: его страницы строками (по 16 шагов), по высоте — не меньше 4 строк, по центру.
 struct ClipThumb: View {
     let cells: [[ThumbCell]]
+    let titleClearance: CGFloat
 
     static func rows(_ t: Track, _ k: Int) -> [[ThumbCell]] {
         guard let r = t.clipRange(k) else { return [] }
@@ -133,19 +134,25 @@ struct ClipThumb: View {
     var body: some View {
         let colors = ThumbColors(theme: theme)
         let data = cells
-        return Canvas { ctx, size in ClipThumb.draw(ctx, size, data, colors) }
+        return Canvas { ctx, size in ClipThumb.draw(ctx, size, data, colors, titleClearance: titleClearance) }
     }
 
-    static func draw(_ ctx: GraphicsContext, _ size: CGSize, _ rows: [[ThumbCell]], _ c: ThumbColors) {
+    static func draw(_ ctx: GraphicsContext, _ size: CGSize, _ rows: [[ThumbCell]], _ c: ThumbColors, titleClearance: CGFloat) {
         let n: Int = Params.stepsPerPage
         let units: Int = max(rows.count, 4)
         let cw: CGFloat = size.width / CGFloat(n)
         let rh: CGFloat = size.height / CGFloat(units)
         let top: CGFloat = CGFloat(units - rows.count) / 2 * rh
+        let firstCellY = top + rh * 0.12
+        // Compress only when the first row would intersect the title, preserving the bottom edge.
+        let room = size.height - firstCellY
+        let inset = min(room, max(0, titleClearance - firstCellY))
+        let scale = room > 0 ? 1 - inset / room : 1
         for (r, row) in rows.enumerated() {
             for (s, cell) in row.enumerated() {
-                let rect = CGRect(x: CGFloat(s) * cw + cw * 0.12, y: top + CGFloat(r) * rh + rh * 0.12,
-                                  width: cw * 0.76, height: rh * 0.76)
+                let y = firstCellY + inset + CGFloat(r) * rh * scale
+                let rect = CGRect(x: CGFloat(s) * cw + cw * 0.12, y: y,
+                                  width: cw * 0.76, height: rh * 0.76 * scale)
                 var color: Color = c.off
                 if cell.on { color = c.text } else if cell.tail { color = c.text.opacity(0.45) }
                 ctx.fill(Path(roundedRect: rect, cornerRadius: 1), with: .color(cell.outside ? color.opacity(0.2) : color))

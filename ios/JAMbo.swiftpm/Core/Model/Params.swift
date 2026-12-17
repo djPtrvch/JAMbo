@@ -443,7 +443,7 @@ public enum Params {
         ("1/8D", 0.75), ("1/4T", 2.0 / 3), ("1/4", 1), ("1/4D", 1.5), ("1/2", 2), ("1 bar", 4),
     ]
     /// Alternate control behind PAN. A missing value leaves existing stereo content unchanged.
-    public static let width = smooth("width", "Width", 0, 100, 100, Fmt.pct)
+    public static let width = smooth("width", "Width", 0, 100, 0, Fmt.pct)
 
     /// Existing Drive tone scale stored in projects, p-locks and MIDI ranges.
     public static func driveHighCutHz(_ value: Double) -> Double {
@@ -481,14 +481,14 @@ public enum Params {
             smooth("dly.spread", "Dly Spread", 0, 100, 0, Fmt.pct),
             smooth("dly.filter", "Dly Filter", -100, 100, 0, bipolar: true) { v in
                 let f = delayFilterFreq(v)
-                return f.type == 0 ? "OFF" : "\(f.type < 0 ? "High Cut" : "Low Cut") \(Fmt.hz(f.hz))"
+                return f.type == 0 ? "OFF" : "\(f.type < 0 ? "Hi-Cut" : "Low-Cut")\n\(Fmt.hz(f.hz))"
             },
         ],
         [
-            // Подпись Amount (18.11, решение пользователя): на дорожке Drive — посыл, здесь — сила искажения.
-            smooth("od.drive", "Amount", 0, 100, 26, Fmt.pct),
+            // На дорожке Drive — посыл, здесь — сила искажения.
+            smooth("od.drive", "Drive Amount", 0, 100, 26, Fmt.pct),
             stepped("od.type", "Drive Type", ["Soft", "Hard", "Tube", "Fuzz", "Fold", "Crush"]),
-            smooth("od.tone", "High Cut", 0, 100, 50) { Fmt.hz(driveHighCutHz($0)) },
+            smooth("od.tone", "Drive High Cut", 0, 100, 50) { Fmt.hz(driveHighCutHz($0)) },
             smooth("od.lowcut", "Drive Low Cut", 20, 1000, 20, exp: true) { v in v <= driveLowCutOff ? "OFF" : Fmt.hz(v) },
         ],
         [

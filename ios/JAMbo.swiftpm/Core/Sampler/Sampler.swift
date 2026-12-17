@@ -82,6 +82,7 @@ public final class Sampler: RenderJobs {
     let level = UnsafeMutablePointer<Float>.allocate(capacity: slots)
     let pan = UnsafeMutablePointer<Float>.allocate(capacity: slots)
     let width = UnsafeMutablePointer<Float>.allocate(capacity: slots)
+    let widthPhase = UnsafeMutablePointer<Float>.allocate(capacity: slots)
     /// Посылы голоса (Reverb, Delay, Drive; 0…1, сглаженные).
     let send = UnsafeMutablePointer<Float>.allocate(capacity: slots * 3)
     let hz = UnsafeMutablePointer<Double>.allocate(capacity: slots)
@@ -211,7 +212,8 @@ public final class Sampler: RenderJobs {
         fadeG.initialize(repeating: 1, count: s)
         level.initialize(repeating: 1, count: s)
         pan.initialize(repeating: 0, count: s)
-        width.initialize(repeating: 1, count: s)
+        width.initialize(repeating: 0, count: s)
+        widthPhase.initialize(repeating: 0, count: s)
         send.initialize(repeating: 0, count: s * 3)
         sendL.initialize(repeating: 0, count: SoundData.maxTracks * 3 * Sampler.maxFrames)
         sendR.initialize(repeating: 0, count: SoundData.maxTracks * 3 * Sampler.maxFrames)
@@ -246,7 +248,7 @@ public final class Sampler: RenderJobs {
         for p in [track, trackId, note, liveId, serial, srcFrames, ftype, onsetCount, warpN] as [UnsafeMutablePointer<Int>] { p.deallocate() }
         for p in [pos, endPos, beginPos, edge, noteRatio, rate, grainRatio, srcBpm, attackF, decaySec, hz, qDb, warpU, warpP, uPos] as [UnsafeMutablePointer<Double>] { p.deallocate() }
         for p in [start, holdEnd, stopAt, fadeAt] as [UnsafeMutablePointer<Int64>] { p.deallocate() }
-        for p in [decayK, env, fadeK, fadeG, level, pan, width, z, fdip, lockVal, busL, busR, outL, outR, volCur, gateCur, scratch] as [UnsafeMutablePointer<Float>] {
+        for p in [decayK, env, fadeK, fadeG, level, pan, width, widthPhase, z, fdip, lockVal, busL, busR, outL, outR, volCur, gateCur, scratch] as [UnsafeMutablePointer<Float>] {
             p.deallocate()
         }
         srcL.deallocate()
@@ -359,7 +361,7 @@ public final class Sampler: RenderJobs {
         let kf: Double = 1 - exp(-Double(sub) / (0.015 * sr))
         let frames = srcFrames[v]
         let st = stereo[v] != 0
-        let widthT = st ? VoiceParam.widthGain(val(VoiceParam.width)) : 1
+        let widthT = VoiceParam.widthGain(val(VoiceParam.width))
         let zb = v * 8
         var i = 0
         while i < n {
@@ -370,6 +372,7 @@ public final class Sampler: RenderJobs {
             level[v] += (levelT - level[v]) * Float(ks)
             pan[v] += (panT - pan[v]) * Float(ks)
             width[v] += (widthT - width[v]) * Float(ks)
+            if widthT == 0 && width[v] < 1e-5 { width[v] = 0 }
             let spread = width[v]
             send[sb] += (send0T - send[sb]) * Float(ks)
             send[sb + 1] += (send1T - send[sb + 1]) * Float(ks)
@@ -405,6 +408,7 @@ public final class Sampler: RenderJobs {
             let x: Float = st ? (pn <= 0 ? pn + 1 : pn) : (pn + 1) / 2
             let gc = cos(x * Float.pi / 2)
             let gs = sin(x * Float.pi / 2)
+            let sideGain = 0.5 * spread * Swift.min(gc, gs)
             var rt: Double = rate[v]
             let skip: Int = Int(Swift.max(0, Swift.min(Int64(m), start[v] - (blockStart + Int64(i)))))
             // WARP: указатель u идёт со скоростью rate, отсчёт сэмпла — по карте; скорость куска — по карте.
@@ -471,7 +475,7 @@ public final class Sampler: RenderJobs {
                 let oa: Float
                 let ob: Float
                 if st {
-                    VoiceParam.applyWidth(&a, &b, spread)
+                    VoiceParam.widenStereo(&a, &b, spread)
                     if pn <= 0 {
                         oa = a + b * gc
                         ob = b * gs
@@ -480,8 +484,9 @@ public final class Sampler: RenderJobs {
                         ob = b + a * gs
                     }
                 } else {
-                    oa = a * gc
-                    ob = a * gs
+                    let side = VoiceParam.monoWidthSide(a, gain: sideGain, state: &widthPhase[v])
+                    oa = a * gc + side
+                    ob = a * gs - side
                 }
                 busL[k] += oa
                 busR[k] += ob

@@ -82,14 +82,20 @@ extension AppModel {
         return s.channels > 1
     }
 
+    /// PAN and WIDTH can produce different L/R levels even when the source is mono.
+    private func stereoControls(_ params: [String: Double], _ assigns: [String: ModAssign]) -> Bool {
+        return abs(params["pan"] ?? 0) >= 1 || (params[Params.width.id] ?? 0) > 0 ||
+            abs(assigns["pan"]?.amount ?? 0) > 0 || abs(assigns[Params.width.id]?.amount ?? 0) > 0
+    }
+
     private func clipStereo(_ c: Clip, _ missing: inout Bool) -> Bool {
         if let src = c.src {
             if soundStereo(src.sample, &missing) { return true }
-            if abs(src.params["pan"] ?? 0) >= 1 || abs(src.assigns["pan"]?.amount ?? 0) > 0 { return true }
+            if stereoControls(src.params, src.assigns) { return true }
         }
         for page in c.pages {
             for s in page {
-                if abs(s.locks["pan"] ?? 0) >= 1 { return true }
+                if abs(s.locks["pan"] ?? 0) >= 1 || (s.locks[Params.width.id] ?? 0) > 0 { return true }
                 if let k = s.sound, soundStereo(k, &missing) { return true }
             }
         }
@@ -98,23 +104,23 @@ extension AppModel {
 
     private func trackStereoScan(_ tr: Track, _ missing: inout Bool) -> Bool {
         if soundStereo(tr.sample, &missing) { return true }
-        if abs(tr.params["pan"] ?? 0) >= 1 { return true }
-        if abs(tr.assigns["pan"]?.amount ?? 0) > 0 { return true }
+        if stereoControls(tr.params, tr.assigns) { return true }
         if let h = tr.home {
             if soundStereo(h.sample, &missing) { return true }
-            if abs(h.params["pan"] ?? 0) >= 1 || abs(h.assigns["pan"]?.amount ?? 0) > 0 { return true }
+            if stereoControls(h.params, h.assigns) { return true }
         }
         for c in tr.clips {
             if let c = c, clipStereo(c, &missing) { return true }
         }
-        let panLane: (ArrAutoLane) -> Bool = { l in
-            l.param == "pan" && l.points.contains { abs($0.y * 127 - 64) >= 1 }
+        let stereoLane: (ArrAutoLane) -> Bool = { l in
+            if l.param == Params.width.id { return l.points.contains { $0.y > 0 } }
+            return l.param == "pan" && l.points.contains { abs($0.y * 127 - 64) >= 1 }
         }
         for b in tr.blocks {
             if let c = b.pattern, clipStereo(c, &missing) { return true }
-            if b.autos.contains(where: panLane) { return true }
+            if b.autos.contains(where: stereoLane) { return true }
         }
-        return tr.autos.contains(where: panLane)
+        return tr.autos.contains(where: stereoLane)
     }
 
     /// Регулятор на измерителе: громкость дорожки в микшере (та же, что ручка в MIX), −∞…0 dB.

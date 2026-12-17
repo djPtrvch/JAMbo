@@ -6,6 +6,11 @@ final class TempoSyncTests: XCTestCase {
     func testFxOrderAndLabels() {
         XCTAssertEqual(Params.fxGrid[6].id, "dly.spread", "Spread — на месте Filter")
         XCTAssertEqual(Params.fxGrid[7].id, "dly.filter")
+        XCTAssertTrue(Params.fxGrid[7].format(-50).hasPrefix("Hi-Cut\n"))
+        XCTAssertTrue(Params.fxGrid[7].format(50).hasPrefix("Low-Cut\n"))
+        XCTAssertEqual(Params.fxGrid[7].format(0), "OFF")
+        XCTAssertEqual(Params.byId["od.drive"]?.label, "Drive Amount")
+        XCTAssertEqual(Params.byId["od.tone"]?.label, "Drive High Cut")
         XCTAssertEqual(Set(Params.fxIds), Set((Params.fxGrid + Params.hiddenFx).map { $0.id }))
         XCTAssertEqual(Params.fxIds.count, Params.fxCount)
         XCTAssertEqual(Params.fxIds[FxRack.dlyFilter], "dly.filter")

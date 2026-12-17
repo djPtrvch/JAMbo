@@ -147,15 +147,42 @@ final class SamplerTests: XCTestCase {
         }
 
         let original = try sample(width: nil)
+        let zero = try sample(width: 0)
         let full = try sample(width: 100)
         let half = try sample(width: 50)
-        let mono = try sample(width: 0)
         XCTAssertGreaterThan(original.0 - original.1, 0.5)
-        XCTAssertEqual(full.0, original.0)
-        XCTAssertEqual(full.1, original.1)
+        XCTAssertEqual(zero.0, original.0)
+        XCTAssertEqual(zero.1, original.1)
+        XCTAssertGreaterThan(full.0 - full.1, original.0 - original.1)
         XCTAssertEqual(half.0 + half.1, full.0 + full.1, accuracy: 1e-6)
-        XCTAssertEqual(half.0 - half.1, (full.0 - full.1) / 2, accuracy: 1e-6)
-        XCTAssertEqual(mono.0, mono.1, accuracy: 1e-6)
+        XCTAssertEqual(half.0 - half.1, ((full.0 - full.1) + (zero.0 - zero.1)) / 2, accuracy: 1e-6)
+    }
+
+    func testWidthMakesMonoSamplerAndSynthStereoWithoutChangingMonoSum() {
+        let signal = (0..<4096).map { Float(sin(Double($0) * 0.18) * 0.5) }
+        let sample = SampleData(left: signal, right: nil)
+        for engine in [nil, Jambo.analog] as [Int?] {
+            func output(_ width: Double?) -> (l: [Float], r: [Float]) {
+                var p = project()
+                if let engine { p.tracks[0].setSynth(engine) }
+                p.tracks[0].params["width"] = width
+                let core = AudioCore(master: false)
+                core.publish(p, samples: ["k": sample])
+                core.events.push(.noteOn(track: 0, note: 48, id: 1, velocity: 1))
+                return render(core, frames: 2048)
+            }
+
+            let dry = output(nil)
+            let zero = output(0)
+            let wide = output(100)
+            XCTAssertEqual(dry.l, dry.r)
+            XCTAssertEqual(dry.l, zero.l)
+            XCTAssertEqual(dry.r, zero.r)
+            let sidePeak = zip(wide.l, wide.r).map { abs($0 - $1) }.max() ?? 0
+            XCTAssertGreaterThan(sidePeak, 0.01)
+            let sumError = dry.l.indices.map { abs(wide.l[$0] + wide.r[$0] - dry.l[$0] - dry.r[$0]) }.max() ?? 1
+            XCTAssertLessThan(sumError, 1e-6)
+        }
     }
 
     func testMuteGateClosesFast() {

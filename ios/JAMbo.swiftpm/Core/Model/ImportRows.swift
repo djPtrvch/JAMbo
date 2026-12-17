@@ -14,11 +14,10 @@ extension Clip {
 }
 
 extension Project {
-    /// Одна подпись инструмента на столбец и видимый набор строк, в порядке отображения.
+    /// Инструменты в заполненных ячейках MIX и клипах, импортированных из другого проекта.
     public func patternInstrumentLabels(rows: [Int]) -> [CellRef: String] {
         var labels: [CellRef: String] = [:]
         for (i, track) in tracks.enumerated() {
-            var shown: Set<String> = []
             for row in rows {
                 guard track.clipFilled(row), let clip = track.clips[row] else { continue }
                 let name: String
@@ -28,12 +27,12 @@ extension Project {
                     // Прежние импорты не записывали имя дорожки. Свой звук клипа всё ещё определим.
                     let engine = SynthKey.engine(own.sample).flatMap { SynthEngines.engine($0) }
                     name = engine?.full ?? files[own.sample] ?? track.name
-                } else if prevRow && clip.hasTrigs {
+                } else if prevRow {
                     name = track.name
                 } else {
                     continue
                 }
-                if !name.isEmpty && shown.insert(name).inserted {
+                if !name.isEmpty {
                     labels[CellRef(track: i, row: row)] = name
                 }
             }

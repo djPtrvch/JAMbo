@@ -41,13 +41,25 @@ public enum VoiceParam {
     public static let ftype = 19
     public static let width = 20
 
-    /// Stereo width before PAN, using M/S balance. The neutral path preserves the input exactly.
+    /// Widen the existing stereo side before PAN while preserving the mid.
     @inline(__always)
-    static func applyWidth(_ left: inout Float, _ right: inout Float, _ amount: Float) {
-        if amount == 1 { return }
-        let correction = (left - right) * (0.5 * (amount - 1))
-        left += correction
-        right -= correction
+    static func widenStereo(_ left: inout Float, _ right: inout Float, _ amount: Float) {
+        if amount == 0 { return }
+        let sideBoost = (left - right) * (0.25 * amount)
+        left += sideBoost
+        right -= sideBoost
+    }
+
+    /// The difference from a first-order all-pass supplies a side signal. Adding and subtracting it
+    /// leaves the mono sum unchanged. The caller reduces the side as PAN approaches either extreme.
+    @inline(__always)
+    static func monoWidthSide(_ sample: Float, gain: Float, state: inout Float) -> Float {
+        if gain == 0 { return 0 }
+        let coefficient: Float = -0.84
+        let filtered = coefficient * sample + state
+        let next = sample - coefficient * filtered
+        state = abs(next) > 1e-20 ? next : 0
+        return (sample - filtered) * gain
     }
 
     @inline(__always)

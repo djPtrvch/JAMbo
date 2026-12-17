@@ -45,7 +45,8 @@ struct FxPreview: View {
         verticalStack(alignment: .leading, spacing: 8) {
             ForEach(0..<4, id: \.self) { r in
                 let p: ParamDef = model.fxParam(r * 4 + col)
-                Text("\(p.label) · \(p.format(model.fxShown(p.id)))")
+                let value = p.format(model.fxShown(p.id)).replacingOccurrences(of: "\n", with: " ")
+                Text("\(p.label) · \(value)")
                     .font(.system(size: 11))
                     .tracking(0.44)
                     .foregroundStyle(theme.text)
