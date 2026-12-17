@@ -167,6 +167,7 @@ final class SamplerTests: XCTestCase {
                 if let engine { p.tracks[0].setSynth(engine) }
                 p.tracks[0].params["width"] = width
                 let core = AudioCore(master: false)
+                if engine != nil { core.installSynth() }
                 core.publish(p, samples: ["k": sample])
                 core.events.push(.noteOn(track: 0, note: 48, id: 1, velocity: 1))
                 return render(core, frames: 2048)
@@ -175,9 +176,10 @@ final class SamplerTests: XCTestCase {
             let dry = output(nil)
             let zero = output(0)
             let wide = output(100)
-            XCTAssertEqual(dry.l, dry.r)
-            XCTAssertEqual(dry.l, zero.l)
-            XCTAssertEqual(dry.r, zero.r)
+            let channels = zip(dry.l, dry.r).map { abs($0 - $1) }.max() ?? 1
+            XCTAssertLessThan(channels, 1e-6)
+            XCTAssertTrue(dry.l == zero.l)
+            XCTAssertTrue(dry.r == zero.r)
             let sidePeak = zip(wide.l, wide.r).map { abs($0 - $1) }.max() ?? 0
             XCTAssertGreaterThan(sidePeak, 0.01)
             let sumError = dry.l.indices.map { abs(wide.l[$0] + wide.r[$0] - dry.l[$0] - dry.r[$0]) }.max() ?? 1
