@@ -26,6 +26,10 @@ on:
         description: Build the standalone local Swift target probe for an ARM64 iOS device
         type: boolean
         default: false
+      incremental_check:
+        description: Use standard Debug compilation for bundle verification, without WMO comparison
+        type: boolean
+        default: false
       intel_runner:
         description: Use the Intel macOS runner pool for ARM64 device calibration
         type: boolean
@@ -202,8 +206,10 @@ jobs:
           fi
           git log -1 --format='%H %ad %s' --date=short "$REV"
           find ios/JAMbo.swiftpm -name '*.swift' | xargs cat | wc -c | awk '{printf "Swift, bytes: %d\n", $1}'
-      - name: Build whole-module for iOS device (arm64)
+      - name: Build for iOS device (arm64)
         working-directory: ios/JAMbo.swiftpm
+        env:
+          COMPILATION_MODE: ${{ inputs.incremental_check && 'incremental' || 'wholemodule' }}
         run: |
           mkdir -p "$RUNNER_TEMP/stats"
           # Память процесса компилятора по времени (RSS, раз в секунду): где пик — в проверке типов или в генерации кода.
@@ -222,7 +228,7 @@ jobs:
             -skipMacroValidation \
             -showBuildTimingSummary \
             CODE_SIGNING_ALLOWED=NO \
-            SWIFT_COMPILATION_MODE=wholemodule \
+            SWIFT_COMPILATION_MODE="$COMPILATION_MODE" \
             OTHER_SWIFT_FLAGS="\$(inherited) -stats-output-dir $RUNNER_TEMP/stats" \
             > "$RUNNER_TEMP/build.log" 2>&1 && BUILD_STATUS=0 || BUILD_STATUS=$?
           kill $W || true
