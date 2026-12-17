@@ -2,6 +2,8 @@
 
 ## Текущее состояние
 
+- Контрольная двухмодульная диагностическая ветка [`codex/playgrounds-lifecycle-two-modules`](https://github.com/djPtrvch/JAMbo/tree/codex/playgrounds-lifecycle-two-modules), ревизия приложения [`17541daf3791d51a6ac25adc2940a3d27fffd130`](https://github.com/djPtrvch/JAMbo/commit/17541daf3791d51a6ac25adc2940a3d27fffd130). Использует тот же код и отметки, что трёхмодульная `403cf1c`. Отличаются граф целей и удаление импортов `JAMboAudio` из UI, поскольку Audio входит в AppModule. Сравнение предназначено для диагностики, временное логирование удалить после её завершения.
+
 - Временная диагностическая ветка [`codex/playgrounds-lifecycle-diagnostic`](https://github.com/djPtrvch/JAMbo/tree/codex/playgrounds-lifecycle-diagnostic) ответвлена от `ad839b5`. Ревизия приложения для диагностического ZIP — [`403cf1c2cb35bf99ccf87dab1e3aee283919a092`](https://github.com/djPtrvch/JAMbo/commit/403cf1c2cb35bf99ccf87dab1e3aee283919a092). Она добавляет отладочные отметки жизненного цикла. Текущая рабочая ветка остаётся отдельной.
 
 - Экспериментальная ветка — [`codex/playgrounds-modular`](https://github.com/djPtrvch/JAMbo/tree/codex/playgrounds-modular). Текущая трёхмодульная ревизия приложения — [`21911e86a1ff2219c374b13bb88f5e450aa29ac3`](https://github.com/djPtrvch/JAMbo/commit/21911e86a1ff2219c374b13bb88f5e450aa29ac3). Пользователь подтвердил работу предыдущей ревизии `f5da76b` на iPad, отдельно указав на подсветку четырёх левых кнопок и вставку имени проекта. Новая ревизия исправляет эти сценарии и ожидает проверки на iPad.
