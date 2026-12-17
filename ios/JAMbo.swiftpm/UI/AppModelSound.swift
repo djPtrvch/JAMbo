@@ -37,16 +37,54 @@ struct TrackMenuState: Equatable {
 extension AppModel {
     // MARK: — снимки звука
 
-    /// Таблицы, нужные проекту: дорожек, их папок (стрелки переключают без паузы), звуков клипов.
+    private func usesWavetable(_ sound: TrackSound, clip: Clip?) -> Bool {
+        if SynthKey.engine(sound.sample) == Jambo.wtable { return true }
+        return clip?.pages.contains { page in
+            page.contains { step in step.on && step.sound.flatMap(SynthKey.engine) == Jambo.wtable }
+        } ?? false
+    }
+
+    /// Таблицы, которые могут понадобиться при переключении клипа или пресета.
     var projectTableKeys: [String] {
         var keys: [String] = []
         for t in project.tracks {
-            keys.append(t.table)
-            for it in t.folder.items { if let k = it.preset?.table { keys.append(k) } }
-            if let h = t.home { keys.append(h.table) }
-            for c in t.clips { if let s = c?.src { keys.append(s.table) } }
+            for item in t.folder.items {
+                if let preset = item.preset, SynthKey.engine(preset.sound) == Jambo.wtable {
+                    keys.append(preset.table ?? "")
+                }
+            }
+            if usesWavetable(t.sound, clip: t.clipFilled(t.slot) ? t.clips[t.slot] : nil) { keys.append(t.table) }
+            if let home = t.home, usesWavetable(home, clip: nil) { keys.append(home.table) }
+            for (slot, clip) in t.clips.enumerated() where clip != nil {
+                let sound = t.sound(slot: slot)
+                if usesWavetable(sound, clip: clip) { keys.append(sound.table) }
+            }
+            // Блок аранжировки может содержать свой WTABLE p-lock, отсутствующий в сетке.
+            if t.blocks.contains(where: { usesWavetable(t.sound, clip: $0.pattern) }) { keys.append(t.table) }
+        }
+        var seen: Set<String> = []
+        return keys.filter { seen.insert($0).inserted }
+    }
+
+    private func playbackWavetables(next: [Int]) -> [(String, WavetableStore.Source)] {
+        var keys: [(String, WavetableStore.Source)] = []
+        for (i, t) in project.tracks.enumerated() {
+            if needsCurrentWavetable(t, selected: i == selectedTrack) { keys.append((t.table, .currentSound)) }
+            let slot = next[i]
+            if slot != t.slot, t.clipFilled(slot) {
+                let sound = t.sound(slot: slot)
+                if usesWavetable(sound, clip: t.clips[slot]) { keys.append((sound.table, .queuedClip)) }
+            } else if let home = t.home, usesWavetable(home, clip: nil) {
+                keys.append((home.table, .currentSound))
+            }
         }
         return keys
+    }
+
+    private func needsCurrentWavetable(_ track: Track, selected: Bool) -> Bool {
+        usesWavetable(track.sound, clip: track.clipFilled(track.slot) ? track.clips[track.slot] : nil)
+            || (selected && usesWavetable(track.sound, clip: track.openClip))
+            || (timelineLock && track.blocks.contains { usesWavetable(track.sound, clip: $0.pattern) })
     }
 
     /// Браузер таблиц: свои таблицы открытой папки — заранее (тап звучит сразу); прочие свои, не нужные проекту, —
@@ -62,36 +100,24 @@ extension AppModel {
     static let preloadLimit = 24
 
     func publishAudio() {
-        // Таблицы WTABLE дорожек (и звуков клипов): готовые — в снимок, недостроенные — в фоне, по готовности снимок
-        // публикуется заново.
+        let next = nextSlots
+        publishedNext = next
+        let playback = playbackWavetables(next: next)
+        playbackTableKeys = Set(playback.map { $0.0 })
         var tables: [String: WtTable] = [:]
-        let keys: [String] = projectTableKeys
-        // Таблица дорожки ещё строится — пока звучит прежняя таблица этой дорожки (не тишина и не BASIC).
-        for (i, t) in project.tracks.enumerated() {
+        // Пока новая таблица дорожки строится, в снимке остаётся её последняя готовая таблица.
+        for (i, t) in project.tracks.enumerated() where playbackTableKeys.contains(t.table) {
             if let wt = wavetables.ready[t.table] {
                 heldTables[i] = wt
-            } else if let h = heldTables[i] {
-                tables[t.table] = h
+            } else if let held = heldTables[i] {
+                tables[t.table] = held
             }
         }
-        let next: [Int] = nextSlots
-        publishedNext = next
-        for key in Set(keys) {
-            if let wt = wavetables.ready[key] {
-                tables[key] = wt
-                continue
-            }
-            // Строится — снимок публикуется заново по готовности (один раз на таблицу).
-            if pendingTables.contains(key) { continue }
-            pendingTables.insert(key)
-            if let wt = wavetables.table(key, done: { [weak self] in
-                self?.pendingTables.remove(key)
-                self?.wavetableSerial += 1
-                self?.publishAudio()
-            }) {
-                pendingTables.remove(key)
-                tables[key] = wt
-            }
+        for (key, source) in playback {
+            if let ready = requestProjectWavetable(key, source: source) { tables[key] = ready }
+        }
+        for key in projectTableKeys where !playbackTableKeys.contains(key) {
+            if let ready = requestProjectWavetable(key, source: .projectPreload) { tables[key] = ready }
         }
         audio.core.publish(project, samples: store.samples, map: settings.sliceMap, octave: octave, octaves: octaves,
                            tables: tables,
@@ -104,6 +130,34 @@ extension AppModel {
         rebindNext = false
         syncArp()
         ensureRoots()
+    }
+
+    @discardableResult
+    private func requestProjectWavetable(_ key: String, source: WavetableStore.Source) -> WtTable? {
+        if let ready = wavetables.ready[key] {
+            pendingTables.remove(key)
+            return ready
+        }
+        guard pendingTables.insert(key).inserted else {
+            wavetables.promoteTable(key, source: source)
+            return nil
+        }
+        return wavetables.table(key, source: source) { [weak self] in
+            guard let self else { return }
+            self.pendingTables.remove(key)
+            // Фоновый кэш сам по себе не требует нового снимка. Нужную таблицу публикуем сразу.
+            guard self.playbackTableKeys.contains(key) else { return }
+            self.wavetableSerial += 1
+            self.publishAudio()
+        }
+    }
+
+    func prioritizeClipTable(_ track: Track, slot: Int) {
+        guard track.clipFilled(slot) else { return }
+        let sound = track.sound(slot: slot)
+        if usesWavetable(sound, clip: track.clips[slot]) {
+            requestProjectWavetable(sound.table, source: .queuedClip)
+        }
     }
 
     /// Клип, который дорожка, вероятно, запустит следующим (−1 — неизвестно): ожидающий, ожидающая строка, следующая
@@ -291,7 +345,12 @@ extension AppModel {
         guard channel == .track else { return }
         let held = heldSteps
         if held.isEmpty {
-            editTrack { t in t.stepFolder(dir) }
+            editTrack { t in
+                t.stepFolder(dir)
+                if SynthKey.engine(t.sample) == Jambo.wtable {
+                    requestProjectWavetable(t.table, source: .selection)
+                }
+            }
         } else {
             usedSteps.formUnion(held)
             editTrack { t in t.stepFolderOnSteps(held.sorted(), dir) }

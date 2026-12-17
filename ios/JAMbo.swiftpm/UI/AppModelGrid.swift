@@ -80,6 +80,7 @@ extension AppModel {
     func queueClip(_ i: Int, _ k: Int) {
         if timelineLock { return }
         if playing {
+            if project.tracks.indices.contains(i) { prioritizeClipTable(project.tracks[i], slot: k) }
             audio.core.events.push(.launch(track: i, slot: k))
             return
         }
@@ -99,6 +100,7 @@ extension AppModel {
     func queueScene(_ k: Int, atPass: Bool = false) {
         if timelineLock { return }
         if playing {
+            for track in project.tracks { prioritizeClipTable(track, slot: k) }
             audio.core.events.push(.scene(row: k, atPass: atPass))
             return
         }

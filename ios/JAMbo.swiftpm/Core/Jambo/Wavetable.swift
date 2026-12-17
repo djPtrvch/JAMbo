@@ -269,118 +269,182 @@ public final class WtTable: @unchecked Sendable {
 /// (prune). Предзагрузка (preload) — чтобы выбор таблицы звучал сразу, без паузы на построение.
 public final class WavetableStore {
     public private(set) var ready: [String: WtTable] = [:]
-    /// Строятся: кто ждёт готовности (у каждой таблицы — все, кто просил, а не только первый).
-    private var waiting: [String: [() -> Void]] = [:]
-    /// Таблицы показа (окно синта; WtDisplay): встроенные и свои.
     public private(set) var displays: [String: WtDisplay] = [:]
-    /// Строятся таблицы показа: кто ждёт готовности (все, кто просил).
-    private var waitingDisplay: [String: [() -> Void]] = [:]
-    #if DEBUG
-    public var generationTrace: (@Sendable (_ kind: String, _ key: String, _ outcome: String, _ startedAt: TimeInterval?) -> Void)?
-    #endif
-
-    /// Таблица показа key, если готова; иначе — в фоне, done — когда готова. Своя таблица — прямо из WAV (не ждёт
-    /// звуковую таблицу: её мипмапы строятся дольше); нет файла — nil.
-    public func display(_ key: String, done: @escaping () -> Void) -> WtDisplay? {
-        if let d = displays[key] { return d }
-        if waitingDisplay[key] != nil {
-            waitingDisplay[key]!.append(done)
-            return nil
-        }
-        waitingDisplay[key] = [done]
-        let name = WavetableKey.name(key)
-        let user = WavetableKey.parseUser(key)
-        let dir = userDir
-        #if DEBUG
-        let trace = generationTrace
-        #endif
-        DispatchQueue.global(qos: .userInitiated).async {
-            #if DEBUG
-            let startedAt = ProcessInfo.processInfo.systemUptime
-            trace?("preview", key, "begin", nil)
-            #endif
-            var d: WtDisplay? = nil
-            if let u = user {
-                if let dr = dir, let data = try? Data(contentsOf: WtWav.url(u.wav, in: dr)), let w = WtWav.parse(data) {
-                    d = WtDisplay.user(w.samples, frameSize: u.frameSize)
-                }
-            } else {
-                d = WtDisplay.builtin(name)
-            }
-            #if DEBUG
-            trace?("preview", key, d == nil ? "unavailable" : "ready", startedAt)
-            #endif
-            let built: WtDisplay? = d
-            DispatchQueue.main.async {
-                if let b = built { self.displays[key] = b }
-                let list: [() -> Void] = self.waitingDisplay.removeValue(forKey: key) ?? []
-                if built != nil { for f in list { f() } }
-            }
-        }
-        return nil
-    }
-    /// Папка своих таблиц (WAV по ключу, S11b4); nil — только встроенные.
     public let userDir: URL?
+
+    public enum Source: String, Sendable {
+        case currentSound, queuedClip, selection, editorPreview, projectPreload, libraryPreload
+
+        fileprivate var priority: Int {
+            switch self {
+            case .selection: return 3
+            case .currentSound, .queuedClip: return 2
+            case .editorPreview: return 1
+            case .projectPreload, .libraryPreload: return 0
+            }
+        }
+    }
+
+    private struct Request: Hashable, Sendable {
+        enum Kind: String, Sendable { case table, preview }
+        let kind: Kind
+        let key: String
+    }
+
+    private enum Generated: Sendable {
+        case table(WtTable), preview(WtDisplay)
+    }
+
+    private struct Job {
+        let request: Request
+        var source: Source
+        let enqueuedAt: TimeInterval
+        var done: [() -> Void]
+    }
+
+    private var queued: [Job] = []
+    private var running: [Request: Job] = [:]
+    #if DEBUG
+    /// Передаёт метки в журнал приложения с того потока, где произошло событие.
+    public var generationTrace: (@Sendable (_ event: String, _ startedAt: TimeInterval?) -> Void)?
+    #endif
 
     public init(userDir: URL? = nil) {
         self.userDir = userDir
     }
 
-    /// Таблица по ключу, если готова; иначе — построение в фоне, done — в основном потоке, когда готова.
-    public func table(_ key: String, done: @escaping () -> Void) -> WtTable? {
+    /// Готовая таблица возвращается сразу. Для ожидающего ключа можно повысить приоритет.
+    public func table(_ key: String, source: Source = .currentSound, done: (() -> Void)? = nil) -> WtTable? {
         if let t = ready[key] { return t }
-        if waiting[key] != nil {
-            waiting[key]!.append(done)
-            return nil
-        }
-        waiting[key] = [done]
-        let name = WavetableKey.name(key)
-        let user = WavetableKey.parseUser(key)
-        let dir = userDir
-        #if DEBUG
-        let trace = generationTrace
-        #endif
-        DispatchQueue.global(qos: .userInitiated).async {
-            #if DEBUG
-            let startedAt = ProcessInfo.processInfo.systemUptime
-            trace?("table", key, "begin", nil)
-            #endif
-            var t: WtTable? = nil
-            if let u = user {
-                // Своя: WAV из папки таблиц; нет файла — таблицы нет (звучит BASIC, как без таблицы).
-                if let d = dir, let data = try? Data(contentsOf: WtWav.url(u.wav, in: d)), let w = WtWav.parse(data) {
-                    t = WtTable.user(w.samples, frameSize: u.frameSize)
-                }
-            } else {
-                t = WtTable.builtin(name)
-            }
-            #if DEBUG
-            trace?("table", key, t == nil ? "unavailable" : "ready", startedAt)
-            #endif
-            let built: WtTable? = t
-            DispatchQueue.main.async {
-                if let b = built { self.ready[key] = b }
-                let list: [() -> Void] = self.waiting.removeValue(forKey: key) ?? []
-                if built != nil { for f in list { f() } }
-            }
-        }
+        request(Request(kind: .table, key: key), source: source, done: done)
         return nil
     }
 
-    /// Построить заранее (в фоне), что ещё не готово.
-    public func preload(_ keys: [String]) {
-        for k in keys {
-            _ = table(k, done: {})
-            // Своя таблица — и таблица показа (быстро, из WAV): окно синта рисует её сразу после тапа.
-            if WavetableKey.parseUser(k) != nil { _ = display(k, done: {}) }
+    public func promoteTable(_ key: String, source: Source) {
+        let id = Request(kind: .table, key: key)
+        if queued.contains(where: { $0.request == id }) {
+            request(id, source: source, done: nil)
         }
     }
 
-    /// Встроенные таблицы и их таблицы показа — заранее (при запуске).
+    /// Превью строится отдельно от звуковых мипмапов, с тем же общим лимитом.
+    public func display(_ key: String, source: Source = .editorPreview, done: (() -> Void)? = nil) -> WtDisplay? {
+        if let d = displays[key] { return d }
+        request(Request(kind: .preview, key: key), source: source, done: done)
+        return nil
+    }
+
+    // Кэш, очередь и список подписчиков меняются только на главном потоке.
+    private func request(_ id: Request, source: Source, done: (() -> Void)?) {
+        if running[id] != nil {
+            if let done { running[id]?.done.append(done) }
+            return
+        }
+        if let i = queued.firstIndex(where: { $0.request == id }) {
+            if let done { queued[i].done.append(done) }
+            guard source.priority > queued[i].source.priority else { return }
+            queued[i].source = source
+            #if DEBUG
+            generationTrace?(event(queued[i], phase: "promoted"), nil)
+            #endif
+        } else {
+            let job = Job(request: id, source: source, enqueuedAt: ProcessInfo.processInfo.systemUptime,
+                          done: done.map { [$0] } ?? [])
+            queued.append(job)
+            #if DEBUG
+            generationTrace?(event(job, phase: "queued"), nil)
+            #endif
+        }
+        dispatchNext()
+    }
+
+    private var runningPreload: Bool {
+        running.values.contains { $0.source.priority == 0 }
+    }
+
+    private func dispatchNext() {
+        while running.count < 2 {
+            let canPreload = !runningPreload
+            let index = queued.firstIndex { $0.source.priority == 3 }
+                ?? queued.firstIndex { $0.source.priority == 2 }
+                ?? queued.firstIndex { $0.source.priority == 1 }
+                ?? (canPreload ? queued.indices.first : nil)
+            guard let index else { return }
+            launch(queued.remove(at: index))
+        }
+    }
+
+    private func launch(_ job: Job) {
+        let id = job.request
+        let dir = userDir
+        running[id] = job
+        #if DEBUG
+        let trace = generationTrace
+        let begin = event(job, phase: "begin")
+        let enqueuedAt = job.enqueuedAt
+        #endif
+        DispatchQueue.global(qos: job.source.priority == 0 ? .utility : .userInitiated).async {
+            #if DEBUG
+            let startedAt = ProcessInfo.processInfo.systemUptime
+            let wait = String(format: "%.1f", (startedAt - enqueuedAt) * 1000)
+            trace?("\(begin) queue_ms=\(wait)", nil)
+            #endif
+            let generated = Self.generate(id, dir: dir)
+            #if DEBUG
+            let elapsed = (ProcessInfo.processInfo.systemUptime - startedAt) * 1000
+            let generationMS = String(format: "%.1f", elapsed)
+            #endif
+            DispatchQueue.main.async {
+                guard let finished = self.running.removeValue(forKey: id) else { return }
+                #if DEBUG
+                let result = generated == nil ? "unavailable" : "ready"
+                trace?("\(self.event(finished, phase: "end")) result=\(result) generation_ms=\(generationMS)", startedAt)
+                #endif
+                switch generated {
+                case .table(let table): self.ready[id.key] = table
+                case .preview(let preview): self.displays[id.key] = preview
+                case nil: break
+                }
+                if generated != nil { for done in finished.done { done() } }
+                self.dispatchNext()
+            }
+        }
+    }
+
+    private static func generate(_ id: Request, dir: URL?) -> Generated? {
+        if let user = WavetableKey.parseUser(id.key) {
+            guard let dir, let data = try? Data(contentsOf: WtWav.url(user.wav, in: dir)),
+                  let wav = WtWav.parse(data) else { return nil }
+            switch id.kind {
+            case .table: return .table(WtTable.user(wav.samples, frameSize: user.frameSize))
+            case .preview: return .preview(WtDisplay.user(wav.samples, frameSize: user.frameSize))
+            }
+        }
+        let name = WavetableKey.name(id.key)
+        switch id.kind {
+        case .table: return .table(WtTable.builtin(name))
+        case .preview: return .preview(WtDisplay.builtin(name))
+        }
+    }
+
+    #if DEBUG
+    private func event(_ job: Job, phase: String) -> String {
+        let key = job.request.key.isEmpty ? "BASIC" : job.request.key
+        return "wavetable.\(job.request.kind.rawValue).\(phase) key=\(key) source=\(job.source.rawValue) in_flight=\(running.count) preload_in_flight=\(runningPreload ? 1 : 0) queued=\(queued.count)"
+    }
+    #endif
+
+    public func preload(_ keys: [String]) {
+        for key in keys {
+            _ = table(key, source: .libraryPreload)
+            if WavetableKey.parseUser(key) != nil { _ = display(key, source: .libraryPreload) }
+        }
+    }
+
     public func preloadBuiltins() {
-        let keys: [String] = WavetableKey.builtins.map { WavetableKey.builtin($0) }
+        let keys = WavetableKey.builtins.map { WavetableKey.builtin($0) }
         preload(keys)
-        for k in keys { _ = display(k, done: {}) }
+        for key in keys { _ = display(key, source: .libraryPreload) }
     }
 
     /// Свои таблицы, которых нет в keep, — из кэша (снимки звука держат свои ссылки сами); встроенные остаются.

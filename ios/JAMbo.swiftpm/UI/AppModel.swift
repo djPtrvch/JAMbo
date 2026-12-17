@@ -359,6 +359,7 @@ final class AppModel {
     @ObservationIgnored var heldTables: [Int: WtTable] = [:]
     /// Таблицы, по готовности которых снимок звука публикуется заново.
     @ObservationIgnored var pendingTables: Set<String> = []
+    @ObservationIgnored var playbackTableKeys: Set<String> = []
     /// Таблица достроилась — перерисовать кадр в окне синта.
     @ObservationIgnored var _wavetableSerial: Int = 0
     @ObservationIgnored var _samplesVersion: Int = 0
@@ -495,12 +496,8 @@ final class AppModel {
         #if DEBUG
         let modelStart = LifecycleTrace.uptime
         LifecycleTrace.mark("model.init.begin", critical: true)
-        wavetables.generationTrace = { kind, key, outcome, startedAt in
-            let phase = startedAt == nil ? "begin" : "end"
-            let table = key.isEmpty ? "BASIC" : key
-            let result = startedAt == nil ? "" : " result=\(outcome)"
-            LifecycleTrace.mark("wavetable.\(kind).\(phase) key=\(table)\(result) \(LifecycleTrace.memorySample)",
-                                since: startedAt, console: false)
+        wavetables.generationTrace = { event, startedAt in
+            LifecycleTrace.mark("\(event) \(LifecycleTrace.memorySample)", since: startedAt, console: false)
         }
         #endif
         trace("model init")

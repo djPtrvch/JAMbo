@@ -700,7 +700,12 @@ extension AppModel {
     func libUseTable(_ key: String, name: String) {
         guard channel == .track else { return }
         editTrack { t in
-            if let it = Track.tableItem(t, key, name) { t.setFolder([it]) } else { t.table = key }
+            if let it = Track.tableItem(t, key, name) {
+                _ = wavetables.table(key, source: .selection)
+                t.setFolder([it])
+            } else {
+                t.table = key
+            }
         }
         libNote = trackLabel(selectedTrack) + ": table " + name
     }
@@ -713,7 +718,8 @@ extension AppModel {
         libPicked = nil
         let t: Track = track
         let items: [FolderItem] = list.compactMap { n in n.key.flatMap { Track.tableItem(t, $0, n.name) } }
-        if items.isEmpty { return }
+        guard let first = items.first else { return }
+        if let key = first.preset?.table { _ = wavetables.table(key, source: .selection) }
         editTrack { $0.setFolder(items) }
         libNote = trackLabel(selectedTrack) + ": \(items.count) tables"
         closeBrowser()
