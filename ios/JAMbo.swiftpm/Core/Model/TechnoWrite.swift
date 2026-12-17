@@ -1,7 +1,7 @@
 import Foundation
 
 extension TechnoRole {
-    init(_ slice: SliceRhythm.Role) {
+    package init(_ slice: SliceRhythm.Role) {
         switch slice {
         case .kick: self = .kick
         case .snare: self = .snare

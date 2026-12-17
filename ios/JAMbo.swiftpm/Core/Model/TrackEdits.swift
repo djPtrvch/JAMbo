@@ -50,7 +50,7 @@ extension Track {
     /// Шаги steps — сразу за последним шагом секвенции (скрытые шаги за длиной заменяются, страницы добавляются);
     /// длина растёт на их число; если играли все — играют все. false — больше 8 страниц.
     @discardableResult
-    mutating func appendSteps(_ steps: [Step]) -> Bool {
+    package mutating func appendSteps(_ steps: [Step]) -> Bool {
         let n = Params.stepsPerPage
         let from: Int = length
         let newLen: Int = from + steps.count
