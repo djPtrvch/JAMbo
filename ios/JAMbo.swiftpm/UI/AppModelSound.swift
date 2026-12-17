@@ -87,17 +87,15 @@ extension AppModel {
             || (timelineLock && track.blocks.contains { usesWavetable(track.sound, clip: $0.pattern) })
     }
 
-    /// Браузер таблиц: свои таблицы открытой папки — заранее (тап звучит сразу); прочие свои, не нужные проекту, —
-    /// из кэша. Не больше preloadLimit таблиц папки (своя таблица до 256 кадров — до ~8 МБ).
-    func preloadFolderTables() {
+    /// При смене папки сохраняем прежние границы кэша. Таблицы строятся при выборе.
+    func pruneTableCacheForOpenFolder() {
         guard tableMode else { return }
         let folder: [String] = libItems.filter { $0.kind == .table }.compactMap { $0.key }
-        let list: [String] = Array(folder.prefix(AppModel.preloadLimit))
+        let list: [String] = Array(folder.prefix(AppModel.folderTableCacheLimit))
         wavetables.prune(keep: Set(projectTableKeys).union(list))
-        wavetables.preload(list)
     }
 
-    static let preloadLimit = 24
+    static let folderTableCacheLimit = 24
 
     func publishAudio() {
         let next = nextSlots
@@ -117,7 +115,7 @@ extension AppModel {
             if let ready = requestProjectWavetable(key, source: source) { tables[key] = ready }
         }
         for key in projectTableKeys where !playbackTableKeys.contains(key) {
-            if let ready = requestProjectWavetable(key, source: .projectPreload) { tables[key] = ready }
+            if let ready = wavetables.ready[key] { tables[key] = ready }
         }
         audio.core.publish(project, samples: store.samples, map: settings.sliceMap, octave: octave, octaves: octaves,
                            tables: tables,
