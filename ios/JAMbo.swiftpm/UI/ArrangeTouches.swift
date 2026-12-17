@@ -71,7 +71,8 @@ final class ArrTouches {
 
     private func begin(_ p: CGPoint, _ m: ArrMetrics, _ model: AppModel, lift: Binding<ArrLift?>) {
         start = p
-        base = ArrPort(stepW: m.stepW, x: m.x, y: m.y, rowH: model.arrPort.rowH)
+        let rowHeight: CGFloat? = model.arrPort.rowH
+        base = ArrPort(stepW: m.stepW, x: m.x, y: m.y, rowH: rowHeight)
         hitBlock = nil
         serial += 1
         if p.y < ArrMetrics.top {
