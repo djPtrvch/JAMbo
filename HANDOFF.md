@@ -2,7 +2,7 @@
 
 ## Текущее состояние
 
-- Ветка задачи — [`codex/playgrounds-build-footprint`](https://github.com/djPtrvch/JAMbo/tree/codex/playgrounds-build-footprint). Ревизия приложения — [`b8841795428625a13afead2f0ff5b0533c31ed5d`](https://github.com/djPtrvch/JAMbo/commit/b8841795428625a13afead2f0ff5b0533c31ed5d), продолжает `1f46c70` из `codex/pad-gestures`. На физическом iPad новая ревизия ещё не проверена.
+- Экспериментальная ветка — [`codex/playgrounds-modular`](https://github.com/djPtrvch/JAMbo/tree/codex/playgrounds-modular). Ревизия приложения — [`7f1f1288f5bddb835056cbfdb7334f7ae77d18ea`](https://github.com/djPtrvch/JAMbo/commit/7f1f1288f5bddb835056cbfdb7334f7ae77d18ea). База — `b8841795428625a13afead2f0ff5b0533c31ed5d`. Проверки модульной сборки идут, статус стабильности открыт.
 - Пользователь сообщил, что выданная ревизия `1f46c70` не собралась в Swift Playgrounds. Число попыток и текст диагностики этого прогона неизвестны.
 - Ранее выданная ревизия [`47da110f2dbc7e506103bf41360023ab3bedd8b3`](https://github.com/djPtrvch/JAMbo/commit/47da110f2dbc7e506103bf41360023ab3bedd8b3) на основе `d9debdf` не собралась во всех пяти попытках в Swift Playgrounds на iPad по результату пользователя.
 - Последняя документированная версия в истории `swift`, собравшаяся на iPad с первой попытки, — [`c730c62df4896b319b158cddb9dc3be80fd26f38`](https://github.com/djPtrvch/JAMbo/commit/c730c62df4896b319b158cddb9dc3be80fd26f38) по [журналу калибровок](docs/skills/swift-build-size/SKILL.md) от 18.11. Последняя найденная явная отметка пользователя «всё работает» относится к [`cef7742bb5bc69e68e446d5562f636a7f427c873`](https://github.com/djPtrvch/JAMbo/commit/cef7742bb5bc69e68e446d5562f636a7f427c873), для которого 17.11 пользователь сообщил «всё работает». Более свежее явное подтверждение стабильности не найдено.
@@ -51,7 +51,7 @@
 
 ## Открытые проверки
 
-- Причина сбоя Swift Playgrounds открыта. При повторном сбое важны точный текст диагностики при наличии, модель iPad, версии iPadOS и Playgrounds. Пиковая нагрузка на компилятор остаётся гипотезой.
+- По данным пользователя, JetsamEvent от 17.12.2026 07:07:20 зафиксировал завершение `CompilerExtension` по `per-process-limit` при 1024 МиБ. Отдельно наблюдались внутренние сбои Swift Playgrounds. Для экспериментальной ревизии требуется подтверждение 10 сборок подряд на физическом iPad.
 - Проверить запуск новой сборки с первой попытки на iPad, жесты PAGE и длинной ноты, удержание CHORD, FX/MOD, удержание и двойные тапы MIX/MST, обратную связь LFO, BPM-сочетание, Duck на SUB и режим SOLO на JAMboPAD. Для сопоставления с ближайшей задокументированной успешной сборкой `c730c62` нужен замер с тем же SDK и режимом Debug целого модуля по [методике](docs/skills/swift-build-size/SKILL.md).
 - Незавершённая проверка пользователя: нагрузка CPU при SHIFT + MORPH на FX. Вернуться по его сообщению. Сценарии MIDI для будущей регрессии: All Devices, мультивыбор Feedback port, копирование шагов и Parameter Locks, меню миниатюр, синхронизация Tracks и разделение нот и клока MIDI OUT.
 
