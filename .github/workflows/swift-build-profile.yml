@@ -254,6 +254,17 @@ jobs:
         run: |
           app="$RUNNER_TEMP/dd/Build/Products/Debug-iphoneos/JAMbo.app"
           test -f "$app/JAMbo"
+          python3 - "$app/Info.plist" <<'PY'
+          import plistlib
+          import sys
+
+          with open(sys.argv[1], "rb") as file:
+              info = plistlib.load(file)
+          for key in ("CFBundleIdentifier", "UIBackgroundModes", "NSMicrophoneUsageDescription"):
+              print(f"BUNDLE INFO {key} {info.get(key)!r}")
+          if "audio" not in info.get("UIBackgroundModes", []):
+              sys.exit("Built JAMbo.app is missing UIBackgroundModes audio")
+          PY
           find "$app" -type f \( -name '*.wav' -o -name '*.json' -o -name 'PrivacyInfo.xcprivacy' \) |
             sort | while IFS= read -r resource; do
               hash=$(shasum -a 256 "$resource" | cut -d ' ' -f 1)
