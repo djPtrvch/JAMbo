@@ -1,4 +1,3 @@
-import Core
 import Foundation
 
 /// MIDI OUT дорожек: свой поток (таймер 1 мс) разбирает очередь нот колбэка (Sampler.midiOut), MidiOutPlan даёт

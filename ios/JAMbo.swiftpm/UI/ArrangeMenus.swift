@@ -1,4 +1,3 @@
-import Core
 import SwiftUI
 
 /// Меню аранжировщика (S15c): блока — COPY, PASTE, DUPLICATE, DELETE; места на дорожке — клипы дорожки и PASTE;

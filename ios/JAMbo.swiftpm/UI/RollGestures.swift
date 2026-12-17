@@ -1,4 +1,3 @@
-import Core
 import SwiftUI
 
 /// Куда пришлось касание сетки пианоролла.

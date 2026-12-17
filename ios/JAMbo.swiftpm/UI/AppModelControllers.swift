@@ -1,5 +1,3 @@
-import Core
-import JAMboAudio
 import Foundation
 
 /// Контроллеры со своим протоколом (Core/Midi/Controllers.swift; JamboPad): состояние — при смене и при подключении

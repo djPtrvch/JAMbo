@@ -1,5 +1,3 @@
-import Core
-import JAMboAudio
 import SwiftUI
 
 // Миниатюры LFO1–3 и ENV в окне сэмпла: пока держат MOD (отпустили —

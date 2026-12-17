@@ -1,5 +1,3 @@
-import Core
-import JAMboAudio
 import SwiftUI
 
 /// Страница меню MIDI (18.11, решение пользователя): general — само меню MIDI (общее и кнопка DEVICES), devices —

@@ -1,4 +1,3 @@
-import Core
 import SwiftUI
 
 /// Что вводят в окне ввода браузера.

@@ -1,5 +1,3 @@
-import Core
-import JAMboAudio
 import SwiftUI
 
 /// Пункт выбора окна MIDI MAP: подпись, пояснение справа, галочка у текущего; тап — выбрать и вернуться.

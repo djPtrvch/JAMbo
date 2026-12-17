@@ -1,4 +1,3 @@
-import Core
 import SwiftUI
 
 /// Системные окна ввода и сообщения — общими функциями с AnyView (18.11, объём сборки в Playgrounds): .alert на месте

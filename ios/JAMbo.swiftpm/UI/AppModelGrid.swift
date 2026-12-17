@@ -1,5 +1,3 @@
-import Core
-import JAMboAudio
 import Foundation
 
 // Сетка паттернов: ячейки (клипы), строки, запуск и остановка.

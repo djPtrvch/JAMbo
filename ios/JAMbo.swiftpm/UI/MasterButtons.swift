@@ -1,4 +1,3 @@
-import Core
 import SwiftUI
 
 // Кнопки мастера: при MST на месте LFO1–3 и ENV (сетка 2×2: COMP, CLIP / SAT, LIM). Тап — окно модуля (S6);

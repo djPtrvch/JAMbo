@@ -1,4 +1,3 @@
-import Core
 import Foundation
 
 /// Отменяемый отложенный вызов (Later.run, Later.every): cancel — как Task.cancel, вызов уже не придёт.

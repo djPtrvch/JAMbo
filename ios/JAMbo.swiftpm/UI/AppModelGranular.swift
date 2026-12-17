@@ -1,5 +1,3 @@
-import Core
-import JAMboAudio
 import Foundation
 
 // GRANULAR: сэмпл дорожки (SOURCE в меню звука) — браузер сэмплов, тап или IMPORT ставит сэмпл (UNDO); длина сэмпла

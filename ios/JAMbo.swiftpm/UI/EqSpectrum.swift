@@ -1,5 +1,3 @@
-import Core
-import JAMboAudio
 import SwiftUI
 
 /// Спектры на поле EQ: плавные, как в FabFilter — среднее по 1/6 октавы, подъём

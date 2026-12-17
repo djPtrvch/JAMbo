@@ -1,4 +1,3 @@
-import Core
 import CoreMotion
 import Foundation
 

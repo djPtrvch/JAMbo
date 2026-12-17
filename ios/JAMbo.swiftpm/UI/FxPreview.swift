@@ -1,4 +1,3 @@
-import Core
 import SwiftUI
 
 // Картинка FX в окне сэмпла (docs/ai/fx-eq.md «Анимация FX»): пока палец на ручке FX (или ручку FX крутят с MIDI),

@@ -1,7 +1,6 @@
 // swift-tools-version: 5.9
 
-// Экспериментальная ветка codex/playgrounds-modular.
-// Манифест приложения Swift Playgrounds с локальными целями Core и JAMboAudio.
+// Контроль Swift Playgrounds с одной целью приложения.
 
 import PackageDescription
 import AppleProductTypes
@@ -39,15 +38,12 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "AppModule",
-            dependencies: ["Core", "JAMboAudio"],
             path: ".",
-            sources: ["UI"],
+            sources: ["Audio", "Core", "UI"],
             resources: [
                 .process("Resources")
             ]
-        ),
-        .target(name: "Core", path: "Core"),
-        .target(name: "JAMboAudio", dependencies: ["Core"], path: "Audio")
+        )
     ],
     swiftLanguageVersions: [.version("5")]
 )

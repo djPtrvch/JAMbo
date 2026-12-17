@@ -1,5 +1,3 @@
-import Core
-import JAMboAudio
 import Foundation
 
 /// Огибающая референса для строки REF: наибольший модуль (оба канала) на каждые RefWave.hop кадров.
