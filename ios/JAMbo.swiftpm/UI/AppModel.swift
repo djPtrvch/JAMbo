@@ -496,18 +496,63 @@ final class AppModel {
         #if DEBUG
         let modelStart = LifecycleTrace.uptime
         LifecycleTrace.mark("model.init.begin", critical: true)
+        _ = UIKitLifecycleTrace.observers
         wavetables.generationTrace = { event, startedAt in
-            LifecycleTrace.mark("\(event) \(LifecycleTrace.memorySample)", since: startedAt, console: false)
+            LifecycleTrace.wavetableEvent(event, since: startedAt)
         }
+        let initOperation = LifecycleTrace.operation("model.init", log: false)
+        defer { initOperation.end() }
         #endif
         trace("model init")
+        #if DEBUG
+        let project_restore = LifecycleTrace.operation("project.restore")
+        #endif
         project = startProject()
+        #if DEBUG
+        project_restore.end()
+        #endif
+        #if DEBUG
+        let synth_install = LifecycleTrace.operation("synth.install")
+        #endif
         installSynth()
+        #if DEBUG
+        synth_install.end()
+        #endif
+        #if DEBUG
+        let tap_sensor_configure = LifecycleTrace.operation("tap_sensor.configure")
+        #endif
         syncTapSensor()
+        #if DEBUG
+        tap_sensor_configure.end()
+        #endif
+        #if DEBUG
+        let midi_start = LifecycleTrace.operation("midi.start")
+        #endif
         startMidi()
+        #if DEBUG
+        midi_start.end()
+        #endif
+        #if DEBUG
+        let audio_snapshot_initial = LifecycleTrace.operation("audio.snapshot.initial")
+        #endif
         publishAudio()
+        #if DEBUG
+        audio_snapshot_initial.end()
+        #endif
+        #if DEBUG
+        let monitor_publish_initial = LifecycleTrace.operation("monitor.publish.initial")
+        #endif
         publishMonitor()
+        #if DEBUG
+        monitor_publish_initial.end()
+        #endif
+        #if DEBUG
+        let room_configure_initial = LifecycleTrace.operation("room.configure.initial")
+        #endif
         syncRoom()
+        #if DEBUG
+        room_configure_initial.end()
+        #endif
         audio.core.events.push(.tempo(project.bpm))
         audio.core.events.push(.metronomeGain(Float(settings.metronomeVol / 100)))
         let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in

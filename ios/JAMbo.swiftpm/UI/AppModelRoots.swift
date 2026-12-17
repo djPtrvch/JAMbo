@@ -17,14 +17,27 @@ extension AppModel {
         }
         if need.isEmpty { return }
         let list = need
+        #if DEBUG
+        let operation = LifecycleTrace.operation("project.pitch_scan", async: true, details: "samples=\(list.count)")
+        #endif
         Task.detached(priority: .utility) {
+            #if DEBUG
+            operation.phase("running")
+            defer { operation.end() }
+            #endif
             var found: [(String, Int)] = []
             for (k, d) in list {
                 if let r = PitchDetect.root(d) { found.append((k, r)) }
             }
             let result = found
             if result.isEmpty { return }
+            #if DEBUG
+            operation.phase("waiting_main", details: "found=\(result.count)")
+            #endif
             await MainActor.run {
+                #if DEBUG
+                operation.phase("applying")
+                #endif
                 self.mutatePlay({ p in
                     for (k, r) in result where p.roots[k] == nil { p.roots[k] = r }
                 }, publish: false)

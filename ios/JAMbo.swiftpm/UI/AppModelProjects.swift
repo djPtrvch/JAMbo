@@ -47,10 +47,17 @@ extension AppModel {
         autosaveDue = 0
         guard let snap = autosaveSnapshot() else { return }
         let store = projects
+        #if DEBUG
+        let operation = LifecycleTrace.operation("autosave.scheduled", async: true, log: false)
+        let enqueuedAt = LifecycleTrace.uptime
+        #endif
         saveQueue.async {
             #if DEBUG
+            operation.phase("running")
+            defer { operation.end() }
             let start = LifecycleTrace.uptime
-            LifecycleTrace.mark("autosave.begin trigger=scheduled", console: false)
+            let wait = String(format: "%.1f", (start - enqueuedAt) * 1000)
+            LifecycleTrace.mark("autosave.begin trigger=scheduled queue_ms=\(wait)", console: false)
             #endif
             let saved = store.save(snap.0, info: snap.1)
             #if DEBUG
@@ -63,14 +70,22 @@ extension AppModel {
     /// Уход в фон: записать сразу и дождаться записи (приложение могут выгрузить).
     func flushAutosave() {
         #if DEBUG
+        let operation = LifecycleTrace.operation("autosave.background", log: false)
+        defer { operation.end() }
         let start = LifecycleTrace.uptime
         LifecycleTrace.mark("autosave.begin trigger=background", critical: true)
         #endif
         autosaveDue = 0
         let snap = autosaveSnapshot()
         let store = projects
+        #if DEBUG
+        operation.phase("waiting_save_queue")
+        #endif
         let saved = saveQueue.sync {
-            snap.map { store.save($0.0, info: $0.1) }
+            #if DEBUG
+            operation.phase("saving")
+            #endif
+            return snap.map { store.save($0.0, info: $0.1) }
         }
         #if DEBUG
         let result = saved.map { $0 ? "saved" : "failed" } ?? "unchanged"
@@ -92,13 +107,28 @@ extension AppModel {
         let need: [String] = Array(keys.filter { store.data($0) == nil })
         if need.isEmpty { return }
         let dir = store.dir
+        #if DEBUG
+        let operation = LifecycleTrace.operation("project.samples", async: true, details: "requested=\(need.count)")
+        #endif
         Task.detached(priority: .userInitiated) {
+            #if DEBUG
+            operation.phase("running")
+            #endif
             var found: [(String, SampleData)] = []
             for k in need {
                 if let d = SampleStore.read(key: k, dir: dir) { found.append((k, d)) }
             }
             let result = found
-            await MainActor.run { self.addSamples(result) }
+            #if DEBUG
+            operation.phase("waiting_main", details: "loaded=\(result.count)")
+            #endif
+            await MainActor.run {
+                #if DEBUG
+                operation.phase("applying")
+                defer { operation.end() }
+                #endif
+                self.addSamples(result)
+            }
         }
     }
 

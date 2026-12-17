@@ -107,10 +107,10 @@ public final class InputCapture: @unchecked Sendable {
     }
 
     /// Стоп: снять tap; записанное — в 48 кГц (моно вход — моно сэмпл). nil — ничего не записано.
-    func stop(reason: String) -> (left: [Float], right: [Float]?)? {
+    func stop(reason: String, file: String = #fileID, line: UInt = #line, function: String = #function) -> (left: [Float], right: [Float]?)? {
         if let e = engine {
             #if DEBUG
-            LifecycleTrace.mark("audio.input.stop.requested reason=\(reason)", critical: true)
+            LifecycleTrace.mark("audio.input.stop.requested reason=\(reason) \(LifecycleTrace.callSite(file: file, line: line, function: function))", critical: true)
             #endif
             e.inputNode.removeTap(onBus: 0)
             e.stop()
@@ -172,7 +172,7 @@ extension AudioHost {
             let s = AVAudioSession.sharedInstance()
             if s.category != .playAndRecord {
                 #if DEBUG
-                LifecycleTrace.mark("audio.stop.requested reason=input_category_change \(lifecycleState)", critical: true)
+                LifecycleTrace.mark("audio.stop.requested reason=input_category_change \(LifecycleTrace.callSite()) \(lifecycleState)", critical: true)
                 #endif
                 engine.stop()
                 try configureSession()

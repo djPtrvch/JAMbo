@@ -202,7 +202,13 @@ extension AppModel {
         if roomLoaded?.name == key || roomBuilding { return }
         roomBuilding = true
         let cached: RoomSet? = roomSet?.name == info.name ? roomSet : nil
+        #if DEBUG
+        let operation = LifecycleTrace.operation("monitor.room", async: true, details: "cached=\(cached != nil)")
+        #endif
         DispatchQueue.global(qos: .userInitiated).async {
+            #if DEBUG
+            operation.phase("running")
+            #endif
             let set: RoomSet? = cached ?? RoomSet.load(info)
             var conv: RoomConv? = nil
             var resp: RoomResponse? = nil
@@ -214,7 +220,14 @@ extension AppModel {
                 resp = ir.response(sampleRate: AudioCore.sampleRate)
                 resp?.highpass(hz: info.hpHz, order: info.hpOrder)
             }
+            #if DEBUG
+            operation.phase("waiting_main")
+            #endif
             DispatchQueue.main.async {
+                #if DEBUG
+                operation.phase("applying")
+                defer { operation.end() }
+                #endif
                 self.roomBuilding = false
                 guard let s = set, let c = conv, let r = resp else { return }
                 self.roomSet = s
