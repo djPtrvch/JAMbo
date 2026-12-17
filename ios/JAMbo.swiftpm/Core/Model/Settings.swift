@@ -42,18 +42,55 @@ public struct SidechainSends: Codable, Equatable, Sendable {
     public init() {}
 }
 
-/// Поля настроек со строками и массивами (оформление, MIDI, SYNC) — «в коробке» AppSettings.more: копия настроек
-/// (их читают многие виды) не тянет их по значению (объём сборки, 9.11).
+/// Хранилище AppSettings: копирование при записи. Копии настроек в UI не копируют каждое поле по значению.
 public struct SettingsMore: Equatable, Sendable {
     public var appearance: String = "SYSTEM"
     public var midi = MidiSettings()
     public var sync = SyncSettings()
+    var pianoOctaves: Int = 1
+    var velocity: Bool = false
+    var record: RecordSettings = RecordSettings()
+    var sliceMap: SliceMap = .chromatic
+    var scSends: SidechainSends = SidechainSends()
+    var latchFx: Bool = false
+    var latchMod: Bool = false
+    var rollGrid: Int = Roll.gridDef
+    var rollSound: Bool = true
+    var levelRelative: Bool = false
+    var morphReturn: Int = 0
+    var morphHoldMode: Bool = false
+    var randomDrums: Bool = false
+    var randomChords: Bool = false
+    var randomSwing: Bool = false
+    var randomStepsAll: Bool = false
+    var randomSamples: Bool = false
+    var showPartType: Bool = false
+    var mixKey: Bool = true
+    var mixCrossfader: Bool = true
+    var mixHold: Bool = false
+    var masterHold: Bool = false
+    var clearSampleLocks: Bool = true
+    var warpProjectBpm: Bool = false
+    var stretchBeat: Bool = false
+    var pitchShiftTap: Bool = false
+    var startEndShiftTap: Bool = false
+    var drumPaint: Bool = true
+    var arrangeCompact: Bool = false
+    var arrangeScale: Bool = false
+    var arrangeFollow: Bool = true
+    var arrangeRepeats: Bool = true
+    var fxPictures: Bool = true
+    var backgroundAudio: Bool = true
+    var multicore: Bool = true
+    var displayScale: Int = 48
+    var knobColumns: Bool = false
+    var metronomeVol: Double = 100
 
     public init() {}
 }
 
 public struct AppSettings: Codable, Equatable, Sendable {
-    /// Оформление, MIDI и SYNC — в коробке (всегда один элемент).
+    /// Один элемент массива; формат сохранённых настроек определяют Codable-методы ниже.
     private var more: [SettingsMore] = [SettingsMore()]
     /// SYSTEM, LIGHT или DARK.
     public var appearance: String {
@@ -61,67 +98,151 @@ public struct AppSettings: Codable, Equatable, Sendable {
         set { more[0].appearance = newValue }
     }
     /// Октав гаммы на клавишах клавиатуры: 1 или 2.
-    public var pianoOctaves: Int = 1
+    public var pianoOctaves: Int {
+        get { return more[0].pianoOctaves }
+        set { more[0].pianoOctaves = newValue }
+    }
     /// Чувствительность клавиш к нажатию.
-    public var velocity: Bool = false
-    public var record = RecordSettings()
+    public var velocity: Bool {
+        get { return more[0].velocity }
+        set { more[0].velocity = newValue }
+    }
+    public var record: RecordSettings {
+        get { return more[0].record }
+        _modify { yield &more[0].record }
+    }
     /// SETTINGS → SAMPLER → SLICE NOTES: ноты маркеров нарезки по порядку.
-    public var sliceMap: SliceMap = .chromatic
+    public var sliceMap: SliceMap {
+        get { return more[0].sliceMap }
+        set { more[0].sliceMap = newValue }
+    }
     /// SETTINGS → SIDECHAIN: посылы Reverb, Delay, Drive приглушаются огибающей.
-    public var scSends = SidechainSends()
+    public var scSends: SidechainSends {
+        get { return more[0].scSends }
+        _modify { yield &more[0].scSends }
+    }
     /// FX и MOD в режиме toggle (SHIFT + двойной тап по кнопке): тап включает страницу, следующий — выключает.
-    public var latchFx: Bool = false
-    public var latchMod: Bool = false
+    public var latchFx: Bool {
+        get { return more[0].latchFx }
+        set { more[0].latchFx = newValue }
+    }
+    public var latchMod: Bool {
+        get { return more[0].latchMod }
+        set { more[0].latchMod = newValue }
+    }
     /// Пианоролл (S8): GRID — шагов в клетке (1, 2, 4); звук ноты при нажатии.
-    public var rollGrid: Int = Roll.gridDef
-    public var rollSound: Bool = true
+    public var rollGrid: Int {
+        get { return more[0].rollGrid }
+        set { more[0].rollGrid = newValue }
+    }
+    public var rollSound: Bool {
+        get { return more[0].rollSound }
+        set { more[0].rollSound = newValue }
+    }
     /// SETTINGS → LEVEL (S9): регулятор справа у дорожки — ABSOLUTE (громкость MIX) или RELATIVE (подстройка
     /// Track.trim вниз от громкости MIX).
-    public var levelRelative: Bool = false
+    public var levelRelative: Bool {
+        get { return more[0].levelRelative }
+        set { more[0].levelRelative = newValue }
+    }
     /// SETTINGS → MORPH (S9): возврат после выключения режима — MorphReturn.beats[morphReturn] долей (0 — сразу).
     /// ALL TRACKS и MODE SWITCH / HOLD убраны (9.11, решение пользователя): тап — выбранная дорожка, SHIFT + MORPH
     /// держат — все дорожки; прежние ключи morphAll и morphHold в настройках не читаются.
-    public var morphReturn: Int = 0
+    public var morphReturn: Int {
+        get { return more[0].morphReturn }
+        set { more[0].morphReturn = newValue }
+    }
     /// SETTINGS → MORPH → MODE (9.11, решение пользователя): false — TAP (по умолчанию: тап по MORPH включает и
     /// выключает режим), true — HOLD (режим на выбранной дорожке, пока держат MORPH; отпустили — выключен). SHIFT +
     /// MORPH держат — все дорожки, в обоих режимах. Ключ новый: прежний morphHold значил другое и не читается.
-    public var morphHoldMode: Bool = false
+    public var morphHoldMode: Bool {
+        get { return more[0].morphHoldMode }
+        set { more[0].morphHoldMode = newValue }
+    }
     /// SETTINGS → RANDOM (SHIFT + CHORD): случайный ритм ударных и прогрессия — вкл./выкл.; AUTO SWING — Swing
     /// дорожки по стилю ритма; ритм сразу на все ударные дорожки. Стиль — всегда общий (STYLE ALL TRACKS убран 4.11).
-    public var randomDrums: Bool = false
-    public var randomChords: Bool = false
-    public var randomSwing: Bool = false
-    public var randomStepsAll: Bool = false
+    public var randomDrums: Bool {
+        get { return more[0].randomDrums }
+        set { more[0].randomDrums = newValue }
+    }
+    public var randomChords: Bool {
+        get { return more[0].randomChords }
+        set { more[0].randomChords = newValue }
+    }
+    public var randomSwing: Bool {
+        get { return more[0].randomSwing }
+        set { more[0].randomSwing = newValue }
+    }
+    public var randomStepsAll: Bool {
+        get { return more[0].randomStepsAll }
+        set { more[0].randomStepsAll = newValue }
+    }
     /// SETTINGS → RANDOM → SAMPLES: случайный рисунок нарезанного сэмпла (SliceRhythm).
-    public var randomSamples: Bool = false
+    public var randomSamples: Bool {
+        get { return more[0].randomSamples }
+        set { more[0].randomSamples = newValue }
+    }
     /// SETTINGS → RANDOM → SHOW PART TYPE: в окне CHORD — раздел PART (BASS, LEAD, PAD): тип случайной партии
     /// дорожки, выбор вместо определённого самим.
-    public var showPartType: Bool = false
+    public var showPartType: Bool {
+        get { return more[0].showPartType }
+        set { more[0].showPartType = newValue }
+    }
     /// SETTINGS → MIX (S9, действуют с переходами S10): гамма и нота нового проекта при переходе; кроссфейдер
     /// (ON — темп по кроссфейдеру, OFF — темп старого паттерна).
-    public var mixKey: Bool = true
-    public var mixCrossfader: Bool = true
-    public var mixHold: Bool = false
-    public var masterHold: Bool = false
+    public var mixKey: Bool {
+        get { return more[0].mixKey }
+        set { more[0].mixKey = newValue }
+    }
+    public var mixCrossfader: Bool {
+        get { return more[0].mixCrossfader }
+        set { more[0].mixCrossfader = newValue }
+    }
+    public var mixHold: Bool {
+        get { return more[0].mixHold }
+        set { more[0].mixHold = newValue }
+    }
+    public var masterHold: Bool {
+        get { return more[0].masterHold }
+        set { more[0].masterHold = newValue }
+    }
     /// SETTINGS → SAMPLER (S11b): загрузка звуков из библиотеки на дорожку снимает её сэмпл-локи (шаги со своим
     /// сэмплом играют звук дорожки своей нотой); пресет-локи остаются.
-    public var clearSampleLocks: Bool = true
+    public var clearSampleLocks: Bool {
+        get { return more[0].clearSampleLocks }
+        set { more[0].clearSampleLocks = newValue }
+    }
     /// SETTINGS → SAMPLER → WARP TO PROJECT BPM (решение пользователя): у сэмплов с метками варпинга BPM файла всегда
     /// равен темпу проекта и идёт за ним (свой BPM не действует); при входе в WARP у сэмпла без меток и своего BPM
     /// файла BPM файла ставится равным темпу проекта; по умолчанию — нет.
-    public var warpProjectBpm: Bool = false
+    public var warpProjectBpm: Bool {
+        get { return more[0].warpProjectBpm }
+        set { more[0].warpProjectBpm = newValue }
+    }
     /// SETTINGS → SAMPLER → STRETCH: алгоритм таймстретча RATE в режиме Stretch — NORMAL (фазовый вокодер, по
     /// умолчанию) или BEAT (WSOLA, для ударных лупов).
-    public var stretchBeat: Bool = false
+    public var stretchBeat: Bool {
+        get { return more[0].stretchBeat }
+        set { more[0].stretchBeat = newValue }
+    }
     /// SETTINGS → SAMPLER → PITCH SHIFT и START / END SHIFT (9.11, решение пользователя; прежний PITCH SMOOTH /
     /// SEMITONES убран): как SHIFT даёт ступенчатый ход Pitch (полутоны) и Start / End (доли сэмпла). false — HOLD
     /// (по умолчанию): с зажатой SHIFT поворот ступенчатый; true — TAP: SHIFT + тап по ручке переключает её ход у
     /// дорожки (Params.stepModeId), поворот без SHIFT.
-    public var pitchShiftTap: Bool = false
-    public var startEndShiftTap: Bool = false
+    public var pitchShiftTap: Bool {
+        get { return more[0].pitchShiftTap }
+        set { more[0].pitchShiftTap = newValue }
+    }
+    public var startEndShiftTap: Bool {
+        get { return more[0].startEndShiftTap }
+        set { more[0].startEndShiftTap = newValue }
+    }
     /// SETTINGS → RECORD → DRUM STEP PAINT (17.11, решение пользователя): на ударной дорожке палец по шагам ставит
     /// триг на каждом пройденном шаге (выкл. — длинная нота, как на остальных дорожках). По умолчанию ON.
-    public var drumPaint: Bool = true
+    public var drumPaint: Bool {
+        get { return more[0].drumPaint }
+        set { more[0].drumPaint = newValue }
+    }
     /// Бутерброд → MIDI (S13): вход, обратная связь, ноты.
     public var midi: MidiSettings {
         get { return more[0].midi }
@@ -134,35 +255,65 @@ public struct AppSettings: Codable, Equatable, Sendable {
     }
     /// Режим строк при FIX (кнопки EXPANDED / COMPACT под измерителем аранжировщика): EXPANDED (по умолчанию) — 8
     /// строк на окно, дорожки прокручиваются; COMPACT — все дорожки на высоту окна.
-    public var arrangeCompact: Bool = false
+    public var arrangeCompact: Bool {
+        get { return more[0].arrangeCompact }
+        set { more[0].arrangeCompact = newValue }
+    }
     /// SETTINGS → ARRANGE → TRACKS (решение пользователя): FIX (по умолчанию) — высота строк по кнопкам EXPANDED и
     /// COMPACT под измерителем, масштаба по вертикали нет; SCALE — строки масштабируются двумя пальцами по вертикали
     /// (от EXPANDED), кнопок нет.
-    public var arrangeScale: Bool = false
+    public var arrangeScale: Bool {
+        get { return more[0].arrangeScale }
+        set { more[0].arrangeScale = newValue }
+    }
     /// Действующий режим строк: при SCALE — от EXPANDED.
     public var arrangeExpanded: Bool { return arrangeScale || !arrangeCompact }
     /// SETTINGS → ARRANGE → FOLLOW PLAYHEAD (решение пользователя): при игре окно едет за плейхедом.
-    public var arrangeFollow: Bool = true
+    public var arrangeFollow: Bool {
+        get { return more[0].arrangeFollow }
+        set { more[0].arrangeFollow = newValue }
+    }
     /// SETTINGS → ARRANGE → ROW REPEATS (решение пользователя): в аранжировку клип строки ложится на длину × повторы
     /// строки (×4 у клипа в такт — блок в 4 такта); выключено — один проход. По умолчанию — да.
-    public var arrangeRepeats: Bool = true
+    public var arrangeRepeats: Bool {
+        get { return more[0].arrangeRepeats }
+        set { more[0].arrangeRepeats = newValue }
+    }
     /// SETTINGS → APPEARANCE → FX ANIMATION (решение пользователя): картинки FX в окне сэмпла, пока регулируют ручки FX;
     /// по умолчанию — да.
-    public var fxPictures: Bool = true
+    public var fxPictures: Bool {
+        get { return more[0].fxPictures }
+        set { more[0].fxPictures = newValue }
+    }
     /// SETTINGS → AUDIO ENGINE → BACKGROUND AUDIO: звук играет, когда приложение свёрнуто или экран
     /// заблокирован; по умолчанию — да. Нужен ключ UIBackgroundModes: audio (Info.plist рядом с Package.swift).
-    public var backgroundAudio: Bool = true
+    public var backgroundAudio: Bool {
+        get { return more[0].backgroundAudio }
+        set { more[0].backgroundAudio = newValue }
+    }
     /// SETTINGS → AUDIO ENGINE → MULTICORE (17.11): дорожки синта на нескольких ядрах (RenderPool); по умолчанию — да.
-    public var multicore: Bool = true
+    public var multicore: Bool {
+        get { return more[0].multicore }
+        set { more[0].multicore = newValue }
+    }
     /// SETTINGS → APPEARANCE → SCALE: шкала дисплеев окон модулей мастера, dB (48, 32, 16).
-    public var displayScale: Int = 48
+    public var displayScale: Int {
+        get { return more[0].displayScale }
+        set { more[0].displayScale = newValue }
+    }
     public static let displayScales: [Int] = [48, 32, 16]
     /// SETTINGS → APPEARANCE → KNOB GROUPS (16.11, решение пользователя): группы ручек сеток 4×4 — строками (false,
     /// по умолчанию) или столбцами (true, как до 8.11). Только раскладка на экране: ручка хранится по группе и месту
     /// (p-lock, LFO/ENV, автоматизация, MIDI KNOB группа.место не меняются).
-    public var knobColumns: Bool = false
+    public var knobColumns: Bool {
+        get { return more[0].knobColumns }
+        set { more[0].knobColumns = newValue }
+    }
     /// Громкость метронома, % (0…200; 100 — прежний уровень).
-    public var metronomeVol: Double = 100
+    public var metronomeVol: Double {
+        get { return more[0].metronomeVol }
+        set { more[0].metronomeVol = newValue }
+    }
 
     public init() {}
 

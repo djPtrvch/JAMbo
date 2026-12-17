@@ -192,6 +192,15 @@ final class MidiMapTests: XCTestCase {
         XCTAssertFalse(back.midi.pressTouch)
         XCTAssertTrue(back.knobColumns)
         XCTAssertTrue(back.mixHold && back.masterHold)
+        var copy = back
+        copy.mixHold = false
+        copy.record.quantize = false
+        copy.midi.pressTouch = true
+        copy.sync.clockOuts.append(11)
+        XCTAssertTrue(back.mixHold)
+        XCTAssertTrue(back.record.quantize)
+        XCTAssertFalse(back.midi.pressTouch)
+        XCTAssertEqual(back.sync.clockOuts, [7, 9])
         XCTAssertFalse(AppSettings.decode(Data("{}".utf8)).mixHold)
         XCTAssertFalse(AppSettings.decode(Data("{}".utf8)).masterHold)
         // Старый файл без ключа — группы строками.
