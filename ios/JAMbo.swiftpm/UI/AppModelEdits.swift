@@ -86,12 +86,13 @@ extension AppModel {
     // MARK: — ручки
 
     /// Параметр ручки slot (0…15, ряд за рядом) в текущем режиме; nil — неактивная (MIX — несуществующая дорожка).
-    func param(_ slot: Int) -> ParamDef? {
+    func param(_ slot: Int, shiftAlternate: Bool = true) -> ParamDef? {
         switch channel {
         case .track:
             if modMode { return modParam(slot) }
             if fxMode { return fxParam(slot) }
             let p: ParamDef = Params.grid(sound: track.sample)[slot]
+            if shiftAlternate && knobShift && p.id == "pan" { return Params.width }
             if p.id == "prob" && track.showsTrigCondition { return Params.trigCondition }
             if p.id == "rate" && rateStretch { return Params.rateTstr }
             if let k = pitchKeyDef(p) { return k }
@@ -171,7 +172,7 @@ extension AppModel {
     /// переключает ход, ручка с SHIFT не крутится).
     func shiftTurns(_ slot: Int) -> Bool {
         guard channel == .track && !fxMode && !modMode, let id = param(slot)?.id else { return false }
-        return samplerStep(id) && !stepByTap(id)
+        return id == Params.width.id || (samplerStep(id) && !stepByTap(id))
     }
 
     /// Pitch, Start, End сэмпла (у синта — нет: ручка pitch у KICK своя).

@@ -274,7 +274,7 @@ extension Track {
 
     /// Параметры 4-го столбца сетки дорожки (Pan, Chance, Ratchet, Velocity), FX (Duck) и MOD (ENV): их p-lock —
     /// оранжевые (решение пользователя, на пробу).
-    public static let col4Ids: Set<String> = Set((Params.trackColumns[3] + Params.fxColumns[3] + Params.modColumns[3]).map { $0.id })
+    public static let col4Ids: Set<String> = Set((Params.trackColumns[3] + Params.fxColumns[3] + Params.modColumns[3]).map { $0.id } + [Params.width.id])
 
     /// Ручные p-lock шага по цвету: other — жёлтая точка, col4 — оранжевая (velocity ноты — Velocity, 4-й столбец).
     public static func manualLockKinds(_ s: Step) -> (other: Bool, col4: Bool) {

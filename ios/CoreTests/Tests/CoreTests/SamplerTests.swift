@@ -131,6 +131,33 @@ final class SamplerTests: XCTestCase {
         XCTAssertEqual(o.l[1000], 0, accuracy: 0.001)
     }
 
+    func testStereoWidthKeepsMidAndChangesSide() throws {
+        func sample(width: Double?) throws -> (Float, Float) {
+            var p = project()
+            p.tracks[0].params["width"] = width
+            let restored = try JSONDecoder().decode(Project.self, from: JSONEncoder().encode(p))
+            XCTAssertEqual(restored.tracks[0].params["width"], width)
+            let core = AudioCore(master: false)
+            let stereo = SampleData(left: [Float](repeating: 0.8, count: 4096),
+                                    right: [Float](repeating: 0.2, count: 4096))
+            core.publish(restored, samples: ["k": stereo])
+            core.events.push(.noteOn(track: 0, note: 48, id: 1, velocity: 1))
+            let out = render(core, frames: 512)
+            return (out.l[511], out.r[511])
+        }
+
+        let original = try sample(width: nil)
+        let full = try sample(width: 100)
+        let half = try sample(width: 50)
+        let mono = try sample(width: 0)
+        XCTAssertGreaterThan(original.0 - original.1, 0.5)
+        XCTAssertEqual(full.0, original.0)
+        XCTAssertEqual(full.1, original.1)
+        XCTAssertEqual(half.0 + half.1, full.0 + full.1, accuracy: 1e-6)
+        XCTAssertEqual(half.0 - half.1, (full.0 - full.1) / 2, accuracy: 1e-6)
+        XCTAssertEqual(mono.0, mono.1, accuracy: 1e-6)
+    }
+
     func testMuteGateClosesFast() {
         let core = AudioCore(master: false)
         var p = project()

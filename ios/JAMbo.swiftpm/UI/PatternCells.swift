@@ -29,12 +29,28 @@ struct ClipCellView: View {
         if target { outline = theme.accent }
         if denied { outline = theme.rec }
         return layerStack(alignment: .bottomLeading) {
-            if let t = t, filled { ClipThumb(cells: ClipThumb.rows(t, cell.row)).padding(.horizontal, 6).padding(.top, 5).padding(.bottom, 7) }
+            if let t = t, filled {
+                let rows = ClipThumb.rows(t, cell.row)
+                ClipThumb(cells: rows)
+                    .padding(.horizontal, 6).padding(.top, rows.count == Params.maxPages ? 14 : 5).padding(.bottom, 7)
+            }
             if active && model.playing { ProgressBar(fraction: progress(t)) }
             // Клип тянут на пустую ячейку — загорается «+» (встанет новый клип).
             if target && !filled { DropPlus() }
         }
         .tile(denied ? theme.rec.opacity(0.35) : bg, radius: 6)
+        .overlay(alignment: .topLeading) {
+            if let t, filled {
+                Text(t.name)
+                    .font(.system(size: 9))
+                    .foregroundStyle(theme.dim)
+                    .lineLimit(1)
+                    .padding(.leading, 7)
+                    .padding(.trailing, 6)
+                    .padding(.top, 2)
+                    .allowsHitTesting(false)
+            }
+        }
         .overlay(RoundedRectangle(cornerRadius: 6).stroke(outline, lineWidth: 1))
         .clipShape(RoundedRectangle(cornerRadius: 6))
         .opacity(lifted ? 0.35 : 1)

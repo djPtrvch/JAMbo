@@ -21,7 +21,10 @@ struct FxPreview: View {
             verticalStack(alignment: .leading, spacing: 8) {
                 layerStack {
                     picture(col)
-                    if col < 3 { FxCutPic(cut: cut(col)).equatable() }
+                    if col < 3 {
+                        let highCut = col == 2 ? FxPicture.driveHighCut(model.fxShown("od.tone")) : nil
+                        FxCutPic(cut: highCut ?? cut(col), other: col == 2 ? cut(col) : nil).equatable()
+                    }
                 }
                 .aspectRatio(1, contentMode: .fit)
                 .flexibleFrame(maxWidth: .infinity, maxHeight: 144)
@@ -88,7 +91,7 @@ struct FxPreview: View {
                        spread: m.fxShown("dly.spread") / 100)
                 .equatable()
         case 2:
-            FxDrivePic(type: Int(m.fxShown("od.type").rounded()), drive: m.fxShown("od.drive"), tone: m.fxShown("od.tone"))
+            FxDrivePic(type: Int(m.fxShown("od.type").rounded()), drive: m.fxShown("od.drive"))
                 .equatable()
         default:
             FxDuckPic(d: FxPicture.duck(attack: m.fxShown("sc.attack"), release: m.fxShown("sc.release"),
@@ -127,7 +130,9 @@ enum FxField {
 struct FxCutPic: View, Equatable {
     let cut: FxPicture.Cut?
 
-    static func == (a: FxCutPic, b: FxCutPic) -> Bool { return a.cut == b.cut }
+    let other: FxPicture.Cut?
+
+    static func == (a: FxCutPic, b: FxCutPic) -> Bool { return a.cut == b.cut && a.other == b.other }
 
     var body: some View {
         let ink2: Color = theme.icon2
@@ -135,7 +140,7 @@ struct FxCutPic: View, Equatable {
         return Canvas { ctx, size in
             guard let c = cut else { return }
             FxField.begin(&ctx, size)
-            let pts = FxPicture.cutEnvelope(c)
+            let pts = FxPicture.cutEnvelope(c, also: other)
             var line = Path()
             for (i, p) in pts.enumerated() {
                 let pt = CGPoint(x: CGFloat(p.x), y: CGFloat(p.y))
@@ -244,15 +249,13 @@ struct FxDelayPic: View, Equatable {
     }
 }
 
-/// Drive: волна линией без заливки (синус через TYPE и DRIVE), под ней — серый чистый синус; TONE — непрозрачность
-/// волны.
+/// Drive: волна через TYPE и AMOUNT поверх чистого синуса. Срезы показаны отдельной огибающей.
 struct FxDrivePic: View, Equatable {
     let type: Int
     let drive: Double
-    let tone: Double
 
     static func == (a: FxDrivePic, b: FxDrivePic) -> Bool {
-        return a.type == b.type && a.drive == b.drive && a.tone == b.tone
+        return a.type == b.type && a.drive == b.drive
     }
 
     var body: some View {
@@ -261,12 +264,11 @@ struct FxDrivePic: View, Equatable {
         let wave: [Double] = FxPicture.driveWave(type: type, drive: drive)
         let clean: [Double] = FxPicture.cleanWave(FxPicture.drivePoints)
         let stepped: Bool = type >= 5
-        let t: Double = min(1, max(0, tone / 100))
         return Canvas { ctx, size in
             FxField.begin(&ctx, size)
             let line: Path = FxDrivePic.curve(wave, stepped)
             ctx.stroke(FxDrivePic.curve(clean, false), with: .color(ink2), lineWidth: FxField.stroke * 0.7)
-            ctx.stroke(line, with: .color(ink.opacity(0.35 + 0.65 * t)),
+            ctx.stroke(line, with: .color(ink),
                        style: StrokeStyle(lineWidth: FxField.stroke, lineJoin: .round))
         }
     }

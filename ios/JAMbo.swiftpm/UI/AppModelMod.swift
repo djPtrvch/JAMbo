@@ -172,6 +172,7 @@ extension AppModel {
     func shiftPressed() {
         shiftHeld = true
         if morphHeld { beginMorphAllHold() }
+        syncWidthMidi()
     }
 
     private func beginMorphAllHold() {
@@ -207,6 +208,7 @@ extension AppModel {
     /// пользователя); MORPH уже отпущена — режим выключается.
     func shiftReleased() {
         shiftHeld = false
+        syncWidthMidi()
         guard morphAllHeld else { return }
         if morphHeld {
             morphAllHeld = false

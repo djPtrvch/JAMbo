@@ -234,6 +234,7 @@ struct MidiRuntime {
     var tempoChordUsed = false
     var tempoRaw: [MidiSource: Int] = [:]
     var tempoRestore: [MidiSource: MidiPickup] = [:]
+    var widthPickup: [MidiSource: MidiPickup] = [:]
     var gesture: DispatchWorkItem? = nil
     /// Чей поворот идёт (энкодер) — другой начинает новую запись UNDO.
     var gestureKey: String = ""

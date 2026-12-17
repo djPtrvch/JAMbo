@@ -442,6 +442,14 @@ public enum Params {
         ("1/32", 0.125), ("1/16T", 1.0 / 6), ("1/16", 0.25), ("1/16D", 0.375), ("1/8T", 1.0 / 3), ("1/8", 0.5),
         ("1/8D", 0.75), ("1/4T", 2.0 / 3), ("1/4", 1), ("1/4D", 1.5), ("1/2", 2), ("1 bar", 4),
     ]
+    /// Alternate control behind PAN. A missing value leaves existing stereo content unchanged.
+    public static let width = smooth("width", "Width", 0, 100, 100, Fmt.pct)
+
+    /// Existing Drive tone scale stored in projects, p-locks and MIDI ranges.
+    public static func driveHighCutHz(_ value: Double) -> Double {
+        return 500 * pow(24, value / 100)
+    }
+
     /// LOW CUT Drive не выше — обход (OFF); в новом проекте — 80 Гц, LOW CUT реверба — 120 Гц.
     public static let driveLowCutOff = 25.0
     public static let driveLowCutNew = 80.0
@@ -473,14 +481,14 @@ public enum Params {
             smooth("dly.spread", "Dly Spread", 0, 100, 0, Fmt.pct),
             smooth("dly.filter", "Dly Filter", -100, 100, 0, bipolar: true) { v in
                 let f = delayFilterFreq(v)
-                return f.type == 0 ? "OFF" : "\(f.type < 0 ? "LP" : "HP") \(Fmt.hz(f.hz))"
+                return f.type == 0 ? "OFF" : "\(f.type < 0 ? "High Cut" : "Low Cut") \(Fmt.hz(f.hz))"
             },
         ],
         [
             // Подпись Amount (18.11, решение пользователя): на дорожке Drive — посыл, здесь — сила искажения.
             smooth("od.drive", "Amount", 0, 100, 26, Fmt.pct),
             stepped("od.type", "Drive Type", ["Soft", "Hard", "Tube", "Fuzz", "Fold", "Crush"]),
-            smooth("od.tone", "Drive Tone", 0, 100, 50, Fmt.pct),
+            smooth("od.tone", "High Cut", 0, 100, 50) { Fmt.hz(driveHighCutHz($0)) },
             smooth("od.lowcut", "Drive Low Cut", 20, 1000, 20, exp: true) { v in v <= driveLowCutOff ? "OFF" : Fmt.hz(v) },
         ],
         [
@@ -622,7 +630,7 @@ public enum Params {
         },
         master("cmp.knee", "Knee", 0, 24, 6, step: 0.1) { v in String(format: "%.1f dB", v) },
         master("cmp.mix", "Mix", 0, 100, 100, Fmt.pct),
-        master("cmp.schpf", "SC HPF", 20, 500, 90, exp: true, masterHz),
+        master("cmp.schpf", "SC Low Cut", 20, 500, 90, exp: true, masterHz),
         // GUARD лимитера (16.11): предел среднего GR 2…8 dB, первые 8 % хода — OFF.
         master("lim.guard", "Guard", 2, 8, 0, step: 0.5, offBottom: 0.08) { v in
             v <= 0 ? "OFF" : String(format: "%.1f dB", v)
@@ -636,6 +644,7 @@ public enum Params {
         var d: [String: ParamDef] = [:]
         for p in trackGrid + synthColumn + modGrid + fxGrid + hiddenFx + masterGrid + masterExtra where !p.id.isEmpty { d[p.id] = p }
         d[TrigCondition.id] = trigCondition
+        d[width.id] = width
         return d
     }()
 

@@ -13,6 +13,20 @@ final class FxPictureTests: XCTestCase {
         XCTAssertTrue(FxPicture.driveCut(200)!.low)
     }
 
+    func testDriveHighCutMatchesExistingControlAndCombinesWithLowCut() {
+        let control = Params.byId["od.tone"]!
+        let lo = FxPicture.driveHighCut(control.min)
+        let hi = FxPicture.driveHighCut(control.max)
+        XCTAssertFalse(lo.low)
+        XCTAssertEqual(lo.hz, 500)
+        XCTAssertEqual(hi.hz, 12000)
+        XCTAssertEqual(FxPicture.driveHighCut(control.def).hz, 500 * sqrt(24), accuracy: 1e-9)
+        XCTAssertGreaterThan(FxPicture.cutEnvelope(lo).last!.y, FxPicture.cutEnvelope(hi).last!.y)
+        let band = FxPicture.cutEnvelope(hi, also: FxPicture.driveCut(200))
+        XCTAssertEqual(band.first!.y, FxPicture.bottom)
+        XCTAssertGreaterThan(band.last!.y, FxPicture.top)
+    }
+
     func testCutEnvelope() {
         // На частоте среза −3 dB; далеко в полосе пропускания — верх поля; за срезом — к низу; всё в поле.
         let hp = FxPicture.Cut(low: true, hz: 200)

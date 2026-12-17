@@ -81,6 +81,7 @@ public final class Sampler: RenderJobs {
     let fadeG = UnsafeMutablePointer<Float>.allocate(capacity: slots)
     let level = UnsafeMutablePointer<Float>.allocate(capacity: slots)
     let pan = UnsafeMutablePointer<Float>.allocate(capacity: slots)
+    let width = UnsafeMutablePointer<Float>.allocate(capacity: slots)
     /// Посылы голоса (Reverb, Delay, Drive; 0…1, сглаженные).
     let send = UnsafeMutablePointer<Float>.allocate(capacity: slots * 3)
     let hz = UnsafeMutablePointer<Double>.allocate(capacity: slots)
@@ -210,6 +211,7 @@ public final class Sampler: RenderJobs {
         fadeG.initialize(repeating: 1, count: s)
         level.initialize(repeating: 1, count: s)
         pan.initialize(repeating: 0, count: s)
+        width.initialize(repeating: 1, count: s)
         send.initialize(repeating: 0, count: s * 3)
         sendL.initialize(repeating: 0, count: SoundData.maxTracks * 3 * Sampler.maxFrames)
         sendR.initialize(repeating: 0, count: SoundData.maxTracks * 3 * Sampler.maxFrames)
@@ -244,7 +246,7 @@ public final class Sampler: RenderJobs {
         for p in [track, trackId, note, liveId, serial, srcFrames, ftype, onsetCount, warpN] as [UnsafeMutablePointer<Int>] { p.deallocate() }
         for p in [pos, endPos, beginPos, edge, noteRatio, rate, grainRatio, srcBpm, attackF, decaySec, hz, qDb, warpU, warpP, uPos] as [UnsafeMutablePointer<Double>] { p.deallocate() }
         for p in [start, holdEnd, stopAt, fadeAt] as [UnsafeMutablePointer<Int64>] { p.deallocate() }
-        for p in [decayK, env, fadeK, fadeG, level, pan, z, fdip, lockVal, busL, busR, outL, outR, volCur, gateCur, scratch] as [UnsafeMutablePointer<Float>] {
+        for p in [decayK, env, fadeK, fadeG, level, pan, width, z, fdip, lockVal, busL, busR, outL, outR, volCur, gateCur, scratch] as [UnsafeMutablePointer<Float>] {
             p.deallocate()
         }
         srcL.deallocate()
@@ -357,6 +359,7 @@ public final class Sampler: RenderJobs {
         let kf: Double = 1 - exp(-Double(sub) / (0.015 * sr))
         let frames = srcFrames[v]
         let st = stereo[v] != 0
+        let widthT = st ? VoiceParam.widthGain(val(VoiceParam.width)) : 1
         let zb = v * 8
         var i = 0
         while i < n {
@@ -366,6 +369,8 @@ public final class Sampler: RenderJobs {
             grainRatio[v] += (pitchR - grainRatio[v]) * ks
             level[v] += (levelT - level[v]) * Float(ks)
             pan[v] += (panT - pan[v]) * Float(ks)
+            width[v] += (widthT - width[v]) * Float(ks)
+            let spread = width[v]
             send[sb] += (send0T - send[sb]) * Float(ks)
             send[sb + 1] += (send1T - send[sb + 1]) * Float(ks)
             send[sb + 2] += (send2T - send[sb + 2]) * Float(ks)
@@ -466,6 +471,7 @@ public final class Sampler: RenderJobs {
                 let oa: Float
                 let ob: Float
                 if st {
+                    VoiceParam.applyWidth(&a, &b, spread)
                     if pn <= 0 {
                         oa = a + b * gc
                         ob = b * gs

@@ -48,6 +48,10 @@ public enum FxPicture {
         return Cut(low: true, hz: hz)
     }
 
+    public static func driveHighCut(_ value: Double) -> Cut {
+        return Cut(low: false, hz: Params.driveHighCutHz(value))
+    }
+
     /// Ослабление (dB, ≤ 0) фильтра 2-го порядка (Баттерворт, как RBJ с Q = 1/√2) на частоте f.
     public static func cutDb(_ c: Cut, _ f: Double) -> Double {
         let r: Double = c.low ? f / c.hz : c.hz / f
@@ -56,13 +60,13 @@ public enum FxPicture {
     }
 
     /// Огибающая фильтра в единицах поля: n + 1 точек (x, y) слева направо; 0 dB — верх поля, −30 dB и ниже — низ.
-    public static func cutEnvelope(_ c: Cut, _ n: Int = 112) -> [(x: Double, y: Double)] {
+    public static func cutEnvelope(_ c: Cut, _ n: Int = 112, also other: Cut? = nil) -> [(x: Double, y: Double)] {
         var out: [(x: Double, y: Double)] = []
         out.reserveCapacity(n + 1)
         for i in 0...n {
             let u: Double = Double(i) / Double(n)
             let f: Double = 20 * pow(1000, u)
-            let db: Double = Swift.max(floorDb, cutDb(c, f))
+            let db: Double = Swift.max(floorDb, cutDb(c, f) + (other.map { cutDb($0, f) } ?? 0))
             out.append((x: x0 + (x1 - x0) * u, y: top + (bottom - top) * db / floorDb))
         }
         return out

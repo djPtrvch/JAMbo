@@ -83,6 +83,25 @@ extension AppModel {
         }
     }
 
+    /// Switch the absolute encoders' feedback and pickup together when SHIFT changes the PAN slot.
+    func syncWidthMidi() {
+        midiRun.widthPickup = midiRun.widthPickup.mapValues { _ in MidiPickup() }
+        for m in settings.midi.feedbackMappings(midiContext) where m.control == .abs {
+            guard case .knob(let slot) = m.target else { continue }
+            let pan: Bool
+            if !morph && heldSteps.isEmpty, let place = m.place, !place.matches(midiContext) {
+                pan = place.page == .track && place.track < project.tracks.count &&
+                    Params.grid(sound: project.tracks[place.track].sample)[slot].id == "pan"
+            } else {
+                pan = param(slot, shiftAlternate: false)?.id == "pan"
+            }
+            guard pan else { continue }
+            midiRun.widthPickup[m.src] = MidiPickup()
+            midiRun.feedbackHold[m.src] = nil
+        }
+        tickMidiFeedback()
+    }
+
     /// Положение ручки, как на экране; GLOBAL не на своём месте — основное значение параметра места (без p-lock).
     func midiKnobNorm(_ s: Int, _ m: MidiMapping) -> Double? {
         if let place = m.place, !place.matches(midiContext) {
@@ -119,7 +138,8 @@ extension AppModel {
         case .mod, .track:
             guard place.track < tracks.count else { return nil }
             let t: Track = tracks[place.track]
-            let p: ParamDef = place.page == .mod ? Params.modGrid[s] : Params.grid(sound: t.sample)[s]
+            var p: ParamDef = place.page == .mod ? Params.modGrid[s] : Params.grid(sound: t.sample)[s]
+            if knobShift && p.id == "pan" { p = Params.width }
             if p.id.isEmpty { return nil }
             return p.toNorm(t.params[p.id] ?? p.def)
         }

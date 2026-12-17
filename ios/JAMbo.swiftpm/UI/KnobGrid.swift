@@ -115,6 +115,7 @@ struct KnobGrid: View {
         gridSize = size
         let s: Int = slot(p, size: size)
         var turn = KnobTurn(slot: s, startY: p.y, lastY: p.y, acc: model.knobStart(s))
+        turn.width = model.param(s)?.id == Params.width.id
         // MIDI LEARN: тап выбирает цель — ручку (TURN / PRESS) или кнопку M, S, ● в MIX; действие не выполняется.
         if model.midiLearn.on {
             if model.channel == .mix, let b = MixLayout.button(at: p, slot: s, size: size) {
@@ -236,6 +237,13 @@ struct KnobGrid: View {
             model.setAssign(t.slot, lfo: src, amount: t.acc)
             return
         }
+        let width = model.param(t.slot)?.id == Params.width.id
+        if width != t.width {
+            model.knobTouch(t.slot, false)
+            t.width = width
+            t.acc = model.knobStart(t.slot)
+            model.knobTouch(t.slot, true)
+        }
         t.acc = min(1, max(0, t.acc + d))
         turns[id] = t
         model.setKnob(t.slot, norm: t.acc)
@@ -287,6 +295,7 @@ struct KnobTurn {
     var lastY: CGFloat
     /// Накопитель положения 0…1.
     var acc: Double
+    var width: Bool = false
     var moved: Bool = false
     var consumed: Bool = false
     /// Назначение источника (1–4): накопитель — степень −1…+1.

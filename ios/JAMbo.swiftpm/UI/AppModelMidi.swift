@@ -224,6 +224,7 @@ extension AppModel {
         midiRun.assignmentPickup.removeAll()
         midiRun.tempoRaw.removeAll()
         midiRun.tempoRestore.removeAll()
+        midiRun.widthPickup.removeAll()
     }
 
     /// Цель с непрерывным значением: ручка или регулятор темпа.
@@ -290,7 +291,7 @@ extension AppModel {
             midiGesture("knob \(s) \(String(describing: m.src))")
             withKnobPlace(place) {
                 if param(s) != nil {
-                    setKnob(s, norm: input.knobValue(m, cur: knobStart(s)))
+                    applyMidiKnob(s, m, input)
                     if fxMode { fxMidiPulse(s) }
                 }
             }
@@ -316,8 +317,23 @@ extension AppModel {
             return
         }
         midiGesture("knob \(s) \(m.src)")
-        setKnob(s, norm: input.knobValue(m, cur: knobStart(s)))
+        applyMidiKnob(s, m, input)
         if fxMode { fxMidiPulse(s) }
+    }
+
+    private func applyMidiKnob(_ s: Int, _ m: MidiMapping, _ input: MidiInput) {
+        let cur = knobStart(s)
+        let norm = input.knobValue(m, cur: cur)
+        if case .value = input, let id = param(s)?.id, id == Params.width.id || id == "pan" {
+            if id == Params.width.id || midiRun.widthPickup[m.src] != nil {
+                let tolerance = abs(m.max - m.min) * 2 / 127
+                let accepted = midiRun.widthPickup[m.src, default: MidiPickup()]
+                    .accept(norm, target: m.clamp(cur), tolerance: tolerance)
+                guard accepted else { return }
+                if id == "pan" { midiRun.widthPickup[m.src] = nil }
+            }
+        }
+        setKnob(s, norm: norm)
     }
 
     /// Нажатие ручки (PRESS): как палец на ручке (MIDI → GENERAL → KNOB PRESS: TOUCH, по умолчанию) или действие

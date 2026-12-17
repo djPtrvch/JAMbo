@@ -54,6 +54,7 @@ public final class SynthVoices: RenderJobs {
     /// Посылы слота (Reverb, Delay, Drive; 0…1, сглаженные).
     let send = UnsafeMutablePointer<Float>.allocate(capacity: slots * 3)
     let pan = UnsafeMutablePointer<Float>.allocate(capacity: slots)
+    let width = UnsafeMutablePointer<Float>.allocate(capacity: slots)
     let hz = UnsafeMutablePointer<Double>.allocate(capacity: slots)
     let qDb = UnsafeMutablePointer<Double>.allocate(capacity: slots)
     let ftype = UnsafeMutablePointer<Int>.allocate(capacity: slots)
@@ -141,6 +142,7 @@ public final class SynthVoices: RenderJobs {
         }
         fadeAt.initialize(repeating: Int64.max, count: s)
         for p in [attackF, decaySec, hz, qDb] as [UnsafeMutablePointer<Double>] { p.initialize(repeating: 0, count: s) }
+        width.initialize(repeating: 1, count: s)
         for p in [decayK, env, env0, fadeK, fadeG, level, pan] as [UnsafeMutablePointer<Float>] { p.initialize(repeating: 0, count: s) }
         send.initialize(repeating: 0, count: s * 3)
         coef.initialize(repeating: Biquad(), count: s)
@@ -168,7 +170,7 @@ public final class SynthVoices: RenderJobs {
         for p in [start, holdEnd, stopAt, pStart, pGate, fadeAt, busyUntil] as [UnsafeMutablePointer<Int64>] { p.deallocate() }
         for p in [attackF, decaySec, hz, qDb] as [UnsafeMutablePointer<Double>] { p.deallocate() }
         send.deallocate()
-        for p in [decayK, env, env0, fadeK, fadeG, level, pan, z, zR, fdip, lockVal, pVal, outBuf, outBufR, gBuf]
+        for p in [decayK, env, env0, fadeK, fadeG, level, pan, width, z, zR, fdip, lockVal, pVal, outBuf, outBufR, gBuf]
             as [UnsafeMutablePointer<Float>] { p.deallocate() }
         bit.deallocate()
         jobTracks.deallocate()
@@ -311,6 +313,7 @@ public final class SynthVoices: RenderJobs {
         if (keepEnv || legato) && wasActive { return }
         level[v] = Float(pow(pv(d, t, VoiceParam.level, mask, vals) / 127, 1.5))
         pan[v] = Float(Swift.max(-1, Swift.min(1, pv(d, t, VoiceParam.pan, mask, vals) / 64)))
+        width[v] = VoiceParam.widthGain(pv(d, t, VoiceParam.width, mask, vals))
         for k in 0..<3 { send[v * 3 + k] = Float(pv(d, t, VoiceParam.reverb + k, mask, vals) / 100) }
         let f = Biquad.knob(pv(d, t, VoiceParam.filter, mask, vals), reso: pv(d, t, VoiceParam.reso, mask, vals),
                             type: pv(d, t, VoiceParam.ftype, mask, vals), ladder: e == Jambo.sub)
@@ -677,6 +680,9 @@ public final class SynthVoices: RenderJobs {
             let gs = sin(x * Float.pi / 2)
             let ll: Float = p <= 0 ? 1 : gc, rl: Float = p <= 0 ? gc : 0
             let rr: Float = p <= 0 ? gs : 1, lr: Float = p <= 0 ? 0 : gs
+            let widthT = VoiceParam.widthGain(knob(row, locks, mask, modE, t, frame0, VoiceParam.width))
+            width[v] += (widthT - width[v]) * Float(ks)
+            let spread = width[v]
             let srcR = outBufR
             var u1 = zR[zb], u2 = zR[zb + 1], w1 = zR[zb + 2], w2 = zR[zb + 3]
             while j < m {
@@ -699,8 +705,9 @@ public final class SynthVoices: RenderJobs {
                 w2 = w1
                 w1 = yfR
                 fq += dfq
-                let y: Float = a + (yf - a) * fq
-                let yR: Float = aR + (yfR - aR) * fq
+                var y: Float = a + (yf - a) * fq
+                var yR: Float = aR + (yfR - aR) * fq
+                VoiceParam.applyWidth(&y, &yR, spread)
                 let oa: Float = y * ll + yR * rl
                 let ob: Float = yR * rr + y * lr
                 bl[j] += oa

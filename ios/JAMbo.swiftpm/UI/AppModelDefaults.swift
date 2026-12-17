@@ -65,7 +65,7 @@ extension AppModel {
 
     /// SHIFT + удержание: значение ручки — своё по умолчанию (на ручке на секунду SAVED).
     func saveKnobDefault(_ slot: Int) {
-        guard let scope = defaultScope(slot), let p = param(slot), !p.id.isEmpty else { return }
+        guard let scope = defaultScope(slot), let p = param(slot, shiftAlternate: false), !p.id.isEmpty else { return }
         let v: Double = baseValue(p)
         let c: String? = KnobDefaults.companion(p.id)
         let cv: Double? = c.map { companionValue($0) }

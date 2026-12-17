@@ -107,8 +107,6 @@ public final class FxDrive {
     static let lowCutMin: Double = 20
     static let lowCutMax: Double = 1000
     static let lowCutOff: Double = 25
-    static let toneHz: Double = 500
-    static let toneRange: Double = 24
     static let crushBitsMax: Double = 12
     static let crushBitsMin: Double = 3
     static let crushHoldMax: Double = 16
@@ -360,7 +358,7 @@ public final class FxDrive {
         if abs(lowcut - lcT) < 1e-3 { lowcut = lcT }
         if tone != toneSig {
             toneSig = tone
-            FxDrive.rbj(cTone, hp: false, FxDrive.toneHz * pow(FxDrive.toneRange, tone / 100), sr)
+            FxDrive.rbj(cTone, hp: false, Params.driveHighCutHz(tone), sr)
         }
         if lowcut != lcSig {
             lcSig = lowcut

@@ -11,8 +11,8 @@ public typealias VoiceMask = UInt32
 public enum VoiceParam {
     public static let ids = ["pitch", "start", "end", "level", "attack", "decay", "filter", "reso", "pan",
                              "harm", "timbre", "morph", "reverb", "delay", "drive", "p4", "rate",
-                             AnalogMod.modId, AnalogMod.octId, Params.filterTypeId]
-    public static let count = 20
+                             AnalogMod.modId, AnalogMod.octId, Params.filterTypeId, Params.width.id]
+    public static let count = 21
     public static let pitch = 0
     public static let start = 1
     public static let end = 2
@@ -39,6 +39,21 @@ public enum VoiceParam {
     public static let aoct = 18
     /// Тип фильтра (FilterType: 0 LP, 1 HP, 2 BP, 3 LADDER — только у SUB); скрытый, без LFO/ENV.
     public static let ftype = 19
+    public static let width = 20
+
+    /// Stereo width before PAN, using M/S balance. The neutral path preserves the input exactly.
+    @inline(__always)
+    static func applyWidth(_ left: inout Float, _ right: inout Float, _ amount: Float) {
+        if amount == 1 { return }
+        let correction = (left - right) * (0.5 * (amount - 1))
+        left += correction
+        right -= correction
+    }
+
+    @inline(__always)
+    static func widthGain(_ v: Double) -> Float {
+        return Float(Swift.max(0, Swift.min(1, v / 100)))
+    }
 }
 
 public struct SoundData {
