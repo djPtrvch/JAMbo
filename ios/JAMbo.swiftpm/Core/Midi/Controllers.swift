@@ -28,6 +28,9 @@ public enum ControllerEvent: Equatable, Sendable {
     case pageLength(Int, context: UInt8)
     case scale(Int)
     case muteMode(Bool)
+    case padBluetooth(Bool)
+    case padPatterns
+    case padTempo(Int)
     /// Ответ пэда на HELLO (JAMboPAD): сторона (0 RIGHT, 1 LEFT), разъём MIDI OUT (0 OFF, 1 CLOCK, 2 ALL),
     /// сообщения пэда туда же и версия прошивки (major << 16 | minor << 8 | patch).
     case pad(side: Int, thru: Int, controls: Bool, version: Int)
@@ -84,6 +87,8 @@ public struct JamboPad: MidiController {
     public static let sideLeft = 1
     public static let rootEvent: UInt8 = 0x65
     public static let scaleEvent: UInt8 = 0x67
+    public static let bluetoothShortcut: UInt8 = 0x15
+    public static let bluetoothShortcutEvent: UInt8 = 0x6C
 
     public init() {}
 
@@ -218,6 +223,14 @@ public struct JamboPad: MidiController {
             return .pageLength(v, context: sysex[5])
         }
         if sysex[3] == 0x6B && sysex.count == 5 && v < 2 { return .muteMode(v == 1) }
+        if sysex[3] == JamboPad.bluetoothShortcutEvent && sysex.count == 5 {
+            switch v {
+            case 0, 1: return .padBluetooth(v == 1)
+            case 2: return .padPatterns
+            case 32...63, 65...96: return .padTempo(v - 64)
+            default: return nil
+            }
+        }
         if sysex[3] == JamboPad.rootEvent { return v < 12 ? .root(v) : nil }
         if sysex[3] == JamboPad.scaleEvent { return v < Scales.all.count ? .scale(v) : nil }
         return nil

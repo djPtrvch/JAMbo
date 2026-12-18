@@ -19,22 +19,6 @@ extension AppModel {
         var seen: Set<String> = []
         let outs: [(id: Int32, name: String)] = midi.outputs.map { ($0.id, $0.name) }
         for m in ms.feedbackMappings(midiContext) {
-            let tempoEncoder = m.target == .knob(15) && m.control == .abs
-            if tempoEncoder && midiTempoChord {
-                let raw = midiRun.tempoRaw[m.src]
-                if raw == nil || raw == 0 || raw == 127 {
-                    let targets = ms.feedbackDests(m, outputs: outs).filter { midi.hasDestination($0) }
-                    if !targets.isEmpty {
-                        for dst in targets where seen.insert(MidiFeedback.key(dest: dst, src: m.src)).inserted {
-                            _ = midiRun.feedback.change(dest: dst, src: m.src, value: 64)
-                            out[dst, default: []].append(MidiFeedback.word(m.src, value: 64))
-                        }
-                        midiRun.tempoRestore[m.src] = MidiPickup()
-                        midiRun.tempoRaw[m.src] = 64
-                    }
-                }
-                continue
-            }
             // Фейдер (ABSOLUTE), который сейчас двигают на контроллере, — без эха: старое значение, пришедшее
             // обратно с задержкой, дёргало бы его. Энкодеры (RELATIVE) — с кольцом, пока крутят.
             if m.control == .abs, let t = midiRun.feedbackHold[m.src], now - t < 0.3 {
@@ -52,7 +36,6 @@ extension AppModel {
                 guard let val = v else { break }
                 if !midiRun.feedback.change(dest: dst, src: m.src, value: val) { continue }
                 out[dst, default: []].append(MidiFeedback.word(m.src, value: val))
-                if tempoEncoder { midiRun.tempoRaw[m.src] = val }
             }
         }
         for (dst, words) in out { midi.send(words, to: dst) }

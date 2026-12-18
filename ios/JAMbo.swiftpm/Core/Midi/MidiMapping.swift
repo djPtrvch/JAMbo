@@ -317,19 +317,6 @@ public struct MidiMapping: Codable, Equatable, Sendable {
         return dir * Double(enc.step(v)) / 128
     }
 
-    /// Один принятый поворот меняет темп на один BPM независимо от величины сообщения.
-    public func tempoDirection(_ raw: Int, previous: Int?) -> Int {
-        let movement: Double
-        switch control {
-        case .rel: movement = relStep(raw)
-        case .abs:
-            guard let previous else { return 0 }
-            movement = Double(max >= min ? raw - previous : previous - raw)
-        default: return 0
-        }
-        return movement > 0 ? 1 : (movement < 0 ? -1 : 0)
-    }
-
     /// Значение после шага энкодера — в пределах диапазона.
     public func clamp(_ v: Double) -> Double {
         let lo: Double = Swift.min(min, max)

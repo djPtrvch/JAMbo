@@ -107,7 +107,6 @@ extension AppModel {
         if padEnabled && !owners.contains(pad.name) { owners.append(pad.name) }
         let r = ms.resolve(src, input: source, owners: owners, midiContext)
         if let m = r.active.first {
-            if isCc, case .knob(15) = m.target, midiTempoKnob(m, raw: msg.data2) { return }
             midiRun.feedbackHold[src] = Date.timeIntervalSinceReferenceDate
             if case .button(let name) = m.target, !midiContinuous(m.target) {
                 traceMidi(port, src, msg.data2, name)
@@ -193,6 +192,8 @@ extension AppModel {
     }
 
     func releaseMidiInputs(except active: Set<Int32>) {
+        midiRun.padBluetoothInputs.formIntersection(active)
+        updatePadShortcuts()
         for key in midiRun.noteInputs where !active.contains(key.endpoint) {
             midiNote(MidiMessage(kind: .noteOff, channel: key.message.ch, data1: key.message.num), source: key.endpoint)
         }
@@ -222,8 +223,6 @@ extension AppModel {
         midiRun.feedback.reset()
         midiRun.feedbackHold.removeAll()
         midiRun.assignmentPickup.removeAll()
-        midiRun.tempoRaw.removeAll()
-        midiRun.tempoRestore.removeAll()
         midiRun.widthPickup.removeAll()
     }
 
@@ -414,74 +413,15 @@ extension AppModel {
         endGesture()
     }
 
-    var midiTempoChord: Bool {
-        midiRun.down.contains("MIX") && midiRun.down.contains("MST")
-    }
-
-    /// Обычный выбор канала завершается на отпускании. Режим HOLD открывается после короткого окна сочетания.
     func midiChannelPress(_ target: Channel) {
-        if midiTempoChord {
-            midiRun.tempoChordUsed = true
-            midiRun.channelPress?.cancel()
-            midiRun.channelPress = nil
-            let hadHold = channelHolds.contains { $0.midi }
-            channelHold(.mix, midi: true, down: false)
-            channelHold(.master, midi: true, down: false)
-            if hadHold, channelHolds.isEmpty, let origin = midiRun.channelOrigin, channel != origin {
-                select(channel: origin)
-            }
-            tickMidiFeedback()
-            return
-        }
-        guard !midiRun.tempoChordUsed else { return }
-        midiRun.channelOrigin = channel
-        guard channelHoldEnabled(target) else { return }
-        let name = target == .mix ? "MIX" : "MST"
-        let pending = DispatchWorkItem { [weak self] in
-            guard let self, self.midiRun.down.contains(name), !self.midiRun.tempoChordUsed else { return }
-            self.channelHold(target, midi: true, down: true)
-        }
-        midiRun.channelPress = pending
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: pending)
+        channelHold(target, midi: true, down: true)
     }
 
     func midiChannelRelease(_ target: Channel, cancelled: Bool) {
-        midiRun.channelPress?.cancel()
-        midiRun.channelPress = nil
         channelHold(target, midi: true, down: false)
-        if midiRun.tempoChordUsed {
-            for source in midiRun.tempoRestore.keys { midiRun.feedbackHold[source] = nil }
-            midiRun.feedback.reset()
-            tickMidiFeedback()
-            if !midiRun.down.contains("MIX") && !midiRun.down.contains("MST") {
-                midiRun.tempoChordUsed = false
-            }
-        } else if !cancelled {
-            if channelHoldEnabled(target) { _ = closeWindowOnChannelDoubleTap(target) }
-            else { tapChannel(target) }
-        }
-        if !midiRun.down.contains("MIX") && !midiRun.down.contains("MST") { midiRun.channelOrigin = nil }
-    }
-
-    private func midiTempoKnob(_ m: MidiMapping, raw: Int) -> Bool {
-        if midiTempoChord {
-            let previous = midiRun.tempoRaw[m.src]
-            let direction = m.tempoDirection(raw, previous: previous)
-            if m.control == .abs {
-                midiRun.tempoRaw[m.src] = raw
-                midiRun.tempoRestore[m.src] = MidiPickup()
-            }
-            if direction != 0 { setMidiBpm(project.bpm.rounded() + Double(direction)) }
-            return true
-        }
-        guard m.control == .abs else { return false }
-        midiRun.tempoRaw[m.src] = raw
-        if let current = midiKnobNorm(15, m), var pickup = midiRun.tempoRestore[m.src] {
-            let accepted = pickup.accept(Double(raw), target: Double(m.feedbackValue(current)), tolerance: 4)
-            midiRun.tempoRestore[m.src] = accepted ? nil : pickup
-            return !accepted
-        }
-        return false
+        guard !cancelled else { return }
+        if channelHoldEnabled(target) { _ = closeWindowOnChannelDoubleTap(target) }
+        else { tapChannel(target) }
     }
 
     /// Темп: как ручка — диапазон 40–240 BPM по Range.
@@ -492,7 +432,7 @@ extension AppModel {
         setMidiBpm(lo + input.knobValue(m, cur: cur) * (hi - lo))
     }
 
-    private func setMidiBpm(_ bpm: Double) {
+    func setMidiBpm(_ bpm: Double) {
         midiGesture("bpm")
         setBpm(bpm.rounded())
     }

@@ -2,18 +2,17 @@ import XCTest
 @testable import Core
 
 final class MidiTests: XCTestCase {
-    func testTempoDirectionUsesOneBpmPerMessage() {
-        var mapping = MidiMapping(src: MidiSource(type: .cc, ch: 1, num: 15), target: .knob(15), continuous: true)
-        XCTAssertEqual(mapping.tempoDirection(74, previous: 60), 1)
-        XCTAssertEqual(mapping.tempoDirection(60, previous: 74), -1)
-        XCTAssertEqual(mapping.tempoDirection(73, previous: nil), 0)
-        XCTAssertEqual(mapping.tempoDirection(73, previous: 73), 0)
-        mapping.control = .rel
-        XCTAssertEqual(mapping.tempoDirection(75, previous: nil), 1)
-        XCTAssertEqual(mapping.tempoDirection(53, previous: nil), -1)
-        mapping.min = 1
-        mapping.max = 0
-        XCTAssertEqual(mapping.tempoDirection(75, previous: nil), -1)
+    func testJamboPadBluetoothShortcutEvents() {
+        let pad = JamboPad()
+        let prefix = JamboPad.header + [JamboPad.bluetoothShortcutEvent]
+        XCTAssertEqual(pad.event(prefix + [0]), .padBluetooth(false))
+        XCTAssertEqual(pad.event(prefix + [1]), .padBluetooth(true))
+        XCTAssertEqual(pad.event(prefix + [2]), .padPatterns)
+        XCTAssertEqual(pad.event(prefix + [61]), .padTempo(-3))
+        XCTAssertEqual(pad.event(prefix + [65]), .padTempo(1))
+        XCTAssertNil(pad.event(prefix + [64]))
+        XCTAssertNil(pad.event(prefix + [97]))
+        XCTAssertNil(pad.event(prefix + [65, 65]))
     }
 
     func testAbsoluteModulationPickup() {

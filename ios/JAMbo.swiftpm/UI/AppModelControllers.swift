@@ -35,6 +35,8 @@ extension AppModel {
         }
         let pad = JamboPad()
         let padOn = settings.midi.isOn(pad.name)
+        if !padOn { midiRun.padBluetoothInputs.removeAll() }
+        updatePadShortcuts(force: fresh)
         if padOn {
             let page = padPage
             let pageChanged = page != midiRun.padPage
@@ -115,6 +117,22 @@ extension AppModel {
         return controllerOutputs(JamboPad()).filter { midiRun.padSide[$0] == side }
     }
 
+    /// Передаём правому пэду состояние Bluetooth слева. Прошивка перехватывает
+    /// физические органы управления до MIDI-маппинга и не сдвигает значение обычной ручки.
+    func updatePadShortcuts(force: Bool = false) {
+        let pad = JamboPad()
+        let mode: UInt8 = settings.midi.isOn(pad.name) ? (midiRun.padBluetoothInputs.isEmpty ? 1 : 2) : 0
+        guard force || midiRun.padShortcutMode != mode else { return }
+        midiRun.padShortcutMode = mode
+        midi.sendSysEx(JamboPad.header + [JamboPad.bluetoothShortcut, mode], to: controllerOutputs(pad))
+    }
+
+    private func consumePadBluetooth() {
+        // The left release and the right gesture may arrive in either order.
+        let pad = JamboPad()
+        midi.sendSysEx(JamboPad.header + [JamboPad.bluetoothShortcut, 3], to: controllerOutputs(pad))
+    }
+
     /// SysEx с входа: событие контроллера (ROOT — корневая нота, SCALE — гамма; в ответ уйдёт SET_SCALE).
     func controllerSysEx(_ bytes: [UInt8], source: Int32) {
         if let e = JamboPad().event(bytes), case .pad(let side, let thru, let controls, let version) = e {
@@ -135,6 +153,16 @@ extension AppModel {
             case .pageLength(let n, let context):
                 guard padPage == midiRun.padPage, context == midiRun.padContext else { return }
                 midiPatternLength(n, source: source)
+            case .padBluetooth(let down):
+                if down { midiRun.padBluetoothInputs.insert(source) }
+                else { midiRun.padBluetoothInputs.remove(source) }
+                updatePadShortcuts()
+            case .padPatterns:
+                consumePadBluetooth()
+                togglePatterns()
+            case .padTempo(let steps):
+                consumePadBluetooth()
+                setMidiBpm(project.bpm.rounded() + Double(steps))
             case .muteMode, .pad: break
             }
             return
