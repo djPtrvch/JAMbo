@@ -163,6 +163,8 @@ extension AppModel {
             case .padTempo(let steps):
                 consumePadBluetooth()
                 setMidiBpm(project.bpm.rounded() + Double(steps))
+            case .padKey(let channel, let note):
+                midiRun.padKeys[source] = MidiSource(type: .note, ch: channel, num: note)
             case .muteMode, .pad: break
             }
             return

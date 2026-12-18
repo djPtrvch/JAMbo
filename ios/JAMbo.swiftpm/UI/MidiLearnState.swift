@@ -230,6 +230,7 @@ struct MidiRuntime {
     var noteInputs: Set<MidiButtonInput> = []
     var heldInputs: [MidiButtonInput: String] = [:]
     var padBluetoothInputs: Set<Int32> = []
+    var padKeys: [Int32: MidiSource] = [:]
     var padShortcutMode: UInt8?
     var widthPickup: [MidiSource: MidiPickup] = [:]
     var gesture: DispatchWorkItem? = nil
@@ -241,7 +242,7 @@ struct MidiRuntime {
     var cellDown: [String: (trackID: Int, slot: Int, hold: DispatchWorkItem)] = [:]
     var pagesDown: [Int: MidiPagePress] = [:]
     var pageTap: MidiPageTap? = nil
-    var chordHold: DispatchWorkItem? = nil
+    var chordPressedAt: Double?
     /// Последнее нажатие ручки по позиции (двойное — двойной тап).
     var pressTap: [Int: KnobTap] = [:]
     /// Нажатия ручек с SHIFT (режим TOUCH, 18.11): отпустили без поворота — SHIFT + тап; держат 1 с — значение по

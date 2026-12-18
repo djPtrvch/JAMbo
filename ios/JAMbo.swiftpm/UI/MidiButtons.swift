@@ -132,10 +132,9 @@ extension AppModel {
         }
         switch name {
         case "CHORD":
-            if let pending = midiRun.chordHold {
-                pending.cancel()
-                midiRun.chordHold = nil
-                if !cancelled { chordTap() }
+            if let start = midiRun.chordPressedAt {
+                midiRun.chordPressedAt = nil
+                if !cancelled && ProcessInfo.processInfo.systemUptime - start < 0.5 { chordTap() }
             }
         case "FX": pageRelease(.fx)
         case "MOD": pageRelease(.mod)
@@ -265,13 +264,7 @@ extension AppModel {
         case "REDO": redo()
         case "METRONOME": toggleMetronome()
         case "CHORD":
-            let pending = DispatchWorkItem { [weak self] in
-                guard let self, self.midiRun.chordHold != nil else { return }
-                self.midiRun.chordHold = nil
-                self.chordMenuOpen = true
-            }
-            midiRun.chordHold = pending
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: pending)
+            midiRun.chordPressedAt = ProcessInfo.processInfo.systemUptime
         case "OCTAVE ▲": octavePress(0)
         case "OCTAVE ▼": octavePress(1)
         case "FX": pagePress(.fx)

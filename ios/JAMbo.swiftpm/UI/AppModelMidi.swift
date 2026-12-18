@@ -46,7 +46,10 @@ extension AppModel {
         let on: Bool = msg.kind == .noteOn
         let src = MidiSource(type: isCc ? .cc : .note, ch: msg.channel, num: msg.data1)
         let key = MidiButtonInput(endpoint: source, message: src)
-        if msg.kind == .noteOff && midiRun.noteInputs.contains(key) {
+        // A KEYS pad tags its next note edge. Identical notes from the
+        // programmable layers still go through their MIDI mappings.
+        let padKey = midiRun.padKeys.removeValue(forKey: source)
+        if (on || msg.kind == .noteOff) && padKey == src && ms.isOn(JamboPad().name) {
             midiNote(msg, source: source)
             return
         }
@@ -63,6 +66,10 @@ extension AppModel {
             traceMidi(port, src, msg.data2, target)
             midiEdge(target, key: key, down: false, cancelled: fromPad && isCc && msg.data2 == 1 && target.hasPrefix("STEP "),
                      lengthGesture: fromPad && isCc && msg.data2 == 1)
+            return
+        }
+        if msg.kind == .noteOff && midiRun.noteInputs.contains(key) {
+            midiNote(msg, source: source)
             return
         }
         // LEARN и открытое окно MIDI MAP: движение контроллера назначает источник цели (Number, Channel, Event type,
@@ -192,6 +199,7 @@ extension AppModel {
     }
 
     func releaseMidiInputs(except active: Set<Int32>) {
+        midiRun.padKeys = midiRun.padKeys.filter { active.contains($0.key) }
         midiRun.padBluetoothInputs.formIntersection(active)
         updatePadShortcuts()
         for key in midiRun.noteInputs where !active.contains(key.endpoint) {
