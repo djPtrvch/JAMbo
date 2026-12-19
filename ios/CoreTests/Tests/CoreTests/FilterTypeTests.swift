@@ -62,7 +62,7 @@ final class FilterTypeTests: XCTestCase {
         let data = try JSONEncoder().encode(p)
         var q = try JSONDecoder().decode(Project.self, from: data)
         q.repair()
-        XCTAssertEqual(q.version, 10)
+        XCTAssertEqual(q.version, 11)
         let t0 = q.tracks[0]
         XCTAssertEqual(t0.params[Params.filterTypeId], Double(FilterType.lp))
         XCTAssertEqual(t0.params["filter"]!, FilterMigration.value(-40, type: FilterType.lp), accuracy: 1e-9)
@@ -90,7 +90,7 @@ final class FilterTypeTests: XCTestCase {
     func testPresetAndDefaults() throws {
         let old = Data(#"{"name":"Bass","sound":"mi:24","params":{"filter":-50,"harm":10},"fmt":4}"#.utf8)
         let p = try JSONDecoder().decode(SynthPreset.self, from: old)
-        XCTAssertEqual(p.fmt, 5)
+        XCTAssertEqual(p.fmt, 6)
         XCTAssertEqual(p.params[Params.filterTypeId], Double(FilterType.lp))
         XCTAssertEqual(p.params["filter"]!, FilterMigration.value(-50, type: FilterType.lp), accuracy: 1e-9)
         let noFilter = try JSONDecoder().decode(SynthPreset.self, from: Data(#"{"name":"A","sound":"mi:24","params":{"harm":10},"fmt":4}"#.utf8))

@@ -100,7 +100,15 @@ extension AppModel {
             if p.id == "filter" { return Params.filterDef(filterType) }
             if p.id.isEmpty { return nil }
             // ANALOG: AMOUNT вместо DETUNE при модуляции, WAVE B с «−1» при октаве ниже.
-            if let e = SynthKey.engine(track.sample) { return AnalogMod.knob(p, engine: e, params: track.params) }
+            if let e = SynthKey.engine(track.sample) {
+                if e == Jambo.sub && p.id == "timbre" {
+                    let shape = subShapeValue
+                    return ParamDef(id: p.id, label: p.label, min: p.min, max: p.max, def: p.def) {
+                        "\(SubShape.names[shape]) \(Int($0.rounded()))%"
+                    }
+                }
+                return AnalogMod.knob(p, engine: e, params: track.params)
+            }
             return p
         case .mix: return mixParam(slot)
         case .master: return Params.masterGrid[slot]
@@ -321,8 +329,12 @@ extension AppModel {
             return
         }
         usedSteps.formUnion(held)
+        let sub = p.id == "timbre" && SynthKey.engine(track.sample) == Jambo.sub
         editTrack { t in
-            for i in held { t.clearLock(i, p.id) }
+            for i in held {
+                t.clearLock(i, p.id)
+                if sub { t.clearLock(i, SubShape.id) }
+            }
         }
     }
 

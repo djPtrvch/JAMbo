@@ -67,20 +67,27 @@ extension EngineIcons {
                 IconElement(text: label, x: 49, y: 61, size: 8)]
     }
 
-    /// SUB: сверху основной осциллятор (WAVE, 1.1: треугольник, пила, квадрат), снизу — вдвое медленнее (октава
-    /// вниз), расходится по фазе с FAT (1.3); основной — всегда яркий, прозрачность нижнего — по SUB (1.2, подмешивание),
-    /// верхушки срезаются по GRIT (1.4).
+    /// SUB: main pair above, independent octave-down amplitude below.
     static func subIcon(_ v: IconValues) -> [IconElement] {
-        let q = clamp(v.q)
-        let gn = pow(10, 1.2 * q), wg = Swift.min(1, q / 0.1)
-        func grit(_ x: Double) -> Double { return (1 - wg) * x + (wg * tanh(gn * x)) / tanh(gn) }
-        let gb = clamp(v.t)
-        let fat = 0.12 * clamp(v.m), sc = still * 0.16, idx = v.h * 2
-        let waves = [1, 2, 3]
-        let a = gen { u, _ in grit(morph(waves, idx, u * 2 - sc)) }
-        let b = gen { u, _ in grit(morph(waves, idx, u + fat * u - sc / 2)) }
-        return [lane(a, IconLane(y0: 20, amp: 10, alpha: 1)),
-                lane(b, IconLane(y0: 46, amp: 10, alpha: 0.15 + 0.85 * gb))]
+        let q = clamp(v.q), level = clamp(v.t), fat = clamp(v.m), idx = 4 * clamp(v.h)
+        let gain = pow(10, 1.2 * q), wet = Swift.min(1, q / 0.1), comp = 1 / tanh(gain)
+        func grit(_ x: Double) -> Double { x + wet * (comp * tanh(gain * x) - x) }
+        func main(_ k: Int, _ p: Double) -> Double {
+            if k == 2 {
+                let x = frac(p + 0.15)
+                return x < 0.3 ? 2 * x / 0.3 - 1 : 1 - 2 * (x - 0.3) / 0.7
+            }
+            return shape(k < 2 ? k : k - 1, p)
+        }
+        let lo = Int(idx), hi = min(4, lo + 1)
+        func wave(_ p: Double) -> Double { lerp(main(lo, p), main(hi, p), idx - Double(lo)) }
+        let phase = still * 0.16, detune = pow(2, Jambo.subFat * fat / 1200)
+        let a = gen { u, _ in grit(wave(2 * u - phase)) }
+        let b = gen { u, _ in grit(wave((2 * u - phase) * detune)) }
+        let sub = gen { u, _ in level * grit(shape(v.subShape == 2 ? 3 : v.subShape, u - phase / 2)) }
+        return [lane(b, IconLane(y0: 20, amp: 10 * fat, alpha: 0.65 * fat)),
+                lane(a, IconLane(y0: 20, amp: 10)),
+                lane(sub, IconLane(y0: 46, amp: 10, alpha: 0.2 + 0.8 * level))]
     }
 }
 

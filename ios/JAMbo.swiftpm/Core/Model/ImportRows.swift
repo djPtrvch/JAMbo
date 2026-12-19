@@ -14,7 +14,7 @@ extension Clip {
 }
 
 extension Project {
-    /// Инструменты в заполненных ячейках MIX и клипах, импортированных из другого проекта.
+    /// Инструменты во всех заполненных ячейках, с исходным названием для импортов.
     public func patternInstrumentLabels(rows: [Int]) -> [CellRef: String] {
         var labels: [CellRef: String] = [:]
         for (i, track) in tracks.enumerated() {
@@ -27,10 +27,8 @@ extension Project {
                     // Прежние импорты не записывали имя дорожки. Свой звук клипа всё ещё определим.
                     let engine = SynthKey.engine(own.sample).flatMap { SynthEngines.engine($0) }
                     name = engine?.full ?? files[own.sample] ?? track.name
-                } else if prevRow {
-                    name = track.name
                 } else {
-                    continue
+                    name = track.name
                 }
                 if !name.isEmpty {
                     labels[CellRef(track: i, row: row)] = name
@@ -93,6 +91,7 @@ extension Project {
             t.stopped = true
             tracks.append(t)
         }
+        let sourceName = ProjectSession.clean(name)
         for j in 0..<n {
             let r: Int = src[j]
             let k: Int = dst[j]
@@ -110,7 +109,11 @@ extension Project {
                 tracks[i].setClip(k, c)
             }
             scenes[k] = other.scenes[r]
-            if !name.trimmingCharacters(in: .whitespaces).isEmpty { scenes[k].name = Project.importedRowName(name, j, n) }
+            if !sourceName.isEmpty {
+                scenes[k].name = Project.importedRowName(sourceName, j, n)
+                if scenes[k].sourceName == nil { scenes[k].sourceName = sourceName }
+            }
+            if scenes[k].sourceBPM == nil { scenes[k].sourceBPM = other.bpm }
             rows = Swift.max(rows, k + 1)
         }
         // Имена сэмплов и их ноты — из other, если своих нет.

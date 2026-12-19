@@ -146,9 +146,9 @@ struct ProjectsPage: View {
         let current: Bool = !auto && info.id == model.session.id
         var r = SwipeRow(title: title, subtitle: ProjectsPage.date(info.updated), meta: "\(Int(info.bpm.rounded()))",
                          tint: auto ? theme.accentText : nil, current: current,
-                         height: separateName ? 64 : 48, tap: { opening = info }, rename: edit,
+                         height: separateName ? 72 : 56, tap: { opening = info }, rename: edit,
                          delete: { model.deleteProject(id: info.id) })
-        r.titleLines = separateName ? 2 : 1
+        r.titleLines = separateName ? 3 : 2
         r.key = (ProjectSession.keyName(info), keyColor(info, current: current))
         return r
     }
@@ -286,10 +286,6 @@ private struct ProjectNamePanel: View {
     let confirm: () -> Void
     @FocusState private var editing: Bool
 
-    private var nameTooLong: Bool {
-        text.trimmingCharacters(in: .whitespacesAndNewlines).count > ProjectSession.nameLimit
-    }
-
     var body: some View {
         verticalStack(spacing: 16) {
             Text(title)
@@ -313,18 +309,11 @@ private struct ProjectNamePanel: View {
                 .background(Color(uiColor: .secondarySystemFill), in: Capsule())
                 .focused($editing)
                 .submitLabel(.done)
-                .onSubmit { if !nameTooLong { confirm() } }
-            if nameTooLong {
-                Text("Use up to \(ProjectSession.nameLimit) characters.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
+                .onSubmit { confirm() }
             horizontalStack(spacing: 8) {
                 action("Cancel", run: cancel)
                     .keyboardShortcut(.cancelAction)
                 action("OK", run: confirm)
-                    .disabled(nameTooLong)
-                    .opacity(nameTooLong ? 0.45 : 1)
             }
         }
         .padding(.horizontal, 14)

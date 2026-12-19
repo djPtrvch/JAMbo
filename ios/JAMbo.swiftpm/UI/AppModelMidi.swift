@@ -373,7 +373,8 @@ extension AppModel {
         }
         ensureAudio()
         let tap = KnobTap(time: ProcessInfo.processInfo.systemUptime, shifted: knobShift)
-        if let previous = midiRun.pressTap[s], tap.pairs(with: previous) {
+        let cyclesSubShape = tap.shifted && isSubLevelKnob(s)
+        if !cyclesSubShape, let previous = midiRun.pressTap[s], tap.pairs(with: previous) {
             midiRun.pressTap[s] = nil
             if knobShift { knobShiftTap(s, undo: true) }
             if heldSteps.isEmpty && canAssign, let src = heldSource {
@@ -382,7 +383,7 @@ extension AppModel {
                 knobDoubleTap(s)
             }
         } else {
-            midiRun.pressTap[s] = tap
+            midiRun.pressTap[s] = cyclesSubShape ? nil : tap
             if knobShift && channel != .mix { armPressSave(s) }
         }
         if channel != .mix {

@@ -31,7 +31,7 @@ final class ImportRowsTests: XCTestCase {
         p.tracks[0].name = "Kick"
         var other = project("a", trigsRows: [0, 1])
         other.tracks[0].name = "Pad"
-        XCTAssertTrue(p.patternInstrumentLabels(rows: [0]).isEmpty)
+        XCTAssertEqual(p.patternInstrumentLabels(rows: [0])[CellRef(track: 0, row: 0)], "Kick")
         let (mixed, _) = p.mixed(into: other, playing: true, leaving: [])
         let prev = Params.patternSlots - 1
         XCTAssertEqual(mixed.patternInstrumentLabels(rows: [0, 1, prev]).filter { $0.key.track == 0 }, [
@@ -43,11 +43,12 @@ final class ImportRowsTests: XCTestCase {
         XCTAssertEqual(p.importRows(from: other), 2)
         XCTAssertNil(p.tracks[0].clips[1]?.src, "Одинаковый звук не дублируется в проекте")
         let restored = try JSONDecoder().decode(Project.self, from: JSONEncoder().encode(p))
-        XCTAssertEqual(restored.patternInstrumentLabels(rows: [0, 1, 2]), [
+        XCTAssertEqual(restored.patternInstrumentLabels(rows: [0, 1, 2]).filter { $0.key.track == 0 }, [
+            CellRef(track: 0, row: 0): "Kick",
             CellRef(track: 0, row: 1): "Pad",
             CellRef(track: 0, row: 2): "Pad",
         ])
-        XCTAssertEqual(restored.patternInstrumentLabels(rows: [2]), [CellRef(track: 0, row: 2): "Pad"])
+        XCTAssertEqual(restored.patternInstrumentLabels(rows: [2])[CellRef(track: 0, row: 2)], "Pad")
     }
 
     /// Строки называются именем проекта; несколько — с номером, до 12 знаков.
@@ -57,6 +58,19 @@ final class ImportRowsTests: XCTestCase {
         XCTAssertEqual(p.scenes[1].name, "Deep House S")
         XCTAssertEqual(p.scenes[2].name, "Deep House 2")
         XCTAssertEqual(Project.importedRowName("Song", 0, 1), "Song")
+    }
+
+    func testSourceNameAndTempoSurviveSceneEdits() throws {
+        var p = project("a", trigsRows: [0])
+        var source = project("b", trigsRows: [0])
+        source.bpm = 132
+        let name = "Hypnotic Transmission from the Observatory"
+        XCTAssertEqual(p.importRows(from: source, name: name), 1)
+        p.bpm = 125
+        p.setScene(1, name: "Live", repeats: 12)
+        let restored = try JSONDecoder().decode(Project.self, from: JSONEncoder().encode(p))
+        XCTAssertEqual(restored.scenes[1], SceneRow(name: "Live", repeats: 12, sourceName: name, sourceBPM: 132))
+        XCTAssertEqual(restored.bpm, 125)
     }
 
     /// Пустая первая строка не занимается; свободные строки после заполненных — заняты.

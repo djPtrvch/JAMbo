@@ -149,7 +149,8 @@ struct KnobGrid: View {
             return
         }
         let tap = KnobTap(time: ProcessInfo.processInfo.systemUptime, shifted: model.knobShift)
-        if let previous = lastTap[s], tap.pairs(with: previous) {
+        let cyclesSubShape = tap.shifted && model.isSubLevelKnob(s)
+        if !cyclesSubShape, let previous = lastTap[s], tap.pairs(with: previous) {
             lastTap[s] = nil
             // SHIFT + двойной тап снимает p-lock: синхронизацию, переключённую первым тапом, — обратно.
             if model.knobShift { model.knobShiftTap(s, undo: true) }
@@ -160,7 +161,7 @@ struct KnobGrid: View {
             }
             turn.consumed = true
         } else {
-            lastTap[s] = tap
+            lastTap[s] = cyclesSubShape ? nil : tap
             // SHIFT: короткий тап (при отпускании) — Dly Time и Speed LFO по темпу / свободно; удержание 1 с —
             // значение ручки — своё по умолчанию.
             if model.knobShift && model.channel != .mix {

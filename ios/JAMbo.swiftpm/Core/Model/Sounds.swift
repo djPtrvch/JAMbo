@@ -112,7 +112,8 @@ extension Track {
     public func preset(named name: String) -> SynthPreset? {
         guard let e = SynthKey.engine(sample) else { return nil }
         var p: [String: Double] = [:]
-        for id in SynthPreset.params where e == Jambo.analog || !AnalogMod.ids.contains(id) {
+        for id in SynthPreset.params {
+            if (id == SubShape.id && e != Jambo.sub) || (AnalogMod.ids.contains(id) && e != Jambo.analog) { continue }
             p[id] = params[id] ?? Params.byId[id]?.def ?? 0
         }
         // WTABLE (движок 19) — с таблицей дорожки, GRANULAR — с сэмплом.

@@ -54,7 +54,7 @@ final class EngineIconTests: XCTestCase {
     func testPreviewsMatchPrototype() throws {
         let all = try JSONDecoder().decode([Golden].self, from: Data(contentsOf: EngineIconTests.goldenURL))
         XCTAssertEqual(Set(all.map { $0.engine }), Set(EngineIconTests.engines))
-        for g in all {
+        for g in all where g.engine != Jambo.sub {
             let v = IconValues(h: g.v["h"]!, t: g.v["t"]!, m: g.v["m"]!, q: g.v["q"]!, d: g.v["d"]!)
             var els = visible(EngineIcons.elements(g.engine, v, hx: g.hx))
             // HAT: отрезки линий склеиваются тем же правилом, что в эталоне (mergeRuns в golden.mjs).
@@ -85,6 +85,22 @@ final class EngineIconTests: XCTestCase {
                 }
             }
         }
+    }
+
+    func testSubLanes() {
+        var v = IconValues(h: 0.52, t: 0.8, m: 0.6, q: 0.3)
+        let sine = EngineIcons.elements(Jambo.sub, v)
+        XCTAssertEqual(sine.count, 3)
+        v.subShape = 2
+        let square = EngineIcons.elements(Jambo.sub, v)
+        XCTAssertEqual(sine[0].rects, square[0].rects)
+        XCTAssertEqual(sine[1].rects, square[1].rects)
+        XCTAssertNotEqual(sine[2].rects, square[2].rects)
+        v.m = 0
+        let noFat = EngineIcons.elements(Jambo.sub, v)
+        XCTAssertEqual(noFat[0].opacity, 0)
+        XCTAssertEqual(noFat[2].rects, square[2].rects)
+        checkBounds(square, "SUB square")
     }
 
     /// Соседние прямоугольники с тем же x, касающиеся или перекрытые по y, — один (как mergeRuns в golden.mjs).

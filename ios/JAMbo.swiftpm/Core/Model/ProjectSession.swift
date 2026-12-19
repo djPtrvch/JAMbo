@@ -11,6 +11,7 @@ public struct ProjectSession: Sendable {
 
     public var id: String
     public var name: String
+    public private(set) var sourceBPM: Double
     /// Проект в том виде, в каком его записала кнопка SAVE (nil — ещё не сохраняли: новый). Оба проекта — «в
     /// коробке» (8.11, объём сборки: сессия в наблюдаемом свойстве модели копируется ссылкой, а не по полям проекта).
     var savedBox: [Project] = []
@@ -25,9 +26,10 @@ public struct ProjectSession: Sendable {
         set { autoBox = newValue.map { [$0] } ?? [] }
     }
 
-    public init(id: String, name: String, saved: Project? = nil, lastAuto: Project? = nil) {
+    public init(id: String, name: String, saved: Project? = nil, lastAuto: Project? = nil, sourceBPM: Double? = nil) {
         self.id = id
         self.name = name
+        self.sourceBPM = sourceBPM ?? saved?.bpm ?? lastAuto?.bpm ?? 120
         self.saved = saved
         self.lastAuto = lastAuto
     }
@@ -45,7 +47,7 @@ public struct ProjectSession: Sendable {
     /// Запись Autosave для текущего проекта.
     public func autosaveInfo(now: Double) -> ProjectInfo {
         return ProjectInfo(id: ProjectStore.autosaveId, name: ProjectSession.autosaveName, updated: now, projectId: id,
-                           projectName: name)
+                           projectName: name, sourceBPM: sourceBPM)
     }
 
     /// Запись проекта (SAVE).
@@ -74,8 +76,7 @@ public struct ProjectSession: Sendable {
         }
         var k = 2
         while true {
-            let suffix = " \(k)"
-            let candidate = String(last.prefix(nameLimit - suffix.count)) + suffix
+            let candidate = "\(last) \(k)"
             if !names.contains(candidate) { return candidate }
             k += 1
         }
@@ -105,7 +106,7 @@ public struct ProjectSession: Sendable {
         }
         let id: String = f.info.projectId ?? ProjectStore.newId()
         let name: String = f.info.projectName ?? nextName(store.list())
-        return ProjectSession(id: id, name: name, saved: store.load(id)?.doc, lastAuto: f.doc)
+        return ProjectSession(id: id, name: name, saved: store.load(id)?.doc, lastAuto: f.doc, sourceBPM: f.info.sourceBPM)
     }
 
     /// При запуске: Autosave (последняя работа), иначе последний открытый проект, иначе новый.
@@ -120,19 +121,16 @@ public struct ProjectSession: Sendable {
 
 // Действия меню PROJECTS (S9c). Запись — сразу на диск; список перечитывает вызывающий.
 extension ProjectSession {
-    /// Длина имени проекта (docs/ai/patterns-projects.md).
-    public static let nameLimit = 32
-
-    /// Имя из поля ввода: без пробелов по краям, в пределах nameLimit.
+    /// Trim the input without shortening the stored project name.
     public static func clean(_ name: String) -> String {
-        let t: String = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        return String(t.prefix(nameLimit))
+        return name.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// SAVE: записать в текущий проект.
     @discardableResult
     public mutating func save(_ p: Project, store: ProjectStore, now: Double) -> Bool {
         if !store.save(p, info: info(now: now)) { return false }
+        if saved == nil { sourceBPM = p.bpm }
         saved = p
         return true
     }
@@ -201,9 +199,13 @@ extension ProjectSession {
     /// EXPORT: имя файла .jambo — буквы, цифры, «-», «_» и пробел, прочее — «_».
     public static func exportFileName(_ name: String) -> String {
         var out: String = ""
+        var bytes = 0
         for ch in name {
             let ok: Bool = ch.isLetter || ch.isNumber || ch == "-" || ch == "_" || ch == " "
-            out.append(ok ? ch : "_")
+            let part = ok ? ch : "_"
+            bytes += String(part).utf8.count
+            if bytes > 240 { break }
+            out.append(part)
         }
         return (out.isEmpty ? "project" : out) + ".jambo"
     }

@@ -598,7 +598,7 @@ extension AppModel {
             previewLibrarySample(key)
         } else if n.kind == .preset, let p = n.preset, channel == .track, selectedTrack < project.tracks.count {
             var pp: [String: Double] = p.params
-            for id in AnalogMod.ids { if let v = p.value(id) { pp[id] = v } }
+            for id in AnalogMod.ids + [SubShape.id] { if let v = p.value(id) { pp[id] = v } }
             let locks = NoteLocks(pp)
             audio.core.events.push(.presetNote(track: selectedTrack, note: Params.sampleRoot, hash: SoundKey.hash(p.sound),
                                                locks: locks))

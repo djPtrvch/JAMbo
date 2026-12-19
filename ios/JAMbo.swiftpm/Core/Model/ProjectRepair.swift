@@ -12,7 +12,8 @@ extension Project {
         if version < 8 { migrateMidiIn() }
         if version < 9 { migrateFilter() }
         if version < 10 { migrateTrackFx() }
-        version = Swift.max(version, 10)
+        if version < 11 { migrateSub() }
+        version = Swift.max(version, 11)
         if !bpm.isFinite { bpm = 120 }
         bpm = Swift.min(Params.bpmMax, Swift.max(Params.bpmMin, bpm))
         scale = Project.clamp(scale, 0, Scales.all.count - 1)

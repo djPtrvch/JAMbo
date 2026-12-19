@@ -270,8 +270,8 @@ extension Project {
     }
 
     public mutating func setScene(_ k: Int, name: String, repeats: Int) {
-        scenes[k] = SceneRow(name: String(name.trimmingCharacters(in: .whitespaces).prefix(12)),
-                          repeats: Swift.max(1, Swift.min(64, repeats)))
+        scenes[k].name = String(name.trimmingCharacters(in: .whitespaces).prefix(12))
+        scenes[k].repeats = Swift.max(1, Swift.min(64, repeats))
     }
 
     public func sceneName(_ k: Int) -> String {

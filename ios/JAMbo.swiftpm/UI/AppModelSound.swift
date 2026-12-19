@@ -215,8 +215,16 @@ extension AppModel {
             let held: [String: Double] = firstHeld.flatMap { t.step($0)?.locks } ?? [:]
             v.am = AnalogMod.mode(held[AnalogMod.modId] ?? t.params[AnalogMod.modId] ?? 0)
             v.ao = (held[AnalogMod.octId] ?? t.params[AnalogMod.octId] ?? 0) >= 0.5
+        } else if engine == Jambo.sub {
+            v.subShape = subShapeValue
         }
         return v
+    }
+
+    var subShapeValue: Int {
+        let base = track.params[SubShape.id] ?? 0
+        let lock = firstHeld.flatMap { track.step($0)?.locks[SubShape.id] }
+        return SubShape.index(lock ?? (playing && firstHeld == nil ? playLock(SubShape.id) : nil) ?? base)
     }
 
     func sample(_ key: String) -> SampleData? {

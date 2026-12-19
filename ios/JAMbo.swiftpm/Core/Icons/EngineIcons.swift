@@ -16,6 +16,7 @@ public struct IconValues: Equatable, Sendable {
     /// ANALOG: режим модуляции (AnalogMod: 0 — нет, 1 SYNC, 2 FM, 3 RING, 4 AM) и октава B ниже.
     public var am: Int = 0
     public var ao: Bool = false
+    public var subShape: Int = 0
 
     public init(h: Double = 0.5, t: Double = 0.5, m: Double = 0.5, q: Double = 0.5, d: Double = 0.5, a: Bool = false) {
         self.h = h

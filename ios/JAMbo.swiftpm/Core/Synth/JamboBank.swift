@@ -85,6 +85,11 @@ final class JamboBank {
         jambo[v].setAnalog(mode: mode, oct: oct)
     }
 
+    @inline(__always)
+    func jamboSubShape(_ v: Int, _ shape: Int) {
+        jambo[v].subShape = shape
+    }
+
     /// Ручки звучащей ноты (сглаживание — в голосе).
     @inline(__always)
     func jamboSet(_ v: Int, note: Double, _ p1: Double, _ p2: Double, _ p3: Double, _ p4: Double, decay: Double) {
@@ -117,6 +122,7 @@ final class JamboBank {
     @inline(__always)
     func jamboSilent(_ v: Int) {
         jambo[v].last = 0
+        jambo[v].subRunning = false
         drums[v].last = 0
         granular[v].silence()
         if v % perTrack == 0 { texture[v / perTrack].silence() }

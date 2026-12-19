@@ -11,8 +11,8 @@ public typealias VoiceMask = UInt32
 public enum VoiceParam {
     public static let ids = ["pitch", "start", "end", "level", "attack", "decay", "filter", "reso", "pan",
                              "harm", "timbre", "morph", "reverb", "delay", "drive", "p4", "rate",
-                             AnalogMod.modId, AnalogMod.octId, Params.filterTypeId, Params.width.id]
-    public static let count = 21
+                             AnalogMod.modId, AnalogMod.octId, Params.filterTypeId, Params.width.id, SubShape.id]
+    public static let count = 22
     public static let pitch = 0
     public static let start = 1
     public static let end = 2
@@ -40,6 +40,7 @@ public enum VoiceParam {
     /// Тип фильтра (FilterType: 0 LP, 1 HP, 2 BP, 3 LADDER — только у SUB); скрытый, без LFO/ENV.
     public static let ftype = 19
     public static let width = 20
+    public static let subShape = 21
 
     /// Widen the existing stereo side before PAN while preserving the mid.
     @inline(__always)
@@ -446,7 +447,7 @@ public final class SoundSnapshot: @unchecked Sendable {
             guard t < d.trackCount, let snd = sounds[u] else { continue }
             if u >= tracks && d.alt[t] == 0 { continue }
             for (p, id) in VoiceParam.ids.enumerated() {
-                d.params[u * pc + p] = Float(snd.params[id] ?? Params.byId[id]?.def ?? 0)
+                d.params[u * pc + p] = Float(snd.params[id] ?? (id == "harm" && SynthKey.engine(snd.sample) == Jambo.sub ? 25 : Params.byId[id]?.def ?? 0))
             }
             d.scAmount[u] = Float(snd.params["sidechain"] ?? 0)
             for (k, id) in Params.modIds.enumerated() {

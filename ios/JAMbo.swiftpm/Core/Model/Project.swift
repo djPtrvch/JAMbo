@@ -409,15 +409,20 @@ public struct SceneRow: Codable, Equatable, Sendable {
     public var name: String = ""
     public var repeats: Int = 1
 
-    public init(name: String = "", repeats: Int = 1) {
+    public var sourceName: String?
+    public var sourceBPM: Double?
+
+    public init(name: String = "", repeats: Int = 1, sourceName: String? = nil, sourceBPM: Double? = nil) {
         self.name = name
         self.repeats = repeats
+        self.sourceName = sourceName
+        self.sourceBPM = sourceBPM
     }
 }
 
 /// Поля проекта с копированием при записи (Project.moreBox).
 public struct ProjectMore: Equatable, Sendable {
-    public var version: Int = 10
+    public var version: Int = 11
     public var bpm: Double = 120
     public var scale: Int = 0
     public var root: Int = 0

@@ -45,9 +45,9 @@ public enum SynthEngines {
                     options: [[], ["1", "2", "3", "4", "5", "6"], [], []], decay: true, decayMax: 1200),
         SynthEngine(id: 23, name: "PERC", full: "Percussion", knobs: ["tune", "material", "bend", "hit"],
                     options: [[], [], [], []], decay: true, decayMax: 2000),
-        // SUB (этап 4): моно-бас, OSC2 — октавой ниже; при выборе — треугольник, SUB 40 %, без FAT и GRIT.
+        // SUB: два осциллятора основной октавы и отдельный саб.
         SynthEngine(id: 24, name: "SUB", full: "Sub bass", knobs: ["wave", "sub", "fat", "grit"],
-                    options: [["Triangle", "Saw", "Square"], [], [], []], initKnobs: [100.0 / 6, 40, 0, 0]),
+                    options: [[], [], [], []], initKnobs: [25, 40, 0, 0]),
         // TEXTURE (ТЗ docs/texture-engine.md) и GRANULAR (ТЗ «Granular»): стерео; TEXTURE моно, GRANULAR
         // полифоничен; при выборе — значения по умолчанию из ТЗ.
         SynthEngine(id: 25, name: "TEXTURE", full: "Texture", knobs: ["color", "grit", "tone", "metal"],
@@ -97,6 +97,7 @@ extension Track {
         let was = sample
         sample = key
         guard let e = SynthEngines.engine(engine) else { return }
+        if engine == Jambo.sub && was != key { params[SubShape.id] = 0 }
         if e.initKnobs.count == 4 && was != key {
             for k in 0..<4 { params[SynthEngines.knobIds[k]] = e.initKnobs[k] }
         }

@@ -531,6 +531,9 @@ public final class SynthVoices: RenderJobs {
             let ao: Float = mask & bit[VoiceParam.aoct] != 0 ? locks[VoiceParam.aoct] : row[VoiceParam.aoct]
             let mode: Int = am < 0.5 ? 0 : Swift.min(4, Int(am + 0.5))
             bank.jamboAnalog(v, mode: mode, oct: ao >= 0.5)
+        } else if e == Jambo.sub {
+            let shape = mask & bit[VoiceParam.subShape] != 0 ? locks[VoiceParam.subShape] : row[VoiceParam.subShape]
+            bank.jamboSubShape(v, SubShape.index(Double(shape)))
         }
         if triggered[v] == 0 {
             bank.jamboTrigger(v, e, note: nt, q1, q2, q3, q4, decay: dec, now: Double(Int(frame0)),

@@ -122,6 +122,11 @@ extension AppModel {
         return id == "prob" || id == TrigCondition.id
     }
 
+    func isSubLevelKnob(_ slot: Int) -> Bool {
+        return channel == .track && !modMode && !fxMode && SynthKey.engine(track.sample) == Jambo.sub &&
+            Params.grid(sound: track.sample)[slot].id == "timbre"
+    }
+
     /// SHIFT + тап по ручке: Chance / Trig Condition, Dly Time и Speed LFO — по темпу или свободно, RATE — PTCH / TSTR, Filter — тип, у ANALOG — модуляция,
     /// октава B и режим (undo — второй тап двойного: отменить первый); true — тап обработан.
     @discardableResult
@@ -133,6 +138,24 @@ extension AppModel {
         }
         if !modMode && !fxMode && SynthKey.engine(track.sample) == Jambo.analog, let id = param(slot)?.id,
            analogShiftTap(id, undo: undo) {
+            return true
+        }
+        if isSubLevelKnob(slot) {
+            if !heldSteps.isEmpty {
+                let steps = heldSteps
+                usedSteps.formUnion(steps)
+                editTrack { track in
+                    let base = track.params[SubShape.id] ?? 0
+                    for index in steps {
+                        let from = track.step(index)?.locks[SubShape.id] ?? base
+                        track.setLock(index, SubShape.id, SubShape.next(from, back: undo))
+                    }
+                }
+            } else {
+                editTrack { track in
+                    track.params[SubShape.id] = SubShape.next(track.params[SubShape.id] ?? 0, back: undo)
+                }
+            }
             return true
         }
         if !modMode && !fxMode && param(slot)?.id == "filter" {

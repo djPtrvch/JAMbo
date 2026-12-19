@@ -111,3 +111,99 @@ extension Project {
         if !lost.isEmpty { notice = "SUB removed (ANALOG): " + lost.joined(separator: ", ") }
     }
 }
+
+/// SUB: WAVE is a continuous morph. The lower oscillator has its own discrete shape.
+public enum SubShape {
+    public static let id = "sub.shape"
+    public static let names = ["Sine", "Triangle", "Square"]
+    static let mainNames = ["Sine", "Triangle", "Sharktooth", "Saw", "Square"]
+
+    @inline(__always) public static func index(_ value: Double) -> Int {
+        return value < 0.5 ? 0 : (value < 1.5 ? 1 : 2)
+    }
+
+    public static func next(_ value: Double, back: Bool = false) -> Double {
+        return Double((index(value) + (back ? 2 : 1)) % 3)
+    }
+
+    static func waveLabel(_ percent: Double) -> String {
+        let x = min(4, max(0, percent / 25))
+        let name = mainNames[Int(x.rounded())]
+        return x == x.rounded() ? name : "\(name) · \(Int(percent.rounded()))%"
+    }
+}
+
+enum SubMigration {
+    static func wave(_ old: Double) -> Double {
+        return old < 100.0 / 3 ? 25 : (old < 200.0 / 3 ? 75 : 100)
+    }
+
+    static func params(_ values: inout [String: Double]) {
+        values["harm"] = wave(values["harm"] ?? 50)
+    }
+
+    static func sound(_ sound: inout TrackSound) {
+        if SynthKey.engine(sound.sample) == Jambo.sub { params(&sound.params) }
+    }
+
+    static func clip(_ clip: inout Clip, base: String) {
+        let sample = clip.src?.sample ?? base
+        if var own = clip.src {
+            sound(&own)
+            clip.src = own
+        }
+        for p in clip.pages.indices {
+            for s in clip.pages[p].indices {
+                let step = clip.pages[p][s]
+                if SynthKey.engine(step.sound ?? sample) == Jambo.sub, let v = step.locks["harm"] {
+                    clip.pages[p][s].locks["harm"] = wave(v)
+                }
+            }
+        }
+    }
+
+    static func lanes(_ lanes: inout [ArrAutoLane]) {
+        for k in lanes.indices where lanes[k].param == "harm" {
+            for i in lanes[k].points.indices {
+                lanes[k].points[i].y = wave(lanes[k].points[i].y * 100) / 100
+            }
+        }
+    }
+}
+
+extension Project {
+    /// Translate the old WAVE positions in sounds, p-locks and arrangement curves once.
+    mutating func migrateSub() {
+        for i in tracks.indices {
+            var track = tracks[i]
+            var active = track.sound
+            SubMigration.sound(&active)
+            track.sound = active
+            if var home = track.home {
+                SubMigration.sound(&home)
+                track.home = home
+            }
+            let base = track.home?.sample ?? track.sample
+            for k in track.clips.indices {
+                guard var clip = track.clips[k] else { continue }
+                SubMigration.clip(&clip, base: base)
+                track.clips[k] = clip
+            }
+            for k in track.blocks.indices {
+                let blockSound = track.blocks[k].pattern?.src?.sample ?? base
+                if var pattern = track.blocks[k].pattern {
+                    SubMigration.clip(&pattern, base: base)
+                    track.blocks[k].pattern = pattern
+                }
+                if SynthKey.engine(blockSound) == Jambo.sub { SubMigration.lanes(&track.blocks[k].autos) }
+            }
+            if SynthKey.engine(base) == Jambo.sub { SubMigration.lanes(&track.autos) }
+            if SynthKey.engine(track.sample) == Jambo.sub, let value = track.morphOrig["harm"] {
+                var original = ["harm": value]
+                SubMigration.params(&original)
+                track.morphOrig["harm"] = original["harm"]
+            }
+            tracks[i] = track
+        }
+    }
+}

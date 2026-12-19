@@ -14,17 +14,19 @@ public struct ProjectInfo: Codable, Equatable, Sendable {
     /// У Autosave — проект, из которого она сделана (SAVE сохраняет в него).
     public var projectId: String?
     public var projectName: String?
+    public var sourceBPM: Double?
     /// Темп, корневая нота и гамма — для строки списка.
     public var bpm: Double = 120
     public var root: Int = 0
     public var scale: Int = 0
 
-    public init(id: String, name: String, updated: Double, projectId: String? = nil, projectName: String? = nil) {
+    public init(id: String, name: String, updated: Double, projectId: String? = nil, projectName: String? = nil, sourceBPM: Double? = nil) {
         self.id = id
         self.name = name
         self.updated = updated
         self.projectId = projectId
         self.projectName = projectName
+        self.sourceBPM = sourceBPM
     }
 
 
@@ -35,6 +37,7 @@ public struct ProjectInfo: Codable, Equatable, Sendable {
         updated = c.value("updated", 0)
         projectId = c.optional("projectId")
         projectName = c.optional("projectName")
+        sourceBPM = c.optional("sourceBPM")
         bpm = c.value("bpm", 120)
         root = c.value("root", 0)
         scale = c.value("scale", 0)
@@ -235,6 +238,7 @@ extension ProjectInfo {
         try c.write(updated, "updated")
         try c.writeOptional(projectId, "projectId")
         try c.writeOptional(projectName, "projectName")
+        try c.writeOptional(sourceBPM, "sourceBPM")
         try c.write(bpm, "bpm")
         try c.write(root, "root")
         try c.write(scale, "scale")

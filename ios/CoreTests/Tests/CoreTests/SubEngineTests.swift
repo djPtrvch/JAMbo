@@ -1,12 +1,13 @@
 import XCTest
 @testable import Core
 
-/// S12, этап 4: SUB — моно-бас (OSC1 + OSC2 октавой ниже), проверка по свойствам.
+/// S12, этап 4: SUB — моно-бас (два основных и отдельный саб), проверка по свойствам.
 final class SubEngineTests: XCTestCase {
     private static let tables = JamboTables()
 
-    private func render(note: Double, _ k: [Double], frames: Int = 24000) -> [Float] {
+    private func render(note: Double, _ k: [Double], frames: Int = 24000, shape: Int = 0) -> [Float] {
         let v = JamboVoice(tables: SubEngineTests.tables, sampleRate: 48000)
+        v.subShape = shape
         v.trigger(engine: Jambo.sub, note: note, k[0], k[1], k[2], k[3], decay: 500, now: 0, tau: 0)
         var out = [Float](repeating: 0, count: frames)
         out.withUnsafeMutableBufferPointer { b in
@@ -26,9 +27,9 @@ final class SubEngineTests: XCTestCase {
         XCTAssertEqual(e?.decay, false)
         XCTAssertTrue(Jambo.mono(Jambo.sub))
         let g = Params.grid(sound: "mi:24")
-        XCTAssertEqual(g[0].steps, 3)
-        XCTAssertEqual(g[0].format(100.0 / 6), "Triangle")
-        XCTAssertEqual(g[0].format(90), "Square")
+        XCTAssertNil(g[0].steps)
+        XCTAssertEqual(g[0].format(25), "Triangle")
+        XCTAssertEqual(g[0].format(100), "Square")
         XCTAssertEqual([g[1].label, g[2].label, g[3].label], ["Sub", "Fat", "Grit"])
         var t = Track(index: 0)
         t.setSynth(24)
@@ -103,6 +104,78 @@ final class SubEngineTests: XCTestCase {
         XCTAssertGreaterThan(mag(on, 110), mag(off, 110) * 0.3, "основной остаётся")
     }
 
+    func testFatAddsSecondMainAndDoesNotDetuneTheSub() {
+        func magnitude(_ audio: [Float], _ frequency: Double) -> Double {
+            var real = 0.0, imag = 0.0
+            for i in audio.indices {
+                let phase = 2 * Double.pi * Double(i) / Double(audio.count)
+                let sample = Double(audio[i]) * (0.5 - 0.5 * cos(phase))
+                let angle = 2 * Double.pi * frequency * Double(i) / 48000
+                real += sample * cos(angle)
+                imag += sample * sin(angle)
+            }
+            return hypot(real, imag)
+        }
+        let low = 27.5, f0 = 55.0, detuned = f0 * pow(2, 35.0 / 1200)
+        let thin = render(note: 33, [0, 1, 0, 0], frames: 192000)
+        let fat = render(note: 33, [0, 1, 1, 0], frames: 192000)
+        XCTAssertLessThan(magnitude(thin, detuned), magnitude(thin, f0) * 0.02)
+        XCTAssertGreaterThan(magnitude(fat, detuned), magnitude(fat, f0) * 0.95)
+        XCTAssertGreaterThan(magnitude(fat, low), magnitude(fat, 0.5 * detuned) * 5)
+        XCTAssertGreaterThan(magnitude(fat, low), magnitude(fat, f0) * 0.9)
+        let off = render(note: 33, [0, 0, 1, 0], frames: 192000)
+        XCTAssertLessThan(magnitude(off, low), magnitude(off, f0) * 0.001)
+    }
+
+    func testShapeCrossfadeWhileChangingAllControls() {
+        let v = JamboVoice(tables: Self.tables, sampleRate: 48000)
+        v.trigger(engine: Jambo.sub, note: 24, 0, 1, 0, 0, decay: 500, now: 0, tau: 0)
+        var out = [Float](repeating: 0, count: 9600)
+        out.withUnsafeMutableBufferPointer { b in
+            for pos in stride(from: 0, to: b.count, by: 24) {
+                if pos == 4800 {
+                    v.subShape = 2
+                    v.set(note: 24, 1, 0.6, 0.6, 0.7, decay: 500)
+                }
+                v.render(b.baseAddress! + pos, 24, driftRatio: 1)
+            }
+        }
+        XCTAssertLessThan(abs(out[4800] - out[4799]), 0.015)
+        XCTAssertTrue(out.allSatisfy { $0.isFinite && abs($0) <= 1 })
+        let defaultSub = render(note: 45, [0, 1, 0, 0])
+        XCTAssertNotEqual(defaultSub, render(note: 45, [0, 1, 0, 0], shape: 1))
+        XCTAssertNotEqual(defaultSub, render(note: 45, [0, 1, 0, 0], shape: 2))
+    }
+
+    func testPresetAndLegacyWavePositions() throws {
+        var p = Project()
+        p.version = 10
+        p.tracks[0].setSynth(Jambo.sub)
+        p.tracks[0].params["harm"] = 50
+        p.tracks[0].pages[0][0].locks["harm"] = 90
+        p.repair()
+        XCTAssertEqual(p.tracks[0].params["harm"], 75)
+        XCTAssertEqual(p.tracks[0].pages[0][0].locks["harm"], 100)
+        p.repair()
+        XCTAssertEqual(p.tracks[0].params["harm"], 75)
+
+        let old = Data(#"{"sound":"mi:24","params":{"harm":10},"fmt":5}"#.utf8)
+        let oldPreset = try JSONDecoder().decode(SynthPreset.self, from: old)
+        XCTAssertEqual(oldPreset.value("harm"), 25)
+        XCTAssertEqual(oldPreset.value(SubShape.id), 0)
+        p.tracks[0].params[SubShape.id] = 2
+        let saved = try XCTUnwrap(p.tracks[0].preset(named: "SUB square"))
+        let loaded = try JSONDecoder().decode(SynthPreset.self, from: JSONEncoder().encode(saved))
+        XCTAssertEqual(loaded.value(SubShape.id), 2)
+        let packed = NoteLocks(loaded.params)
+        XCTAssertNotEqual(packed.mask & (1 << VoiceParam.subShape), 0)
+        XCTAssertEqual(packed.vals.21, 2)
+        XCTAssertEqual(MemoryLayout.size(ofValue: packed.vals), VoiceParam.count * MemoryLayout<Float>.stride)
+        var t = Track(index: 1)
+        t.applyItem(FolderItem(preset: loaded))
+        XCTAssertEqual(t.params[SubShape.id], 2)
+    }
+
     /// GRIT: 0 — прозрачно (пик как без насыщения), 100 % — больше гармоник при том же пике.
     func testGrit() {
         let clean = render(note: 45, [0.1, 0, 0, 0])
@@ -114,7 +187,7 @@ final class SubEngineTests: XCTestCase {
 
     /// Алиасинг: пила C6 (только OSC1) — посторонние составляющие ниже −60 dBc.
     func testAliasing() {
-        let x = render(note: 84, [0.5, 0, 0, 0], frames: 4800 + 16384)
+        let x = render(note: 84, [0.75, 0, 0, 0], frames: 4800 + 16384)
         let db = SynthKnobsTests.nonHarmonicDbc(Array(x[4800..<(4800 + 16384)]), f0: 440 * pow(2, 15 / 12.0))
         print(String(format: "SUB saw C6 aliasing: %.1f dBc", db))
         XCTAssertLessThan(db, -60)

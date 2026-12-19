@@ -83,18 +83,22 @@ struct SwipeRow: View {
             }
             Spacer(minLength: 0)
             if let m = meta, offset > -1 {
-                if let k = key {
-                    (Text(m + " · ").foregroundStyle(fg.opacity(0.65)) + Text(k.0).foregroundStyle(k.1))
-                        .font(.system(size: 12)).lineLimit(1)
-                } else {
-                    Text(m).font(.system(size: 12)).lineLimit(1).opacity(0.65)
-                }
+                metadata(m).fixedSize(horizontal: true, vertical: false)
             }
         }
         .foregroundStyle(fg)
         .padding(.horizontal, 12)
         .tile(current ? theme.accent : theme.panel, radius: 8, alignment: .leading)
         .rectangularHitArea()
+    }
+
+    @ViewBuilder private func metadata(_ m: String) -> some View {
+        if let k = key {
+            (Text(m + " · ").foregroundStyle(fg.opacity(0.65)) + Text(k.0).foregroundStyle(k.1))
+                .font(.system(size: 12)).lineLimit(1)
+        } else {
+            Text(m).font(.system(size: 12)).lineLimit(1).opacity(0.65)
+        }
     }
 
     /// Значки справа — списком (EXPORT, RENAME, DELETE или RESTORE): один вид на все.

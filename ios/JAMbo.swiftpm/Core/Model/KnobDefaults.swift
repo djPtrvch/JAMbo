@@ -13,6 +13,7 @@ public struct KnobDefaults: Codable, Equatable, Sendable {
     public var eqMaster: [EqBand?]? = nil
     /// 2 — Filter на всём ходу и тип фильтра (9.11); nil — прежняя двухполярная ручка (переводится при чтении).
     public var filterV: Int? = 2
+    public var subWaveV: Int? = 1
 
     public init() {}
 
@@ -110,6 +111,11 @@ public struct KnobDefaults: Codable, Equatable, Sendable {
             k.migrateFilter()
             k.filterV = 2
         }
+        if k.subWaveV == nil {
+            let key = KnobDefaults.key(soundScope(SynthKey.key(Jambo.sub)), "harm")
+            if let wave = k.values[key] { k.values[key] = SubMigration.wave(wave) }
+            k.subWaveV = 1
+        }
         return k
     }
 
@@ -131,6 +137,7 @@ extension KnobDefaults {
         eqTrack = try c.readOptional([EqBand?].self, "eqTrack")
         eqMaster = try c.readOptional([EqBand?].self, "eqMaster")
         filterV = try c.readOptional(Int.self, "filterV")
+        subWaveV = c.optional("subWaveV")
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -139,5 +146,6 @@ extension KnobDefaults {
         try c.writeOptional(eqTrack, "eqTrack")
         try c.writeOptional(eqMaster, "eqMaster")
         try c.writeOptional(filterV, "filterV")
+        try c.writeOptional(subWaveV, "subWaveV")
     }
 }

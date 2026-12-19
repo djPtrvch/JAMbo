@@ -307,6 +307,13 @@ public enum Params {
                 return ParamDef(id: p.id, label: label, kind: .stepped, min: p.min, max: p.max, def: p.def,
                                 steps: o.count) { v in o[stepIndex(v / 100, o.count)] }
             }
+            if e.id == Jambo.sub {
+                let def = e.initKnobs[k]
+                if k == 0 {
+                    return ParamDef(id: p.id, label: label, min: p.min, max: p.max, def: def, format: SubShape.waveLabel)
+                }
+                return smooth(p.id, label, p.min, p.max, def, Fmt.pct)
+            }
             // Свой формат: PITCH у KICK — Гц, RATIO у FM — ×2.00, DETUNE у WTABLE — центы.
             if k == 0 && e.id == Jambo.drum {
                 return ParamDef(id: p.id, label: label, min: p.min, max: p.max, def: p.def) { v in

@@ -130,7 +130,7 @@ final class ProjectFileTests: XCTestCase {
             "arp", "keyOctave"], except: ["editBlock"])
         check(Clip(), ["pages", "length", "playFrom", "playTo", "scale", "root", "fx", "src", "rate", "importedInstrument"])
         check(Step(), ["on", "len", "notes", "lens", "vels", "locks", "sound", "soundLocks"])
-        check(SceneRow(), ["name", "repeats"])
+        check(SceneRow(), ["name", "repeats", "sourceName", "sourceBPM"])
         check(ModAssign(lfo: 1, amount: 0), ["lfo", "amount", "track"])
         check(Eq(), ["on", "bands"])
         check(EqBand(type: 0, freq: 100, gain: 0, q: 1), ["on", "type", "freq", "gain", "q", "slope", "ms", "dyn", "thr", "range"])
@@ -245,15 +245,21 @@ final class ProjectActionsTests: XCTestCase {
         let first = s.id
         p.bpm = 122
         XCTAssertTrue(s.unsaved(p))
-        let longName = "Hasta La Vista Mercury (Live)"
+        let longName = "Hasta La Vista Mercury (Live from the Observatory — December)"
         XCTAssertTrue(s.saveAs(p, name: "  \(longName)  ", replace: nil, store: store, now: 6))
         XCTAssertNotEqual(s.id, first)
         XCTAssertEqual(s.name, longName)
         XCTAssertEqual(store.load(s.id)?.info.name, longName)
-        XCTAssertEqual(ProjectSession.clean(String(repeating: "Ж", count: 40)), String(repeating: "Ж", count: 32))
+        let renamed = String(repeating: "Ж", count: 180)
+        s.rename(renamed, store: store)
+        XCTAssertEqual(store.load(s.id)?.info.name, renamed)
+        XCTAssertLessThan(ProjectSession.exportFileName(renamed).utf8.count, 255)
         XCTAssertFalse(s.unsaved(p))
         XCTAssertEqual(store.load(first)?.doc.bpm, 111)
         XCTAssertEqual(store.load(s.id)?.doc.bpm, 122)
+        p.bpm = 149
+        let auto = ProjectFile(info: s.autosaveInfo(now: 7), doc: p)
+        XCTAssertEqual(ProjectSession.open(auto, store: store).sourceBPM, 122)
         XCTAssertEqual(ProjectSession.nextName(store.list()), "Project 2")
     }
 

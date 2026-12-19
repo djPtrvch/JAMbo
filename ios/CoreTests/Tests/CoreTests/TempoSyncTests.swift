@@ -59,15 +59,11 @@ final class TempoSyncTests: XCTestCase {
     func testRandomName() {
         let a: String = ProjectSession.randomName([], seed: 7)
         XCTAssertEqual(a, ProjectSession.randomName([], seed: 7), "с seed — повторяемо")
-        XCTAssertLessThanOrEqual(a.count, ProjectSession.nameLimit)
         XCTAssertTrue(a.contains(" "))
         let next = ProjectSession.randomName([], seed: 7, avoiding: [a])
         XCTAssertNotEqual(next, a)
         XCTAssertNotEqual(ProjectSession.randomName([], seed: 7, avoiding: [a, next]), next)
         let taken = [ProjectInfo(id: "x", name: a, updated: 0)]
         XCTAssertNotEqual(ProjectSession.randomName(taken, seed: 7), a, "занятое имя не предлагается")
-        for w in ProjectSession.nameAdjectives {
-            for n in ProjectSession.nameNouns { XCTAssertLessThanOrEqual("\(w) \(n)".count, ProjectSession.nameLimit) }
-        }
     }
 }

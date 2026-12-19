@@ -17,7 +17,7 @@ public enum Jambo {
     /// SUB (этап 4): моно-бас.
     static let sub = 24
     static let subOut = 0.58
-    /// FAT: расстройка OSC2 до 35 центов.
+    /// FAT: расстройка второго осциллятора основной октавы до 35 центов.
     static let subFat = 35.0
 
     /// TEXTURE и GRANULAR (ТЗ «Texture и Granular», «Granular»): стерео-выход; TEXTURE моно (слот 0), GRANULAR

@@ -16,16 +16,17 @@ extension AppModel {
             refreshProjects()
             return
         }
+        let previous = session
         session = ProjectSession.open(f, store: store)
         UserDefaults.standard.set(session.id, forKey: AppModel.currentKey)
-        startMix(f.doc)
+        startMix(f.doc, previous: previous)
         projectChanged()
         refreshProjects()
     }
 
     /// Начать переход к next (и во время игры, и без неё). CROSSFADER OFF — общие настройки сразу нового проекта, но
     /// при игре модули мастера и EQ мастера — старого, пока игра идёт (globalsHold, решение пользователя).
-    func startMix(_ next: Project) {
+    func startMix(_ next: Project, previous: ProjectSession) {
         // Аранжировщик (S15): переход MIX — все дорожки в сетку паттернов.
         audio.core.events.push(.leaveArrange)
         arrPlay = false
@@ -33,8 +34,10 @@ extension AppModel {
         let leaving: [Bool] = (0..<Params.maxTracks).map { live.queued[$0] == Launcher.stop }
         let top: Int = gridWindow.top
         // CROSSFADER OFF: клипы PREV звучат с громкостью своих старых дорожек (решение пользователя).
-        let made: (Project, MixTransition) = project.mixed(into: next, playing: playing, leaving: leaving,
+        var made: (Project, MixTransition) = project.mixed(into: next, playing: playing, leaving: leaving,
                                                            clipVolumes: !settings.mixCrossfader)
+        made.0.scenes[last].sourceName = previous.name
+        made.0.scenes[last].sourceBPM = previous.sourceBPM
         var tr = made.1
         if !settings.mixCrossfader { tr.pos = 1 }
         // Откуда клипы опускаются (строка окна сетки; ниже окна — с нижней строки).

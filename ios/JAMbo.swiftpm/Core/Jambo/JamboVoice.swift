@@ -49,6 +49,37 @@ import Foundation
     return (a < 0.5 ? 1 : -1) + jBlep(a, dt) - jBlep(a < 0.5 ? a + 0.5 : a - 0.5, dt)
 }
 
+/// Cubic PolyBLAMP rounds a slope change at the corners of a triangle.
+@_transparent private func subBlamp(_ phase: Double, _ dt: Double) -> Double {
+    let distance = Swift.min(phase, 1 - phase)
+    if distance >= dt { return 0 }
+    let x = 1 - distance / dt
+    return dt * x * x * x / 6
+}
+
+@_transparent private func subTriangle(_ phase: Double, _ dt: Double, _ rise: Double) -> Double {
+    let shifted = phase + rise * 0.5
+    let x = shifted >= 1 ? shifted - 1 : shifted
+    let a = 2 / rise, b = 2 / (1 - rise)
+    let corner = x < rise ? x + (1 - rise) : x - rise
+    let raw = x < rise ? a * x - 1 : 1 - b * (x - rise)
+    return raw + (a + b) * (subBlamp(x, dt) - subBlamp(corner, dt))
+}
+
+@_transparent private func subShapeAt(_ sine: UnsafePointer<Double>, _ shape: Int, _ phase: Double, _ dt: Double) -> Double {
+    if shape == 1 { return subTriangle(phase, dt, 0.5) }
+    if shape == 2 { return subTriangle(phase, dt, 0.3) }
+    return jShapeAt(sine, shape == 0 ? 0 : shape - 1, phase, dt, 0)
+}
+
+@_transparent private func subMorph(_ sine: UnsafePointer<Double>, _ shape: Int, _ blend: Double,
+                                  _ phase: Double, _ dt: Double) -> Double {
+    let a = subShapeAt(sine, shape, phase, dt)
+    if blend <= 0 { return a }
+    let b = subShapeAt(sine, shape + 1, phase, dt)
+    return a + (b - a) * blend
+}
+
 /// Полуполосный фильтр децимации (63 отвода, S14b): x — центр окна, k — hbHK (пары центр ∓ (2j + 1)), kc — центр;
 /// без цикла (в отладочной сборке счётчик и индексы цикла дороже самих умножений).
 @_transparent private func jHalf(_ x: UnsafeMutablePointer<Double>, _ k: UnsafeMutablePointer<Double>, _ kc: Double) -> Double {
@@ -106,7 +137,11 @@ final class JamboVoice {
     var mCur = 0, mPrev = 0, mMix = 1.0
     var aOct = false
     var o3 = 0.0, pB = 0.0, sAfter = 0.0
-    // SUB: фильтр постоянной составляющей после GRIT.
+    // SUB: independent sub phase, shape crossfade and output DC blocker.
+    var subShape = 0
+    var subRunning = false
+    private var subPhase = 0.0, subTriMix = 0.0, subSquareMix = 0.0
+    private var subWaveFrom = 0.0, subLevelFrom = 0.0, subGritFrom = 0.0
     private var hx = 0.0, hy = 0.0
     // FM
     private var pc = 0.0, pm = 0.0, m1 = 0.0, m2 = 0.0
@@ -161,17 +196,18 @@ final class JamboVoice {
     /// Нота в кадре now (абсолютный кадр), tau — время дорожки с дрейфом на этот кадр.
     func trigger(engine e: Int, note n: Double, _ q1: Double, _ q2: Double, _ q3: Double, _ q4: Double, decay: Double,
                  now: Double, tau: Double) {
-        // KICK и SUB монофоничны: новый удар (нота) в тот же слот, хвост прошлого гаснет за ~2 мс.
-        dc = (e == Jambo.drum && engine == Jambo.drum) || (e == Jambo.sub && engine == Jambo.sub) ? last : 0
-        // SUB на звучащей ноте: фазы генераторов продолжаются (сброс на каждой ноте давал щелчок — проверено на стенде).
-        let subGoesOn: Bool = e == Jambo.sub && engine == Jambo.sub && last != 0
+        dc = e == Jambo.drum && engine == Jambo.drum ? last : 0
+        let subGoesOn = e == Jambo.sub && engine == Jambo.sub && subRunning
+        subRunning = e == Jambo.sub
         engine = e
         set(note: n, q1, q2, q3, q4, decay: decay)
         // Новая нота — ручки сразу на своих местах (сглаживание — только для смены на лету).
-        s1 = t1
-        s2 = t2
-        s3 = t3
-        s4 = t4
+        if !subGoesOn {
+            s1 = t1
+            s2 = t2
+            s3 = t3
+            s4 = t4
+        }
         sd = td
         t = 0
         p1 = 0
@@ -200,16 +236,12 @@ final class JamboVoice {
         bCur = Jambo.waveIndex(t2)
         bPrev = bCur
         bMix = 1
-        // SUB после тишины: фазы обоих осцилляторов — там, где волна проходит ноль (треугольник — 0, пила — середина
-        // периода), иначе нота начиналась бы с пика (щелчок); на звучащей ноте — продолжаются.
         if e == Jambo.sub && !subGoesOn {
-            wCur = Swift.min(2, Int(t1 * 3)) + 1
-            let p0: Double = wCur == 2 ? 0.5 : 0
-            a1 = p0
-            a2 = p0
-            tri1 = 0
-            tri2 = 0
-            wPrev = wCur
+            a1 = 0
+            a2 = 0
+            subPhase = 0
+            subTriMix = subShape == 1 ? 1 : 0
+            subSquareMix = subShape == 2 ? 1 : 0
             hx = 0
             hy = 0
         }
@@ -221,13 +253,8 @@ final class JamboVoice {
         wr = rand()
         wl2 = rand()
         wr2 = rand()
-        fade = 0
-        // SUB на звучащей ноте: волна непрерывна — без плавного входа и без хвоста прошлой ноты (вместе они дают горб
-        // громкости на стыке).
-        if subGoesOn {
-            fade = Jambo.fadeIn
-            dc = 0
-        }
+        // Preserve both the waveform and an in-progress fade on a legato retrigger.
+        if !subGoesOn { fade = 0 }
     }
 
     /// Кусок n кадров (n ≤ 24) в out; driftRatio — множитель дрейфа дорожки (ANALOG).
@@ -242,6 +269,11 @@ final class JamboVoice {
         s4 = v4 + (t4 - v4) * k
         sd = vd + (td - vd) * k
         let e: Int = engine
+        if e == Jambo.sub {
+            subWaveFrom = v1
+            subLevelFrom = v2
+            subGritFrom = v4
+        }
         if e == Jambo.drum {
             drum(out, n)
         } else if e == Jambo.analog {
@@ -324,54 +356,52 @@ final class JamboVoice {
 
     // MARK: — ANALOG — JamboAnalog.swift (analog: без модуляции и с ней).
 
-    // MARK: — SUB: OSC1 (нота) и OSC2 (октавой ниже, FAT), одна форма; GRIT (tanh), ×2 и полуполосный фильтр.
+    // MARK: — SUB: two mains and a fixed octave-down oscillator through the shared GRIT stage.
 
     @inline(__always) private func subBass(_ out: UnsafeMutablePointer<Float>, _ n: Int) {
         let sr2 = sr * 2
         let sine = UnsafePointer(tables.sineD)
         let f0 = 440 * pow(2, (note - 69) / 12)
         let dt1 = Swift.min(0.45, f0 / sr2)
-        let dt2 = Swift.min(0.45, 0.5 * f0 * pow(2, Jambo.subFat * s3 / 1200) / sr2)
-        // WAVE — ступенчатая: Triangle, Saw, Square (формы ANALOG 1–3); смена — кроссфейд за 5 мс.
-        let idx = Swift.min(2, Int(t1 * 3)) + 1
-        if idx != wCur {
-            wPrev = wCur
-            wCur = idx
-            wMix = 0
-        }
-        let cur = wCur, prev = wPrev
-        let gC = Double(tables.shapeGain[cur]), gP = Double(tables.shapeGain[prev])
-        let xfStep = 1 / (Jambo.analogWaveXf * sr2)
-        var mix = wMix
-        // SUB: OSC2 подмешивается к OSC1 (0 — только основной, 100 % — оба поровну), нормировка на сумму (пик не растёт).
-        let w1 = 1 / (1 + s2), w2 = s2 / (1 + s2)
-        // GRIT: tanh с усилением 0 → +24 дБ, нормировка на tanh(усиления) — пик прежний; у нуля — прозрачно.
-        let gg = pow(10, 1.2 * s4)
-        let wg = Swift.min(1, s4 / 0.1)
-        let tg = tanh(gg)
+        let dt2 = Swift.min(0.45, dt1 * pow(2, Jambo.subFat * s3 / 1200))
+        let dtSub = dt1 * 0.5
+        let step = 1 / Double(Swift.max(1, 2 * n))
+        var wave = Swift.max(0, Swift.min(4, 4 * subWaveFrom))
+        let dw = (Swift.max(0, Swift.min(4, 4 * s1)) - wave) * step
+        var sub = subLevelFrom, fat = s3From, grit = subGritFrom
+        let ds = (s2 - sub) * step, df = (s3 - fat) * step
+        let dg = (s4 - grit) * step
+        // Same GRIT drive and compensation as before. Interpolate coefficients over the block.
+        var gain = pow(10, 1.2 * grit), comp = 1 / tanh(gain)
+        let gainEnd = pow(10, 1.2 * s4)
+        let gainStep = (gainEnd - gain) * step
+        let compStep = (1 / tanh(gainEnd) - comp) * step
+        let shapeK = 1 - exp(-1 / (Jambo.smooth * sr2))
+        let wantTri: Double = subShape == 1 ? 1 : 0
+        let wantSquare: Double = subShape == 2 ? 1 : 0
         let rHp = 1 - 2 * Double.pi * 3 / sr2
-        let leak = 1 - 20 / sr2
-        let dDc = exp(-1 / (0.002 * sr))
-        var o1 = a1, o2 = a2, tr1 = tri1, tr2 = tri2, hp = hbPos, x0 = hx, y0 = hy, d = dc, fd = fade
-        let fadeN = Jambo.fadeIn
-        let buf = hb, len = Jambo.hbLen
-        let hk = tables.hbHK, kC = tables.hbCK, mid = Jambo.hbLen / 2
-        let outG = Jambo.subOut
+        var o1 = a1, o2 = a2, os = subPhase, tri = subTriMix, square = subSquareMix
+        var hp = hbPos, x0 = hx, y0 = hy, fd = fade
+        let buf = hb, len = Jambo.hbLen, mid = Jambo.hbLen / 2
+        let hk = tables.hbHK, kC = tables.hbCK
         var i = 0
         while i < n {
             var j = 0
             while j < 2 {
-                let b1 = o1 < 0.75 ? o1 + 0.25 : o1 - 0.75, b2 = o2 < 0.75 ? o2 + 0.25 : o2 - 0.75
-                tr1 = tr1 * leak + 4 * dt1 * ((b1 < 0.5 ? 1 : -1) + jBlep(b1, dt1) - jBlep(b1 < 0.5 ? b1 + 0.5 : b1 - 0.5, dt1))
-                tr2 = tr2 * leak + 4 * dt2 * ((b2 < 0.5 ? 1 : -1) + jBlep(b2, dt2) - jBlep(b2 < 0.5 ? b2 + 0.5 : b2 - 0.5, dt2))
-                var x = gC * (w1 * jShapeAt(sine, cur, o1, dt1, tr1) + w2 * jShapeAt(sine, cur, o2, dt2, tr2))
-                if mix < 1 {
-                    mix = Swift.min(1, mix + xfStep)
-                    let old = gP * (w1 * jShapeAt(sine, prev, o1, dt1, tr1) + w2 * jShapeAt(sine, prev, o2, dt2, tr2))
-                    x = old + (x - old) * mix
+                let shape = Int(wave)
+                let blend = wave - Double(shape)
+                var x = subMorph(sine, shape, blend, o1, dt1)
+                if fat > 0 { x += fat * subMorph(sine, shape, blend, o2, dt2) }
+                if sub > 0 {
+                    let sinMix = 1 - tri - square
+                    var lower = sinMix > 1e-6 ? sinMix * jSin(sine, os) : 0
+                    if tri > 1e-6 { lower += tri * subTriangle(os, dtSub, 0.5) }
+                    if square > 1e-6 { lower += square * jShapeAt(sine, 3, os, dtSub, 0) }
+                    x += sub * lower
                 }
-                if wg > 0 { x = (1 - wg) * x + wg * tanh(gg * x) / tg }
-                // Постоянная составляющая — ФВЧ 3 Гц.
+                x /= 1 + fat + sub
+                let wet = Swift.min(1, grit * 10)
+                if wet > 0 { x += wet * (tanh(gain * x) * comp - x) }
                 let y = x - x0 + rHp * y0
                 x0 = x
                 y0 = y
@@ -383,32 +413,38 @@ final class JamboVoice {
                 if o1 >= 1 { o1 -= 1 }
                 o2 += dt2
                 if o2 >= 1 { o2 -= 1 }
+                os += dtSub
+                if os >= 1 { os -= 1 }
+                wave += dw
+                sub += ds
+                fat += df
+                grit += dg
+                gain += gainStep
+                comp += compStep
+                tri += (wantTri - tri) * shapeK
+                square += (wantSquare - square) * shapeK
                 j += 1
             }
-            let acc: Double = jHalf(buf + hp + mid, hk, kC)
-            // Вход ноты — за fadeIn кадров; хвост прошлой ноты (d) гаснет за ~2 мс.
-            var g = outG
-            if fd < fadeN {
+            let acc = jHalf(buf + hp + mid, hk, kC)
+            var g = Jambo.subOut
+            if fd < Jambo.fadeIn {
                 fd += 1
-                g *= Double(fd) / Double(fadeN)
+                g *= Double(fd) / Double(Jambo.fadeIn)
             }
-            let o = g * acc + d
+            let o = g * acc
             out[i] = Float(o)
             last = o
-            d *= dDc
             i += 1
         }
-        wMix = mix
         a1 = o1
         a2 = o2
-        tri1 = jFlush(tr1)
-        tri2 = jFlush(tr2)
+        subPhase = os
+        subTriMix = tri
+        subSquareMix = square
         hbPos = hp
         hx = x0
         hy = jFlush(y0)
-        dc = jFlush(d)
         fade = fd
-        t += Double(n)
     }
 
     // MARK: — FM: несущая (ratio 1) и модулятор (RATIO) с обратной связью, ×2 передискретизация.

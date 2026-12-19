@@ -161,7 +161,7 @@ struct ClipThumb: View {
     }
 }
 
-/// Ячейка строки (колонка над MIX): имя и повторы (×n; у играющей — проход n/N или ∞ при LOOP ROW), полоса хода.
+/// Ячейка строки (колонка над MIX): источник и BPM слева, номер и повторы справа, полоса хода снизу.
 /// Строка, выделенная рамкой, — белый контур (в светлой теме — чёрный).
 struct SceneCellView: View {
     let model: AppModel
@@ -174,14 +174,39 @@ struct SceneCellView: View {
         let playing: Bool = model.playing && model.live.sceneRow == row
         let reps: Int = p.scenes[row].repeats
         let pass: (n: Int, frac: CGFloat) = passInfo()
-        let badge: String = playing ? (p.rowLoop ? "∞" : "\(min(pass.n + 1, reps))/\(reps)") : "×\(reps)"
+        let count = "×\(reps)"
+        let passLabel = playing ? (p.rowLoop ? "∞" : "\(min(pass.n + 1, reps))/\(reps)") : count
+        let scene = p.scenes[row]
+        let legacyImport = scene.sourceName == nil && !scene.name.isEmpty &&
+            p.tracks.contains { $0.clips[row]?.importedInstrument != nil }
+        let name = scene.sourceName ?? (legacyImport ? scene.name : model.session.name)
+        let bpm = scene.sourceBPM ?? (legacyImport ? nil : model.session.sourceBPM)
+        let bpmText = bpm.flatMap { $0.isFinite ? String(format: "%.0f", $0) : nil } ?? "—"
+        let number = p.prevRow && row == AppModel.prevRow ? "PREV" : "\(row + 1)"
+        let figureFont = Font.system(size: 10).monospacedDigit()
         return layerStack(alignment: .bottomLeading) {
-            verticalStack(spacing: 2) {
-                Text(p.sceneName(row)).font(.system(size: 12, weight: .semibold)).lineLimit(1)
-                    .foregroundStyle(filled ? theme.text : theme.off)
-                Text(badge).font(.system(size: 10)).monospacedDigit().foregroundStyle(theme.dim)
+            HStack(alignment: .top, spacing: 3) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(name).font(.system(size: 11, weight: .semibold)).lineLimit(2)
+                        .truncationMode(.tail).foregroundStyle(filled ? theme.text : theme.dim)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Text(bpmText).font(figureFont).foregroundStyle(theme.text)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text(number)
+                    Spacer(minLength: 0)
+                    Text(count)
+                }
+                .font(figureFont).foregroundStyle(theme.dim)
+                .fixedSize(horizontal: true, vertical: false)
             }
-            .flexibleFrame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 4)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(name), \(bpmText) BPM, \(p.sceneName(row)), \(passLabel)")
             if playing { ProgressBar(fraction: pass.frac) }
         }
         .framed(filled ? theme.panel2 : theme.panel, line: selected ? theme.text : Color.clear, radius: 6)

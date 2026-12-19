@@ -186,12 +186,16 @@ extension SceneRow {
         let c = try decoder.container(keyedBy: CaseKey.self)
         name = c.value("name", "")
         repeats = c.value("repeats", 1)
+        sourceName = c.optional("sourceName")
+        sourceBPM = c.optional("sourceBPM")
     }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CaseKey.self)
         try c.write(name, "name")
         try c.write(repeats, "repeats")
+        try c.writeOptional(sourceName, "sourceName")
+        try c.writeOptional(sourceBPM, "sourceBPM")
     }
 }
 

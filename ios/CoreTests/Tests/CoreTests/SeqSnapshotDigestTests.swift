@@ -80,7 +80,8 @@ final class SeqSnapshotDigestTests: XCTestCase {
     // ANALOG (8.11): VoiceParam.amod, aoct — 19 значений на шаг, список id для случайных p-lock длиннее.
     // Тип фильтра (9.11): VoiceParam.ftype — 20 значений на шаг.
     // WIDTH: 21-е значение p-lock голоса, прежние индексы сохранены.
-    static let expected: UInt64 = 774521969233148928
+    // SUB: 22-е значение p-lock голоса для формы саба.
+    static let expected: UInt64 = 4123476117117701047
 }
 
 extension SystemRandomNumberGenerator {

@@ -5,7 +5,7 @@ import Foundation
 // (копии).
 
 /// Пресет синта: имя, движок, ручки; fmt — версия формата (2 — первая; 3 — S12, ручки 1.4 своих движков; 4 — ручки
-/// GRANULAR по ТЗ «Granular»; 5 — Filter на всём ходу и тип фильтра, 9.11).
+/// GRANULAR; 5 — Filter на всём ходу и тип фильтра; 6 — новая шкала WAVE и форма саба у SUB).
 public struct SynthPreset: Codable, Equatable, Sendable {
     public var name: String
     public var sound: String
@@ -20,7 +20,7 @@ public struct SynthPreset: Codable, Equatable, Sendable {
     public var mods: [String: Double]?
     public var assigns: [String: ModAssign]?
 
-    public init(name: String, sound: String, params: [String: Double], fmt: Int? = 5, table: String? = nil,
+    public init(name: String, sound: String, params: [String: Double], fmt: Int? = 6, table: String? = nil,
                 grain: String? = nil) {
         self.name = name
         self.sound = sound
@@ -33,7 +33,7 @@ public struct SynthPreset: Codable, Equatable, Sendable {
     /// Ручки звука, которые хранит пресет , тип фильтра (нет — LP); у ANALOG — ещё режим
     /// модуляции и октава B (AnalogMod; нет в пресете — выключены).
     public static let params: [String] = ["harm", "timbre", "morph", "p4", "level", "attack", "decay", "filter", "reso",
-                                          Params.filterTypeId, AnalogMod.modId, AnalogMod.octId]
+                                          Params.filterTypeId, AnalogMod.modId, AnalogMod.octId, SubShape.id]
 
     /// Значение ручки id пресета: скрытые значения ANALOG, которых в пресете нет (старый пресет), — 0 (выключены);
     /// у других движков их нет (nil).
@@ -42,6 +42,7 @@ public struct SynthPreset: Codable, Equatable, Sendable {
         // Тип фильтра: нет в пресете с ручкой Filter — LP.
         if id == Params.filterTypeId && params["filter"] != nil { return Double(FilterType.lp) }
         if AnalogMod.ids.contains(id) && SynthKey.engine(sound) == Jambo.analog { return 0 }
+        if id == SubShape.id && SynthKey.engine(sound) == Jambo.sub { return 0 }
         return nil
     }
 
@@ -66,6 +67,12 @@ public struct SynthPreset: Codable, Equatable, Sendable {
         if (fmt ?? 1) < 5 {
             FilterMigration.preset(&params)
             fmt = 5
+        }
+        if (fmt ?? 1) < 6 {
+            if SynthKey.engine(sound) == Jambo.sub {
+                SubMigration.params(&params)
+            }
+            fmt = 6
         }
         table = c.optional("table")
         grain = c.optional("grain")
