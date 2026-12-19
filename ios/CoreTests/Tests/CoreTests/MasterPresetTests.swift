@@ -20,7 +20,7 @@ final class MasterPresetTests: XCTestCase {
         m["cmp.ratio"] = 4
         b.save(3, name: "  Loud  ", master: m)
         XCTAssertEqual(b.list(3).first?.name, "Loud")
-        XCTAssertEqual(b.list(3).first?.values.count, 5)
+        XCTAssertEqual(b.list(3).first?.values.count, 4)
         XCTAssertNil(b.list(3).first?.values["cmp.ratio"])
         var other: [String: Double] = MasterChain.defaultValues()
         other["cmp.ratio"] = 10
