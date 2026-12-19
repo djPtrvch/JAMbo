@@ -44,6 +44,8 @@ extension AppModel {
     /// Значение 0–127 маппинга; nil — слать нечего (нет параметра, нет перехода MIX).
     private func midiFeedbackValue(_ m: MidiMapping) -> Int? {
         switch m.target {
+        case .eq(let target):
+            return eqMidiNorm(target).map { m.feedbackValue($0) }
         case .knob(let s):
             guard let n = midiKnobNorm(s, m) else { return nil }
             return m.feedbackValue(n)

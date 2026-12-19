@@ -28,6 +28,7 @@ public struct MidiSource: Codable, Equatable, Hashable, Sendable {
 
 /// Цель: ручка сетки 4×4 (позиция 0–15, ряд за рядом), нажатие ручки (S13b, решение пользователя) или кнопка по имени.
 public enum MidiTarget: Codable, Equatable, Hashable, Sendable {
+    case eq(EqMidiTarget)
     case knob(Int)
     case press(Int)
     case button(String)
@@ -36,6 +37,7 @@ public enum MidiTarget: Codable, Equatable, Hashable, Sendable {
     public init(from decoder: Decoder) throws {
         let (name, p) = try CaseCoding.decode(decoder)
         switch name {
+        case "eq": self = .eq(try p.decode(EqMidiTarget.self, forKey: CaseKey.payload))
         case "knob": self = .knob(try p.decode(Int.self, forKey: CaseKey.payload))
         case "press": self = .press(try p.decode(Int.self, forKey: CaseKey.payload))
         case "button": self = .button(try p.decode(String.self, forKey: CaseKey.payload))
@@ -45,6 +47,10 @@ public enum MidiTarget: Codable, Equatable, Hashable, Sendable {
 
     public func encode(to encoder: Encoder) throws {
         switch self {
+        case .eq(let t):
+            var c = encoder.container(keyedBy: CaseKey.self)
+            var p = c.nestedContainer(keyedBy: CaseKey.self, forKey: CaseKey("eq"))
+            try p.encode(t, forKey: CaseKey.payload)
         case .knob(let s): try CaseCoding.encode(encoder, "knob", int: s)
         case .press(let s): try CaseCoding.encode(encoder, "press", int: s)
         case .button(let n): try CaseCoding.encode(encoder, "button", string: n)
@@ -54,6 +60,7 @@ public enum MidiTarget: Codable, Equatable, Hashable, Sendable {
     /// KNOB строка.место (группа.ручка, как в описании сетки; 8.11 — группы в строках, прежде в столбцах); у нажатия — KNOB 2.1 PRESS.
     public var label: String {
         switch self {
+        case .eq(let t): return t.label
         case .knob(let s): return MidiTarget.knobName(s)
         case .press(let s): return MidiTarget.knobName(s) + " PRESS"
         case .button(let n): return n
@@ -74,9 +81,15 @@ public enum MidiTarget: Codable, Equatable, Hashable, Sendable {
         return n.hasPrefix("CLIP ") || n.hasPrefix("ROW ") || n.hasPrefix("GRID ")
     }
 
+    public var eq: EqMidiTarget? {
+        if case .eq(let t) = self { return t }
+        return nil
+    }
+
     /// Ключ для словарей и хранения состояния toggle.
     public var key: String {
         switch self {
+        case .eq(let t): return t.label
         case .knob(let s): return "knob:\(s)"
         case .press(let s): return "press:\(s)"
         case .button(let n): return "btn:" + n
@@ -124,6 +137,7 @@ public enum MidiCond: String, Codable, Sendable {
     case global
     case page
     case clip
+    case eq
 }
 
 /// Страница сетки ручек условия Current page.
@@ -276,11 +290,15 @@ public struct MidiMapping: Codable, Equatable, Sendable {
         port = c.value("port", .standard)
         press = c.value("press", .reset)
         place = c.optional("place")
+        if target.eq != nil { cond = .eq }
         if target.isClip && cond == .page { cond = .clip }
     }
 
     /// Ключ условия: global, clip или page:<страница>.
-    public var condKey: String { return cond == .page ? "page:" + page.rawValue : cond.rawValue }
+    public var condKey: String {
+        if let t = target.eq { return t.scope == nil ? "eq" : "eq:band" }
+        return cond == .page ? "page:" + page.rawValue : cond.rawValue
+    }
 
     /// Маппинг относится к цели в этом контексте: у глобальной ручки — только на своём месте.
     public func fits(_ ctx: MidiContext) -> Bool {
@@ -300,6 +318,7 @@ public struct MidiMapping: Codable, Equatable, Sendable {
     /// Маппинги делят источник: то же устройство, тот же источник, то же условие и пересекающиеся входы.
     public func clashes(_ o: MidiMapping) -> Bool {
         guard src == o.src && condKey == o.condKey else { return false }
+        if let a = target.eq, let b = o.target.eq, a.scope != b.scope { return false }
         if usesAllInputs || o.usesAllInputs { return usesAllInputs && o.usesAllInputs }
         guard dev == o.dev else { return false }
         if let a = input, let b = o.input { return a == b }
@@ -423,5 +442,87 @@ extension MidiMapping {
         try c.write(port, "port")
         try c.write(press, "press")
         try c.writeOptional(place, "place")
+    }
+}
+
+/// An EQ mapping follows either one numbered band or the selected band of any project EQ.
+public struct EqMidiScope: Codable, Equatable, Hashable, Sendable {
+    public let channel: Int
+    public let band: Int
+
+    public init(channel: Int, band: Int) {
+        self.channel = channel
+        self.band = band
+    }
+}
+
+public struct EqMidiTarget: Codable, Equatable, Hashable, Sendable {
+    public let param: EqMidiParam
+    public let scope: EqMidiScope?
+
+    public init(_ param: EqMidiParam, scope: EqMidiScope? = nil) {
+        self.param = param
+        self.scope = scope
+    }
+
+    var label: String {
+        guard let scope = scope else { return "EQ \(param.rawValue) · ALL" }
+        let channel = scope.channel == EqSpec.masterChannel ? "MST" : "T\(scope.channel + 1)"
+        return "EQ \(param.rawValue) · \(channel) / \(scope.band + 1)"
+    }
+
+    func active(in ctx: MidiContext) -> Bool {
+        guard let current = ctx.eqScope else { return false }
+        return scope == nil || scope == current
+    }
+}
+
+/// Normalized EQ MIDI values. Frequency and Q use the same logarithmic axes as the editor.
+public enum EqMidiParam: String, Codable, Hashable, Sendable {
+    case type = "TYPE", freq = "FREQ", gain = "GAIN", q = "Q", ms = "M/S", dyn = "DYN"
+    case threshold = "THRESHOLD", range = "RANGE"
+
+    private func choices(_ tracks: Int) -> Int? {
+        switch self {
+        case .type: return EqSpec.typeOrder.count
+        case .ms: return EqSpec.msModes.count
+        case .dyn: return tracks + 2
+        default: return nil
+        }
+    }
+
+    public func norm(_ band: EqBand, tracks: Int) -> Double? {
+        switch self {
+        case .type: return Double(EqSpec.typeOrder.firstIndex(of: band.type) ?? 0) / Double(EqSpec.typeOrder.count - 1)
+        case .freq: return log(band.freq / EqSpec.freqMin) / log(EqSpec.freqMax / EqSpec.freqMin)
+        case .gain: return EqSpec.hasGain(band.type) ? (band.gain + EqSpec.gainMax) / (2 * EqSpec.gainMax) : nil
+        case .q: return log(band.q / EqSpec.qMin) / log(EqSpec.qMax / EqSpec.qMin)
+        case .ms: return Double(band.ms) / Double(EqSpec.msModes.count - 1)
+        case .dyn: return EqSpec.hasGain(band.type) ? Double(band.dyn + 1) / Double(tracks + 1) : nil
+        case .threshold: return EqSpec.hasGain(band.type) ? (band.thr - EqSpec.dynThrMin) / -EqSpec.dynThrMin : nil
+        case .range: return EqSpec.hasGain(band.type) ? (band.range + EqSpec.dynRangeMax) / (2 * EqSpec.dynRangeMax) : nil
+        }
+    }
+
+    public func norm(_ input: MidiInput, mapping: MidiMapping, current: Double, tracks: Int) -> Double {
+        if case .step(let delta) = input, let n = choices(tracks) {
+            return mapping.clamp(current + (delta * 128).rounded() / Double(n - 1))
+        }
+        return input.knobValue(mapping, cur: current)
+    }
+
+    public func set(_ value: Double, eq: inout Eq, band: Int, tracks: Int) {
+        let u = min(1, max(0, value))
+        let stop = choices(tracks).map { Int((u * Double($0 - 1)).rounded()) } ?? 0
+        switch self {
+        case .type: eq.setType(band, EqSpec.typeOrder[stop])
+        case .freq: eq.setBand(band, freq: EqSpec.freqMin * pow(EqSpec.freqMax / EqSpec.freqMin, u))
+        case .gain: eq.setBand(band, gain: (2 * u - 1) * EqSpec.gainMax)
+        case .q: eq.setBand(band, q: EqSpec.qMin * pow(EqSpec.qMax / EqSpec.qMin, u))
+        case .ms: eq.setMs(band, stop)
+        case .dyn: eq.setDyn(band, stop - 1)
+        case .threshold: eq.setDynParams(band, thr: EqSpec.dynThrMin * (1 - u))
+        case .range: eq.setDynParams(band, range: (2 * u - 1) * EqSpec.dynRangeMax)
+        }
     }
 }

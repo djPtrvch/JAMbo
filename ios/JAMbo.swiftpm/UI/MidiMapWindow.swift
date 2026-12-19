@@ -129,12 +129,19 @@ struct MidiMapMain: View {
         if continuous && m.control == .rel { r.append(line("Encoder", MidiMapOptions.encName(m.enc), .encoder)) }
         if showsRange { r.append(line("Range", "\(pct(m.min)) – \(pct(m.max)) %", .range)) }
         if case .press = m.target { r.append(actionLine) }
-        r.append(line("Condition", MidiMapOptions.condName(m), .cond))
+        if m.target.eq != nil {
+            r.append(AnyView(MidiMapLine(label: "Condition", value: MidiMapOptions.condName(m))))
+        } else {
+            r.append(line("Condition", MidiMapOptions.condName(m), .cond))
+        }
         r.append(AnyView(Divider().overlay(theme.line).padding(.vertical, 6)))
         let defaultPort = m.usesAllInputs ? "All Devices" : "Device"
         r.append(line("Input port", model.midiPortName(m.input, inputs: true, none: defaultPort), .port))
         r.append(line("Feedback port", feedbackName, .feedback))
         if allPages { r.append(AnyView(applyAll)) }
+        if m.target.eq?.scope != nil && model.mapMapped {
+            r.append(AnyView(applyButton("Apply to all EQ") { model.mapApplyAllEq() }))
+        }
         if let group = model.mapNumberedGroup {
             let first = m.src.num - group.index + 1
             r.append(AnyView(applyButton(group.prefix == "STEP " ? "Apply to all steps" : "Apply to all tracks") {

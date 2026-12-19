@@ -59,6 +59,47 @@ extension AppModel {
 
     var selectedBand: EqBand? { return eqTarget.band(eqBand) }
 
+    var eqMidiScope: EqMidiScope? {
+        guard eqView, !phonesShown, selectedBand != nil else { return nil }
+        return EqMidiScope(channel: eqChannel, band: eqBand)
+    }
+
+    func eqMidiTarget(_ param: EqMidiParam) -> MidiTarget? {
+        guard let scope = eqMidiScope else { return nil }
+        let local = MidiTarget.eq(EqMidiTarget(param, scope: scope))
+        if midiMapping(local) != nil { return local }
+        let shared = MidiTarget.eq(EqMidiTarget(param))
+        return midiMapping(shared) == nil ? local : shared
+    }
+
+    func eqMidiNorm(_ target: EqMidiTarget) -> Double? {
+        guard let scope = eqMidiScope, target.scope == nil || target.scope == scope,
+              let band = selectedBand else { return nil }
+        return target.param.norm(band, tracks: project.tracks.count)
+    }
+
+    func midiEq(_ target: EqMidiTarget, mapping: MidiMapping, input: MidiInput) {
+        guard let scope = eqMidiScope, let current = eqMidiNorm(target) else { return }
+        let tracks = project.tracks.count
+        let next = target.param.norm(input, mapping: mapping, current: current, tracks: tracks)
+        if case .value = input, target.scope == nil {
+            let key = mapping.src
+            let saved = midiRun.eqPickup[key]
+            var pickup = MidiPickup()
+            if let saved, saved.scope == scope && saved.target == mapping.target { pickup = saved.pickup }
+            let tolerance = abs(mapping.max - mapping.min) * 2 / 127
+            let accepted = pickup.accept(next, target: mapping.clamp(current), tolerance: tolerance)
+            midiRun.eqPickup[key] = (scope, mapping.target, pickup)
+            guard accepted else { return }
+        }
+        var updated = eqTarget
+        target.param.set(next, eq: &updated, band: scope.band, tracks: tracks)
+        guard updated != eqTarget else { return }
+        midiGesture("eq \(scope.channel) \(scope.band) \(mapping.target.label) \(mapping.src)")
+        eqEdit { $0 = updated }
+        if eqListenBand >= 0 { syncEqListen() }
+    }
+
     /// Кнопка EQ: центр экрана — EQ или обратно (PATTERNS и редактор сэмпла закрываются).
     func toggleEqView() {
         // Из аранжировщика со строкой REF: A/B держится, пока открыт EQ; закрыли — назад в аранжировщик.

@@ -47,7 +47,7 @@ public enum SynthEngines {
                     options: [[], [], [], []], decay: true, decayMax: 2000),
         // SUB: два осциллятора основной октавы и отдельный саб.
         SynthEngine(id: 24, name: "SUB", full: "Sub bass", knobs: ["wave", "sub", "fat", "grit"],
-                    options: [[], [], [], []], initKnobs: [25, 40, 0, 0]),
+                    options: [[], [], [], []], initKnobs: [100.0 / 3, 40, 0, 0]),
         // TEXTURE (ТЗ docs/texture-engine.md) и GRANULAR (ТЗ «Granular»): стерео; TEXTURE моно, GRANULAR
         // полифоничен; при выборе — значения по умолчанию из ТЗ.
         SynthEngine(id: 25, name: "TEXTURE", full: "Texture", knobs: ["color", "grit", "tone", "metal"],

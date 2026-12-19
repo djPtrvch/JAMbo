@@ -123,6 +123,10 @@ final class LockKindTests: XCTestCase {
     func testKinds() {
         var s = Step()
         XCTAssertFalse(Track.manualLockKinds(s).other || Track.manualLockKinds(s).col4)
+        s.locks[TrigCondition.id] = 1
+        XCTAssertTrue(Track.manualLockKinds(s).col4)
+        XCTAssertFalse(Track.manualLockKinds(s).other)
+        s.locks[TrigCondition.id] = nil
         s.locks["prob"] = 50
         XCTAssertTrue(Track.manualLockKinds(s).col4)
         XCTAssertFalse(Track.manualLockKinds(s).other)

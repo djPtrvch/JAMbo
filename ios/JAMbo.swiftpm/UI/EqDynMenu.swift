@@ -100,11 +100,11 @@ struct EqDynMenu: View {
             EqField(label: "THRESHOLD", value: String(format: "%.1f dB", thr), enabled: b != nil, pxPerUnit: 3,
                     get: { ((model.selectedBand?.thr ?? EqSpec.dynThrDef) * 2).rounded() },
                     set: { v in model.setEqDynParams(k, thr: v / 2) },
-                    double: { model.eqInputAsk = .thr }, model: model)
+                    double: { model.eqInputAsk = .thr }, model: model, midiParam: .threshold)
             EqField(label: "RANGE", value: EqFormat.gain(range), enabled: b != nil, pxPerUnit: 3,
                     get: { ((model.selectedBand?.range ?? EqSpec.dynRangeDef) * 2).rounded() },
                     set: { v in model.setEqDynParams(k, range: v / 2) },
-                    double: { model.eqInputAsk = .range }, model: model)
+                    double: { model.eqInputAsk = .range }, model: model, midiParam: .range)
         }
     }
 }

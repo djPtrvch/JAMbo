@@ -17,6 +17,7 @@ extension AppModel {
     func setMidi(_ change: (inout MidiSettings) -> Void) {
         updateSettings { s in change(&s.midi) }
         midiRun.toggles.reset()
+        midiRun.eqPickup.removeAll()
     }
 
     /// Бутерброд → SYNC (S13e).
@@ -32,7 +33,7 @@ extension AppModel {
         case .mix: page = .mix
         case .track: page = modMode ? .mod : (fxMode ? .fx : .track)
         }
-        return MidiContext(clipOpen: patternView, page: page, track: selectedTrack)
+        return MidiContext(clipOpen: patternView, page: page, track: selectedTrack, eqScope: eqMidiScope)
     }
 
     func midiMessage(_ msg: MidiMessage, source: Int32, at: Double = 0) {
@@ -232,12 +233,13 @@ extension AppModel {
         midiRun.feedbackHold.removeAll()
         midiRun.assignmentPickup.removeAll()
         midiRun.widthPickup.removeAll()
+        midiRun.eqPickup.removeAll()
     }
 
     /// Цель с непрерывным значением: ручка или регулятор темпа.
     func midiContinuous(_ t: MidiTarget) -> Bool {
         switch t {
-        case .knob: return true
+        case .knob, .eq: return true
         case .press: return false
         case .button(let n): return MidiButtons.continuous.contains(n)
         }
@@ -246,6 +248,8 @@ extension AppModel {
     private func applyMapping(_ m: MidiMapping, isCc: Bool, value: Int, press: Bool) {
         guard let input = midiRun.toggles.input(m, isCc: isCc, value: value, press: press) else { return }
         switch m.target {
+        case .eq(let target):
+            midiEq(target, mapping: m, input: input)
         case .knob(let s):
             midiKnob(s, m, input)
         case .press(let s):
@@ -269,7 +273,7 @@ extension AppModel {
 
     /// Поворот энкодера — одна запись в UNDO, пока он крутится (пауза 0,3 с завершает жест); другой энкодер —
     /// новая запись (решение пользователя: UNDO по одному параметру, не все сразу).
-    private func midiGesture(_ key: String) {
+    func midiGesture(_ key: String) {
         if let g = midiRun.gesture {
             g.cancel()
             if midiRun.gestureKey != key {

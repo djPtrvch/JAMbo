@@ -422,7 +422,7 @@ public struct SceneRow: Codable, Equatable, Sendable {
 
 /// Поля проекта с копированием при записи (Project.moreBox).
 public struct ProjectMore: Equatable, Sendable {
-    public var version: Int = 11
+    public var version: Int = 12
     public var bpm: Double = 120
     public var scale: Int = 0
     public var root: Int = 0

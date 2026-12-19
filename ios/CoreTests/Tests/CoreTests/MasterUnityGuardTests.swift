@@ -1,7 +1,7 @@
 import XCTest
 @testable import Core
 
-/// UNITY клиппера и лимитера и GUARD лимитера (16.11).
+/// UNITY клиппера и лимитера и совместимость старых проектов.
 final class MasterUnityGuardTests: XCTestCase {
     private let sr: Double = 48000
     private let n: Int = 256
@@ -56,48 +56,14 @@ final class MasterUnityGuardTests: XCTestCase {
         XCTAssertEqual(byp.heard, byp.meter)
     }
 
-    /// GUARD 3 dB: синус 0 dBFS при INPUT +12 (GR ~13 dB) — вход убавляется, GR приходит к пределу; затем тихо
-    /// (−24 dBFS) — снижение возвращается к нулю. OFF — вход не трогается.
-    func testLimiterGuard() {
-        let lim = MasterLimiter(sampleRate: sr), off = MasterLimiter(sampleRate: sr)
-        let l = UnsafeMutablePointer<Float>.allocate(capacity: n), r = UnsafeMutablePointer<Float>.allocate(capacity: n)
-        defer { l.deallocate(); r.deallocate() }
-        let perSec: Int = Int(sr) / n
-        var grSum: Double = 0, grN: Int = 0
-        for k in 0..<(25 * perSec) {
-            fill(l, r, k, 1)
-            lim.process(inL: l, inR: r, outL: l, outR: r, frames: n, gain: 12, ceiling: -1, lookahead: 3, rel: 150,
-                        auto: true, bypass: 0, guardDb: 3)
-            fill(l, r, k, 1)
-            off.process(inL: l, inR: r, outL: l, outR: r, frames: n, gain: 12, ceiling: -1, lookahead: 3, rel: 150,
-                        auto: true, bypass: 0)
-            if k > 20 * perSec {
-                grSum += lim.frameGr
-                grN += 1
-            }
-        }
-        XCTAssertEqual(off.guardCut, 0)
-        XCTAssertGreaterThan(off.frameGr, 12)
-        XCTAssertGreaterThan(lim.guardCut, 8)
-        XCTAssertLessThanOrEqual(lim.guardCut, 12)
-        XCTAssertEqual(grSum / Double(grN), 3, accuracy: 1.5)
-        for k in 0..<(60 * perSec) {
-            fill(l, r, k, 0.063)
-            lim.process(inL: l, inR: r, outL: l, outR: r, frames: n, gain: 12, ceiling: -1, lookahead: 3, rel: 150,
-                        auto: true, bypass: 0, guardDb: 3)
-        }
-        XCTAssertEqual(lim.guardCut, 0)
-    }
-
-    /// GUARD в проекте: по умолчанию OFF; переход MIX между OFF и пределом — на середине.
-    func testGuardParam() throws {
-        let p = try XCTUnwrap(Params.byId["lim.guard"])
-        XCTAssertEqual(p.format(0), "OFF")
-        XCTAssertEqual(p.format(4), "4.0 dB")
-        XCTAssertEqual(p.fromNorm(0.02), 0)
-        XCTAssertEqual(MasterChain.defaultValues()["lim.guard"], 0)
-        let m = MixTransition.blendMaster(["lim.guard": 0], ["lim.guard": 4], 0.4)
-        XCTAssertEqual(m["lim.guard"], 0)
-        XCTAssertTrue(MasterPresetBook.ids(MasterScope.lim).contains("lim.guard"))
+    func testOldGuardValueIsDiscarded() {
+        var project = Project()
+        project.master["lim.guard"] = 3
+        project.master["lim.input"] = 12
+        project.repair()
+        XCTAssertNil(project.master["lim.guard"])
+        XCTAssertEqual(project.master["lim.input"], 12)
+        XCTAssertNil(Params.byId["lim.guard"])
+        XCTAssertNil(MixTransition.blendMaster(["lim.guard": 3], [:], 0.4)["lim.guard"])
     }
 }

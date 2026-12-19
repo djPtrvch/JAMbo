@@ -79,6 +79,17 @@ extension AppModel {
         midiLearn.pinned = "page:" + page.rawValue
     }
 
+    func mapApplyAllEq() {
+        guard mapMapped, let mapping = mapCurrent else { return }
+        var applied: MidiTarget?
+        setMidi { applied = $0.applyToAllEq(mapping) }
+        if let target = applied {
+            midiLearn.mapTarget = target
+            midiLearn.target = target
+            midiLearn.pinned = "eq"
+        }
+    }
+
     func mapApplyNumbered() {
         guard let m = mapCurrent, let group = mapNumberedGroup else { return }
         setMidi { s in

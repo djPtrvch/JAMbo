@@ -108,6 +108,9 @@ public struct MasterPresetBook: Codable, Equatable, Sendable {
             return MasterPresetBook()
         }
         while b.lists.count < 4 { b.lists.append([]) }
+        for k in b.lists[MasterScope.lim].indices {
+            b.lists[MasterScope.lim][k].values["lim.guard"] = nil
+        }
         return b
     }
 

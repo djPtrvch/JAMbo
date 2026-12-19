@@ -186,6 +186,12 @@ struct EqBar: View {
         let slots: [EqSlot] = EqBar.slots(width: width, barX: barX, top: model.topFrames, phones: model.phonesShown)
         return layerStack(alignment: .topLeading) {
             name.fixedFrame(width: EqBar.nameWidth, height: model.barH)
+            if !model.phonesShown {
+                Rectangle().fill(theme.line)
+                    .fixedFrame(width: 1, height: max(0, model.barH - 16))
+                    .offset(x: slots[4].x - Layout.gap / 2, y: 8)
+                    .allowsHitTesting(false)
+            }
             ForEach(0..<EqBar.columns, id: \.self) { i in
                 item(i).fixedFrame(width: slots[i].w, height: itemHeight(i)).offset(x: slots[i].x)
             }
@@ -346,7 +352,7 @@ struct EqBar: View {
                        tap: { f in
                            model.eqMenu = EqMenuState(band: k, anchor: CGPoint(x: f.midX, y: f.maxY), bounds: plotFrame)
                        },
-                       model: model)
+                       model: model, midiParam: .type)
     }
 
     /// Три поля с числовым вводом используют одну цепочку действий и один тип EqField.
@@ -356,18 +362,22 @@ struct EqBar: View {
         let value: String
         let enabled: Bool
         let px: CGFloat
+        let midiParam: EqMidiParam
         switch field {
         case .freq:
+            midiParam = .freq
             label = "FREQ"
             value = b.map { EqFormat.hz($0.freq) } ?? "—"
             enabled = b != nil
             px = 2
         case .gain:
+            midiParam = .gain
             label = "GAIN"
             enabled = b.map { EqSpec.hasGain($0.type) } ?? false
             value = enabled ? EqFormat.gain(b?.gain ?? 0) : "—"
             px = 1
         default:
+            midiParam = .q
             label = "Q"
             value = b.map { String(format: "%.2f", $0.q) } ?? "—"
             enabled = b != nil
@@ -389,7 +399,7 @@ struct EqBar: View {
                            default: model.setEqBand(k, q: EqBar.qOf(v))
                            }
                        },
-                       double: { input(field) }, moveTol: field == .freq ? 14 : 10, model: model)
+                       double: { input(field) }, moveTol: field == .freq ? 14 : 10, model: model, midiParam: midiParam)
     }
 
     /// M/S: палец вниз — следующий режим (30 px на режим), тап — меню STEREO / MID / SIDE.
@@ -402,7 +412,7 @@ struct EqBar: View {
                            model.setEqMs(k, ((i % 3) + 3) % 3)
                        },
                        tap: { f in model.eqMsMenu = f },
-                       model: model)
+                       model: model, midiParam: .ms)
     }
 
     /// DYN: только тап — меню источника с THRESHOLD и RANGE; у cut и notch — «—».
@@ -412,7 +422,7 @@ struct EqBar: View {
                        tap: { f in
                            model.eqDynShift = .zero
                            model.eqDynMenu = f
-                       }, model: model)
+                       }, model: model, midiParam: .dyn)
     }
 }
 
@@ -430,6 +440,7 @@ struct EqField: View {
     var double: (() -> Void)? = nil
     var moveTol: CGFloat = 10
     let model: AppModel
+    var midiParam: EqMidiParam? = nil
     @State private var start: Double? = nil
     @State private var moved: Bool = false
     @State private var lastTap: Date = .distantPast
@@ -445,7 +456,17 @@ struct EqField: View {
         .tile(start != nil ? theme.panel2 : theme.panel, alignment: .leading)
         .rectangularHitArea()
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("root")) } action: { frame = $0 }
-        .gesture(drag, including: enabled ? .all : .none)
+        .gesture(drag, including: enabled && !(model.midiLearn.on && midiParam != nil && model.eqMidiScope != nil) ? .all : .none)
+        .overlay {
+            if enabled, model.midiLearn.on, let param = midiParam, let target = model.eqMidiTarget(param) {
+                MidiMark(model: model, targets: [target])
+                    .rectangularHitArea()
+                    .onTapGesture { model.learnTap(target) }
+                    .onLongPressGesture(minimumDuration: 0.4) {
+                        if param == .dyn { tap?(frame) }
+                    }
+            }
+        }
     }
 
     private var drag: some Gesture {

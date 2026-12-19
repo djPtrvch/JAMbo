@@ -447,7 +447,7 @@ public final class SoundSnapshot: @unchecked Sendable {
             guard t < d.trackCount, let snd = sounds[u] else { continue }
             if u >= tracks && d.alt[t] == 0 { continue }
             for (p, id) in VoiceParam.ids.enumerated() {
-                d.params[u * pc + p] = Float(snd.params[id] ?? (id == "harm" && SynthKey.engine(snd.sample) == Jambo.sub ? 25 : Params.byId[id]?.def ?? 0))
+                d.params[u * pc + p] = Float(snd.params[id] ?? (id == "harm" && SynthKey.engine(snd.sample) == Jambo.sub ? 100.0 / 3 : Params.byId[id]?.def ?? 0))
             }
             d.scAmount[u] = Float(snd.params["sidechain"] ?? 0)
             for (k, id) in Params.modIds.enumerated() {

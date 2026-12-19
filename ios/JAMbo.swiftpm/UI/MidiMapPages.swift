@@ -211,6 +211,7 @@ struct MidiMapOptions: View {
         case .global: return "Global"
         case .page: return "Current page"
         case .clip: return "Clip launcher"
+        case .eq: return m.target.eq?.scope == nil ? "All EQ" : "Selected EQ band"
         }
     }
 

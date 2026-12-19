@@ -116,7 +116,7 @@ extension Project {
 public enum SubShape {
     public static let id = "sub.shape"
     public static let names = ["Sine", "Triangle", "Square"]
-    static let mainNames = ["Sine", "Triangle", "Sharktooth", "Saw", "Square"]
+    static let mainNames = ["Sine", "Triangle", "Saw", "Square"]
 
     @inline(__always) public static func index(_ value: Double) -> Int {
         return value < 0.5 ? 0 : (value < 1.5 ? 1 : 2)
@@ -127,9 +127,13 @@ public enum SubShape {
     }
 
     static func waveLabel(_ percent: Double) -> String {
-        let x = min(4, max(0, percent / 25))
+        let x = min(3, max(0, percent * 3 / 100))
         let name = mainNames[Int(x.rounded())]
-        return x == x.rounded() ? name : "\(name) · \(Int(percent.rounded()))%"
+        return "\(name)\n\(Int(percent.rounded()))%"
+    }
+
+    public static func levelLabel(_ percent: Double, shape: Int) -> String {
+        return "\(names[index(Double(shape))])\n\(Int(percent.rounded()))%"
     }
 }
 
@@ -138,70 +142,95 @@ enum SubMigration {
         return old < 100.0 / 3 ? 25 : (old < 200.0 / 3 ? 75 : 100)
     }
 
-    static func params(_ values: inout [String: Double]) {
-        values["harm"] = wave(values["harm"] ?? 50)
+    // Closest in-phase Triangle/Saw blend to the former Sharktooth (least-squares over one cycle).
+    private static let anchors = [0.0, 100.0 / 3, (1 + 11.0 / 35) * 100 / 3, 200.0 / 3, 100]
+
+    static func compactWave(_ old: Double) -> Double {
+        let x = min(4, max(0, old / 25))
+        let i = min(3, Int(x))
+        return anchors[i] + (anchors[i + 1] - anchors[i]) * (x - Double(i))
     }
 
-    static func sound(_ sound: inout TrackSound) {
-        if SynthKey.engine(sound.sample) == Jambo.sub { params(&sound.params) }
+    static func value(_ old: Double, stepped: Bool) -> Double {
+        return compactWave(stepped ? wave(old) : old)
     }
 
-    static func clip(_ clip: inout Clip, base: String) {
+    static func params(_ values: inout [String: Double], stepped: Bool) {
+        values["harm"] = value(values["harm"] ?? 50, stepped: stepped)
+    }
+
+    static func sound(_ sound: inout TrackSound, stepped: Bool) {
+        if SynthKey.engine(sound.sample) == Jambo.sub { params(&sound.params, stepped: stepped) }
+    }
+
+    static func clip(_ clip: inout Clip, base: String, stepped: Bool) {
         let sample = clip.src?.sample ?? base
         if var own = clip.src {
-            sound(&own)
+            sound(&own, stepped: stepped)
             clip.src = own
         }
         for p in clip.pages.indices {
             for s in clip.pages[p].indices {
                 let step = clip.pages[p][s]
                 if SynthKey.engine(step.sound ?? sample) == Jambo.sub, let v = step.locks["harm"] {
-                    clip.pages[p][s].locks["harm"] = wave(v)
+                    clip.pages[p][s].locks["harm"] = value(v, stepped: stepped)
                 }
             }
         }
     }
 
-    static func lanes(_ lanes: inout [ArrAutoLane]) {
+    static func lanes(_ lanes: inout [ArrAutoLane], stepped: Bool) {
         for k in lanes.indices where lanes[k].param == "harm" {
-            for i in lanes[k].points.indices {
-                lanes[k].points[i].y = wave(lanes[k].points[i].y * 100) / 100
+            let old = lanes[k].points
+            var points: [ArrAutoPoint] = []
+            var spare = max(0, ArrAutoLane.maxPoints - old.count)
+            for i in old.indices {
+                let b = old[i]
+                if !stepped && i > 0 && spare > 0 {
+                    let a = old[i - 1]
+                    let cuts = a.y < b.y ? [0.25, 0.5, 0.75] : [0.75, 0.5, 0.25]
+                    for cut in cuts where spare > 0 && b.x > a.x && cut > min(a.y, b.y) && cut < max(a.y, b.y) {
+                        let x = a.x + (b.x - a.x) * (cut - a.y) / (b.y - a.y)
+                        points.append(ArrAutoPoint(x: x, y: compactWave(cut * 100) / 100))
+                        spare -= 1
+                    }
+                }
+                points.append(ArrAutoPoint(x: b.x, y: value(b.y * 100, stepped: stepped) / 100))
             }
+            lanes[k].points = points
         }
     }
 }
 
 extension Project {
     /// Translate the old WAVE positions in sounds, p-locks and arrangement curves once.
-    mutating func migrateSub() {
+    mutating func migrateSub(stepped: Bool) {
         for i in tracks.indices {
             var track = tracks[i]
             var active = track.sound
-            SubMigration.sound(&active)
+            SubMigration.sound(&active, stepped: stepped)
             track.sound = active
             if var home = track.home {
-                SubMigration.sound(&home)
+                SubMigration.sound(&home, stepped: stepped)
                 track.home = home
             }
             let base = track.home?.sample ?? track.sample
             for k in track.clips.indices {
                 guard var clip = track.clips[k] else { continue }
-                SubMigration.clip(&clip, base: base)
+                SubMigration.clip(&clip, base: base, stepped: stepped)
                 track.clips[k] = clip
             }
             for k in track.blocks.indices {
                 let blockSound = track.blocks[k].pattern?.src?.sample ?? base
                 if var pattern = track.blocks[k].pattern {
-                    SubMigration.clip(&pattern, base: base)
+                    SubMigration.clip(&pattern, base: base, stepped: stepped)
                     track.blocks[k].pattern = pattern
                 }
-                if SynthKey.engine(blockSound) == Jambo.sub { SubMigration.lanes(&track.blocks[k].autos) }
+                if SynthKey.engine(blockSound) == Jambo.sub { SubMigration.lanes(&track.blocks[k].autos, stepped: stepped) }
             }
-            if SynthKey.engine(base) == Jambo.sub { SubMigration.lanes(&track.autos) }
+            if SynthKey.engine(base) == Jambo.sub { SubMigration.lanes(&track.autos, stepped: stepped) }
             if SynthKey.engine(track.sample) == Jambo.sub, let value = track.morphOrig["harm"] {
-                var original = ["harm": value]
-                SubMigration.params(&original)
-                track.morphOrig["harm"] = original["harm"]
+                track.morphOrig["harm"] = SubMigration.value(value, stepped: stepped)
             }
             tracks[i] = track
         }

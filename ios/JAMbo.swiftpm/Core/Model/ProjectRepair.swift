@@ -12,14 +12,15 @@ extension Project {
         if version < 8 { migrateMidiIn() }
         if version < 9 { migrateFilter() }
         if version < 10 { migrateTrackFx() }
-        if version < 11 { migrateSub() }
-        version = Swift.max(version, 11)
+        if version < 12 { migrateSub(stepped: version < 11) }
+        version = Swift.max(version, 12)
         if !bpm.isFinite { bpm = 120 }
         bpm = Swift.min(Params.bpmMax, Swift.max(Params.bpmMin, bpm))
         scale = Project.clamp(scale, 0, Scales.all.count - 1)
         root = Project.clamp(root, 0, 11)
         fx = Params.fxDefaults().merging(fx) { _, v in v }
         master = MasterChain.defaultValues().merging(master) { _, v in v }
+        master["lim.guard"] = nil
         if tracks.count > Params.maxTracks { tracks.removeLast(tracks.count - Params.maxTracks) }
         while tracks.count < Params.trackCount { tracks.append(Track(index: tracks.count)) }
         let n: Int = tracks.count

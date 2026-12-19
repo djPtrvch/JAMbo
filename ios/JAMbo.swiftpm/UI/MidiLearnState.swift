@@ -225,6 +225,7 @@ struct MidiAssignmentInput: Hashable {
 }
 
 struct MidiRuntime {
+    var eqPickup: [MidiSource: (scope: EqMidiScope, target: MidiTarget, pickup: MidiPickup)] = [:]
     var toggles = MidiToggles()
     var down: Set<String> = []
     var noteInputs: Set<MidiButtonInput> = []

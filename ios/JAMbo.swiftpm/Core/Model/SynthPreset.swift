@@ -5,7 +5,7 @@ import Foundation
 // (копии).
 
 /// Пресет синта: имя, движок, ручки; fmt — версия формата (2 — первая; 3 — S12, ручки 1.4 своих движков; 4 — ручки
-/// GRANULAR; 5 — Filter на всём ходу и тип фильтра; 6 — новая шкала WAVE и форма саба у SUB).
+/// GRANULAR; 5 — Filter на всём ходу и тип фильтра; 6 — пять форм WAVE и форма саба у SUB; 7 — четыре формы WAVE).
 public struct SynthPreset: Codable, Equatable, Sendable {
     public var name: String
     public var sound: String
@@ -20,7 +20,7 @@ public struct SynthPreset: Codable, Equatable, Sendable {
     public var mods: [String: Double]?
     public var assigns: [String: ModAssign]?
 
-    public init(name: String, sound: String, params: [String: Double], fmt: Int? = 6, table: String? = nil,
+    public init(name: String, sound: String, params: [String: Double], fmt: Int? = 7, table: String? = nil,
                 grain: String? = nil) {
         self.name = name
         self.sound = sound
@@ -68,11 +68,11 @@ public struct SynthPreset: Codable, Equatable, Sendable {
             FilterMigration.preset(&params)
             fmt = 5
         }
-        if (fmt ?? 1) < 6 {
+        if (fmt ?? 1) < 7 {
             if SynthKey.engine(sound) == Jambo.sub {
-                SubMigration.params(&params)
+                SubMigration.params(&params, stepped: (fmt ?? 1) < 6)
             }
-            fmt = 6
+            fmt = 7
         }
         table = c.optional("table")
         grain = c.optional("grain")

@@ -227,6 +227,7 @@ struct MidiMapRow: View {
         case .global: s += "  ·  GLOBAL"
         case .page: s += "  ·  PAGE"
         case .clip: s += "  ·  CLIPS"
+        case .eq: s += "  ·  EQ"
         }
         return s
     }

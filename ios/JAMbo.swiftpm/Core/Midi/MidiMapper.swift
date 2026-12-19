@@ -10,16 +10,20 @@ public struct MidiContext: Equatable, Sendable {
     /// Выбранная дорожка (место глобальных маппингов ручек).
     public var track: Int
 
-    public init(clipOpen: Bool, page: MidiPage, track: Int = 0) {
+    public var eqScope: EqMidiScope?
+
+    public init(clipOpen: Bool, page: MidiPage, track: Int = 0, eqScope: EqMidiScope? = nil) {
         self.clipOpen = clipOpen
         self.page = page
         self.track = track
+        self.eqScope = eqScope
     }
 
     /// Действующие условия, от самого точного: сетка паттернов, страница ручек, global.
     public var conds: [String] {
         var out: [String] = []
         if clipOpen { out.append("clip") }
+        if eqScope != nil { out += ["eq:band", "eq"] }
         out.append("page:" + page.rawValue)
         out.append("global")
         return out
@@ -37,7 +41,8 @@ extension MidiSettings {
     /// Маппинг цели: в закреплённом окном MIDI MAP условии (pinned), иначе в самом точном действующем.
     /// dev — только маппинг этого устройства (у цели в каждом устройстве свой).
     public func mapping(for t: MidiTarget, _ ctx: MidiContext, pinned: String? = nil, dev: String? = nil, input: Int32? = nil) -> MidiMapping? {
-        let conds: [String] = pinned.map { [$0] } ?? ctx.conds
+        let conds: [String] = pinned.map { [$0] } ??
+            (t.eq.map { [$0.scope == nil ? "eq" : "eq:band"] } ?? ctx.conds)
         let maps: [MidiMapping] = mappings
         for c in conds {
             let matches = maps.filter {
@@ -61,7 +66,7 @@ extension MidiSettings {
         }
         if all.isEmpty { return (false, []) }
         for c in ctx.conds {
-            let maps: [MidiMapping] = all.filter { $0.condKey == c }
+            let maps: [MidiMapping] = all.filter { $0.condKey == c && ($0.target.eq?.active(in: ctx) ?? true) }
             if let exact = maps.last(where: { $0.input == input }) { return (true, [exact]) }
             // Импортированные профили могут пересекаться. Один вход вызывает одну цель.
             if let matching = maps.last(where: \.usesAllInputs) ?? maps.last { return (true, [matching]) }
@@ -94,6 +99,7 @@ extension MidiSettings {
     /// Условие нового маппинга: ячейки и строки сетки — Clip launcher (или GLOBAL, закреплённое окном); кроссфейдер —
     /// Global; закреплённое окном; в сетке паттернов — Clip launcher, иначе Global.
     func defaultCond(_ t: MidiTarget, _ ctx: MidiContext, pinned: String?) -> (MidiCond, MidiPage) {
+        if t.eq != nil { return (.eq, ctx.page) }
         if t.isClip { return (pinned == "global" ? .global : .clip, ctx.page) }
         if t == MidiTarget.crossfader && pinned == nil { return (.global, ctx.page) }
         if let p = pinned {
@@ -140,6 +146,7 @@ extension MidiSettings {
         var m: MidiMapping = cur ?? draft(t, continuous: continuous, ctx, pinned: pinned)
         change(&m)
         m.target = t
+        if t.eq != nil { m.cond = .eq }
         if t.isClip && m.cond == .page { m.cond = .clip }
         m.fixPlace(ctx, force: false)
         let all: [MidiMapping] = mappings
@@ -236,6 +243,20 @@ extension MidiSettings {
         }
         mappings = result
         return true
+    }
+
+    /// Use this control for the same parameter of the selected band in every EQ.
+    public mutating func applyToAllEq(_ source: MidiMapping) -> MidiTarget? {
+        guard let t = source.target.eq, t.scope != nil, mappings.contains(source) else { return nil }
+        var copy = source
+        copy.target = .eq(EqMidiTarget(t.param))
+        copy.cond = .eq
+        mappings = mappings.filter { m in
+            m != source && !m.clashes(copy) &&
+                !(m.target == copy.target && m.dev == copy.dev &&
+                  m.input == copy.input && m.usesAllInputs == copy.usesAllInputs)
+        } + [copy]
+        return copy.target
     }
 
     /// Снять маппинг цели в нынешнем контексте (UNMAP).

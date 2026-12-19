@@ -28,8 +28,8 @@ final class SubEngineTests: XCTestCase {
         XCTAssertTrue(Jambo.mono(Jambo.sub))
         let g = Params.grid(sound: "mi:24")
         XCTAssertNil(g[0].steps)
-        XCTAssertEqual(g[0].format(25), "Triangle")
-        XCTAssertEqual(g[0].format(100), "Square")
+        XCTAssertEqual(g[0].format(100.0 / 3), "Triangle\n33%")
+        XCTAssertEqual(g[0].format(100), "Square\n100%")
         XCTAssertEqual([g[1].label, g[2].label, g[3].label], ["Sub", "Fat", "Grit"])
         var t = Track(index: 0)
         t.setSynth(24)
@@ -154,14 +154,14 @@ final class SubEngineTests: XCTestCase {
         p.tracks[0].params["harm"] = 50
         p.tracks[0].pages[0][0].locks["harm"] = 90
         p.repair()
-        XCTAssertEqual(p.tracks[0].params["harm"], 75)
+        XCTAssertEqual(p.tracks[0].params["harm"] ?? 0, 200.0 / 3, accuracy: 1e-12)
         XCTAssertEqual(p.tracks[0].pages[0][0].locks["harm"], 100)
         p.repair()
-        XCTAssertEqual(p.tracks[0].params["harm"], 75)
+        XCTAssertEqual(p.tracks[0].params["harm"] ?? 0, 200.0 / 3, accuracy: 1e-12)
 
         let old = Data(#"{"sound":"mi:24","params":{"harm":10},"fmt":5}"#.utf8)
         let oldPreset = try JSONDecoder().decode(SynthPreset.self, from: old)
-        XCTAssertEqual(oldPreset.value("harm"), 25)
+        XCTAssertEqual(oldPreset.value("harm"), 100.0 / 3)
         XCTAssertEqual(oldPreset.value(SubShape.id), 0)
         p.tracks[0].params[SubShape.id] = 2
         let saved = try XCTUnwrap(p.tracks[0].preset(named: "SUB square"))
@@ -176,6 +176,25 @@ final class SubEngineTests: XCTestCase {
         XCTAssertEqual(t.params[SubShape.id], 2)
     }
 
+    func testFiveWaveProjectAndAutomationMigration() throws {
+        var project = Project()
+        project.version = 11
+        project.tracks[0].setSynth(Jambo.sub)
+        project.tracks[0].params["harm"] = 25
+        project.tracks[0].pages[0][0].locks["harm"] = 75
+        project.tracks[0].placeBlock(ArrBlock(clip: 0, start: 0, length: 16))
+        project.tracks[0].setAuto("harm", [ArrAutoPoint(x: 0, y: 0), ArrAutoPoint(x: 16, y: 1)])
+        project.repair()
+        XCTAssertEqual(project.tracks[0].params["harm"], 100.0 / 3)
+        XCTAssertEqual(project.tracks[0].pages[0][0].locks["harm"], 200.0 / 3)
+        let lane = try XCTUnwrap(project.tracks[0].blocks[0].autos.first)
+        XCTAssertEqual(lane.points.map(\.x), [0, 4, 8, 12, 16])
+        XCTAssertEqual(lane.value(at: 8) ?? 0, (1 + 11.0 / 35) / 3, accuracy: 1e-12)
+        let data = Data(#"{"sound":"mi:24","params":{"harm":50},"fmt":6}"#.utf8)
+        let preset = try JSONDecoder().decode(SynthPreset.self, from: data)
+        XCTAssertEqual((preset.value("harm") ?? 0) / 100, (1 + 11.0 / 35) / 3, accuracy: 1e-12)
+    }
+
     /// GRIT: 0 — прозрачно (пик как без насыщения), 100 % — больше гармоник при том же пике.
     func testGrit() {
         let clean = render(note: 45, [0.1, 0, 0, 0])
@@ -187,7 +206,7 @@ final class SubEngineTests: XCTestCase {
 
     /// Алиасинг: пила C6 (только OSC1) — посторонние составляющие ниже −60 dBc.
     func testAliasing() {
-        let x = render(note: 84, [0.75, 0, 0, 0], frames: 4800 + 16384)
+        let x = render(note: 84, [2.0 / 3, 0, 0, 0], frames: 4800 + 16384)
         let db = SynthKnobsTests.nonHarmonicDbc(Array(x[4800..<(4800 + 16384)]), f0: 440 * pow(2, 15 / 12.0))
         print(String(format: "SUB saw C6 aliasing: %.1f dBc", db))
         XCTAssertLessThan(db, -60)

@@ -68,8 +68,7 @@ import Foundation
 
 @_transparent private func subShapeAt(_ sine: UnsafePointer<Double>, _ shape: Int, _ phase: Double, _ dt: Double) -> Double {
     if shape == 1 { return subTriangle(phase, dt, 0.5) }
-    if shape == 2 { return subTriangle(phase, dt, 0.3) }
-    return jShapeAt(sine, shape == 0 ? 0 : shape - 1, phase, dt, 0)
+    return jShapeAt(sine, shape, phase, dt, 0)
 }
 
 @_transparent private func subMorph(_ sine: UnsafePointer<Double>, _ shape: Int, _ blend: Double,
@@ -366,8 +365,8 @@ final class JamboVoice {
         let dt2 = Swift.min(0.45, dt1 * pow(2, Jambo.subFat * s3 / 1200))
         let dtSub = dt1 * 0.5
         let step = 1 / Double(Swift.max(1, 2 * n))
-        var wave = Swift.max(0, Swift.min(4, 4 * subWaveFrom))
-        let dw = (Swift.max(0, Swift.min(4, 4 * s1)) - wave) * step
+        var wave = Swift.max(0, Swift.min(3, 3 * subWaveFrom))
+        let dw = (Swift.max(0, Swift.min(3, 3 * s1)) - wave) * step
         var sub = subLevelFrom, fat = s3From, grit = subGritFrom
         let ds = (s2 - sub) * step, df = (s3 - fat) * step
         let dg = (s4 - grit) * step

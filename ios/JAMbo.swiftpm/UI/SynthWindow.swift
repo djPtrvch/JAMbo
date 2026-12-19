@@ -42,7 +42,10 @@ struct SynthInfo: View {
         return verticalStack(alignment: .leading, spacing: 8) {
             ForEach(0..<4, id: \.self) { slot in
                 let p: ParamDef = AnalogMod.knob(grid[slot], engine: engine, params: params)
-                Text("\(p.label) · \(p.format(params[p.id] ?? p.def).replacingOccurrences(of: "\n", with: " "))")
+                let value = engine == Jambo.sub ? model.synthValue(p) : params[p.id] ?? p.def
+                let text = engine == Jambo.sub && slot == 1
+                    ? SubShape.levelLabel(value, shape: model.subShapeValue) : p.format(value)
+                Text("\(p.label) · \(text.replacingOccurrences(of: "\n", with: " "))")
                     .font(.system(size: 11))
                     .tracking(0.44)
                     .foregroundStyle(theme.text)
@@ -367,6 +370,7 @@ final class IconMotion {
         s.d += (target.d - s.d) * a
         s.am = target.am
         s.ao = target.ao
+        s.subShape = target.subShape
         var far: Double = abs(target.h - s.h)
         far = max(far, abs(target.t - s.t))
         far = max(far, abs(target.m - s.m))

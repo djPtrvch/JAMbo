@@ -15,9 +15,7 @@ public final class MasterChain {
         public static let limGain = 21, limCeiling = 22, limLookahead = 23, limRel = 24, limAuto = 25, limBypass = 26
         /// Громкость выхода — усиление (Params.volGain).
         public static let outGain = 27
-        /// GUARD лимитера: предел среднего GR, dB (0 — OFF; 16.11).
-        public static let limGuard = 28
-        public static let count = 29
+        public static let count = 28
     }
 
     /// Значения по умолчанию (bypass выключены).
@@ -26,7 +24,7 @@ public final class MasterChain {
         -10, 10, 400, 0, 0, 2, 6, 100, 90, 0,
         0, -1, 30, 0, 0,
         0, -1, 3, 150, 0, 0,
-        1, 0,
+        1,
     ]
 
     /// Параметры мастера в проекте (id) и их номера; RELEASE компрессора и лимитера ≥ autoValue — AUTO.
@@ -39,7 +37,7 @@ public final class MasterChain {
         ("clip.drive", Index.clipDrive), ("clip.ceiling", Index.clipCeiling), ("clip.softness", Index.clipSoftness),
         ("clip.bass", Index.clipBass),
         ("lim.input", Index.limGain), ("lim.ceiling", Index.limCeiling), ("lim.lookahead", Index.limLookahead),
-        ("lim.release", Index.limRel), ("lim.guard", Index.limGuard),
+        ("lim.release", Index.limRel),
     ]
     public static let autoValue: Double = 1e9
     /// ATTACK компрессора нового проекта — 30 мс (решение пользователя; эталоны тестов — при 10 мс).
@@ -83,7 +81,7 @@ public final class MasterChain {
     public let clipTele = DynTele()
     public let limTele = DynTele()
     /// UNITY окна (16.11): MasterScope.clip или lim + 1, 0 — выключен (ставит UI, только пока окно открыто).
-    /// Как Unity Gain в Pro-L 2: звук −INPUT dB (у LIM — с учётом GUARD) в самом конце, после метров, LUFS, скопа и
+    /// Как Unity Gain в Pro-L 2: звук −INPUT dB в самом конце, после метров, LUFS, скопа и
     /// стемов (applyUnity) — метры и запись показывают и пишут уровень без UNITY; в BYPASS модуля — 0 dB.
     public let unity = AtomicCounter()
     /// AUTO MAKEUP: поколение замера (UI: новое — начать сначала, 0 — не мерить); итог — громкость входа и выхода без
@@ -92,8 +90,6 @@ public final class MasterChain {
     public let measureIn = AtomicFloat(-240)
     public let measureOut = AtomicFloat(-240)
     private var measureSeen: Int = 0
-    /// GUARD: на сколько dB сейчас убавлен вход лимитера (для экрана).
-    public let limGuardCut = AtomicFloat(0)
     /// Точки съёма скопа (после SAT, COMP, CLIP, LIM; гониометр пишет AudioCore).
     public let scope = MasterScope()
     /// Спектр окна сатуратора: вход и выход сатуратора (моно), пишутся, только пока satOn ≠ 0 (окно SAT открыто).
@@ -166,11 +162,10 @@ public final class MasterChain {
         scope.tap(MasterScope.clip, sm, left, right, n)
         lim.process(inL: left, inR: right, outL: left, outR: right, frames: n, gain: p[I.limGain],
                     ceiling: p[I.limCeiling], lookahead: p[I.limLookahead], rel: p[I.limRel], auto: p[I.limAuto] >= 0.5,
-                    bypass: p[I.limBypass], guardDb: p[I.limGuard])
-        limGuardCut.store(Float(lim.guardCut))
+                    bypass: p[I.limBypass])
         var ut: Double = 1
         if un == MasterScope.clip + 1 && p[I.clipBypass] < 0.5 { ut = pow(10, -p[I.clipDrive] / 20) }
-        if un == MasterScope.lim + 1 && p[I.limBypass] < 0.5 { ut = pow(10, -(p[I.limGain] - lim.guardCut) / 20) }
+        if un == MasterScope.lim + 1 && p[I.limBypass] < 0.5 { ut = pow(10, -p[I.limGain] / 20) }
         unityTarget = Float(ut)
         scope.tap(MasterScope.lim, sm, left, right, n)
         applyOut(left, right, n, Float(p[I.outGain]))

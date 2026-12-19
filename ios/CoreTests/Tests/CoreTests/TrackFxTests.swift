@@ -24,7 +24,7 @@ final class TrackFxTests: XCTestCase {
         let data = try JSONEncoder().encode(p)
         var q = try JSONDecoder().decode(Project.self, from: data)
         q.repair()
-        XCTAssertEqual(q.version, 11)
+        XCTAssertEqual(q.version, 12)
         for t in 0..<2 {
             XCTAssertEqual(q.fxValue(track: t, "rev.size"), 55, "дорожка \(t): FX прежнего лидера")
             XCTAssertEqual(q.fxValue(track: t, "dly.feedback"), 70)

@@ -75,7 +75,7 @@ extension MidiSettings {
         var order: [String] = []
         for m in mappings {
             if case .press = m.target { continue }
-            guard let r = conds.firstIndex(of: m.condKey) else { continue }
+            guard let r = conds.firstIndex(of: m.condKey), m.target.eq?.active(in: ctx) ?? true else { continue }
             let k: String = m.dev + "|" + MidiFeedback.key(dest: 0, src: m.src)
             if let b = best[k] {
                 if r < b.rank { best[k] = (r, m) }

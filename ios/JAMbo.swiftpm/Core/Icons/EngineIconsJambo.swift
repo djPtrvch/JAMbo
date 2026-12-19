@@ -69,23 +69,17 @@ extension EngineIcons {
 
     /// SUB: main pair above, independent octave-down amplitude below.
     static func subIcon(_ v: IconValues) -> [IconElement] {
-        let q = clamp(v.q), level = clamp(v.t), fat = clamp(v.m), idx = 4 * clamp(v.h)
+        let q = clamp(v.q), level = clamp(v.t), fat = clamp(v.m), idx = 3 * clamp(v.h)
         let gain = pow(10, 1.2 * q), wet = Swift.min(1, q / 0.1), comp = 1 / tanh(gain)
         func grit(_ x: Double) -> Double { x + wet * (comp * tanh(gain * x) - x) }
-        func main(_ k: Int, _ p: Double) -> Double {
-            if k == 2 {
-                let x = frac(p + 0.15)
-                return x < 0.3 ? 2 * x / 0.3 - 1 : 1 - 2 * (x - 0.3) / 0.7
-            }
-            return shape(k < 2 ? k : k - 1, p)
-        }
-        let lo = Int(idx), hi = min(4, lo + 1)
-        func wave(_ p: Double) -> Double { lerp(main(lo, p), main(hi, p), idx - Double(lo)) }
-        let phase = still * 0.16, detune = pow(2, Jambo.subFat * fat / 1200)
+        let lo = Int(idx), hi = min(3, lo + 1)
+        func wave(_ p: Double) -> Double { lerp(shape(lo, p), shape(hi, p), idx - Double(lo)) }
+        // Exaggerate the phase separation in the small icon so 35 cents are visible.
+        let phase = still * 0.16, detune = 1 + 0.18 * fat
         let a = gen { u, _ in grit(wave(2 * u - phase)) }
         let b = gen { u, _ in grit(wave((2 * u - phase) * detune)) }
         let sub = gen { u, _ in level * grit(shape(v.subShape == 2 ? 3 : v.subShape, u - phase / 2)) }
-        return [lane(b, IconLane(y0: 20, amp: 10 * fat, alpha: 0.65 * fat)),
+        return [lane(b, IconLane(y0: 20, amp: 10 * fat, alpha: 0.85 * fat)),
                 lane(a, IconLane(y0: 20, amp: 10)),
                 lane(sub, IconLane(y0: 46, amp: 10, alpha: 0.2 + 0.8 * level))]
     }

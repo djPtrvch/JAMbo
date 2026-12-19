@@ -104,7 +104,7 @@ extension AppModel {
                 if e == Jambo.sub && p.id == "timbre" {
                     let shape = subShapeValue
                     return ParamDef(id: p.id, label: p.label, min: p.min, max: p.max, def: p.def) {
-                        "\(SubShape.names[shape]) \(Int($0.rounded()))%"
+                        SubShape.levelLabel($0, shape: shape)
                     }
                 }
                 return AnalogMod.knob(p, engine: e, params: track.params)
