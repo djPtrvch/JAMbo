@@ -490,8 +490,8 @@ extension AppModel {
         midiLearn.last = ""
     }
 
-    /// Тап по цели в LEARN: двойной — окно MIDI MAP; при открытом окне — окно переходит на цель. PATTERNS ещё и
-    /// переключает сетку паттернов — так можно добраться до её ячеек и строк.
+    /// Тап по цели в LEARN: двойной — окно MIDI MAP; при открытом окне — окно переходит на цель.
+    /// PATTERNS и EQ также открывают свои окна, чтобы можно было выбирать цели внутри них.
     func learnTap(_ t: MidiTarget) {
         let now: Double = Date.timeIntervalSinceReferenceDate
         if let l = midiLearn.lastTap, l.target == t, now - l.at < 0.35 {
@@ -502,6 +502,7 @@ extension AppModel {
         midiLearn.lastTap = (t, now)
         learnPick(t)
         if t == .button("PATTERNS") { togglePatterns() }
+        if t == .button("EQ"), !eqView { toggleEqView() }
         if midiLearn.mapTarget != nil { openMap(t) }
     }
 
