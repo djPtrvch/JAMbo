@@ -15,7 +15,7 @@ public enum Jambo {
     static let perc = 23
 
     /// SUB (этап 4): моно-бас.
-    static let sub = 24
+    public static let sub = 24
     static let subOut = 0.58
     /// FAT: расстройка второго осциллятора основной октавы до 35 центов.
     static let subFat = 35.0
