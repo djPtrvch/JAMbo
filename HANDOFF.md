@@ -1,5 +1,13 @@
 # HANDOFF JAMbo
 
+## SUB, EQ MIDI Learn и Trig Condition
+
+- Ревизия приложения — `a1667a2aff2b669c1138b5dba9597cb43133bf1a`, ветка `codex/playgrounds-modular-controls`.
+- SUB WAVE плавно переходит Sine → Triangle → Saw → Square. WAVE и SUB показывают название формы и процент в две строки тем же шрифтом и обе формы в панели движка. Расстройка FAT сильнее видна в анимации. Точные позиции оставшихся форм перенесены при чтении проектов, пресетов, p-lock и автоматизации. Для прежнего Sharktooth используется около 31 % пилы в смеси с треугольником. [Спецификация SUB](docs/ai/synth-engines.md)
+- В EQ разделены поля TYPE, FREQ, GAIN и Q и остальные поля. Learn назначает управление параметром выбранной полосы. Apply to all EQ переносит назначение на этот параметр выбранной полосы любой дорожки или мастера. [Спецификация EQ](docs/ai/fx-eq.md)
+- GUARD удалён из лимитера, его DSP и пресетов. Ручной p-lock Trig Condition показывает оранжевую точку на шаге. [Лимитер](docs/ai/master-clip-lim.md) · [Секвенсор](docs/ai/sequencer.md)
+- Сборка iOS ARM64 и разбор Swift 5 прошли. Из 703 Core-тестов на Linux один проверял прежнее число полей пресета лимитера. После обновления ожидания с пяти до четырёх прошли все 30 целевых тестов. MIDI-жесты и интерфейс на самом iPad ожидают проверки. [GitHub Actions](https://github.com/djPtrvch/JAMbo/actions/runs/50552324552)
+
 ## SUB, названия проектов и Patterns
 
 - Ревизия приложения — `57ce4f0a4c567a3982fb1233cd6fb29a6a2d1810`, ветка `codex/playgrounds-modular-controls`.
