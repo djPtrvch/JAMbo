@@ -31,7 +31,7 @@ final class ImportRowsTests: XCTestCase {
         p.tracks[0].name = "Kick"
         var other = project("a", trigsRows: [0, 1])
         other.tracks[0].name = "Pad"
-        XCTAssertEqual(p.patternInstrumentLabels(rows: [0])[CellRef(track: 0, row: 0)], "Kick")
+        XCTAssertEqual(p.patternInstrumentLabels(rows: [0]), [CellRef(track: 0, row: 0): "Kick"])
         let (mixed, _) = p.mixed(into: other, playing: true, leaving: [])
         let prev = Params.patternSlots - 1
         XCTAssertEqual(mixed.patternInstrumentLabels(rows: [0, 1, prev]).filter { $0.key.track == 0 }, [

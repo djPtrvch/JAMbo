@@ -27,8 +27,10 @@ extension Project {
                     // Прежние импорты не записывали имя дорожки. Свой звук клипа всё ещё определим.
                     let engine = SynthKey.engine(own.sample).flatMap { SynthEngines.engine($0) }
                     name = engine?.full ?? files[own.sample] ?? track.name
-                } else {
+                } else if prevRow || clip.hasTrigs {
                     name = track.name
+                } else {
+                    continue
                 }
                 if !name.isEmpty {
                     labels[CellRef(track: i, row: row)] = name
