@@ -240,7 +240,7 @@ final class GranularVoice {
     }
 
     /// Новое зерно из src: start — момент, кадры от начала куска (дробный, ≥ 0); g — Гаусс.
-    private func spawn(_ start: Double, _ src: GrainSrc, dur: Double, gauss g: Bool) {
+    private func spawn(_ start: Double, _ src: GrainSrc, dur: Double, gauss g: Bool, width: Double) {
         if grains >= GranularVoice.maxGrains || track.pointee.grains >= GranularVoice.maxGrains { return }
         let len: Double = Double(src.frames) / sr
         let sp = spray
@@ -251,7 +251,10 @@ final class GranularVoice {
         let ts = src.period
         if ts > 0 { pos = (pos / ts).rounded() * ts }
         pos = gClamp(pos, 0, Swift.max(0, len - dur * rate - 0.001))
-        let pan: Double = gClamp(r2() * TexGran.panSpread(sp), -1, 1)
+        let panRandom = r2()
+        let panSpread = TexGran.panSpread(sp)
+        let basePan = gClamp(panRandom * panSpread, -1, 1)
+        let pan = width > 0 ? panRandom * (panSpread + width * (0.85 - panSpread)) : basePan
         let frames: Double = dur * sr
         if frames < 2 { return }
         let k = grains
@@ -275,15 +278,35 @@ final class GranularVoice {
         let gg = gG + k * 4
         if src.channels > 1 && src.right != nil {
             // Баланс стерео-входа.
-            let x: Double = (pan <= 0 ? pan + 1 : pan) * Double.pi / 2
-            gg[0] = pan <= 0 ? 1 : cos(x)
-            gg[1] = pan <= 0 ? cos(x) : 0
-            gg[2] = pan <= 0 ? sin(x) : 1
-            gg[3] = pan <= 0 ? 0 : sin(x)
+            let x = (basePan <= 0 ? basePan + 1 : basePan) * Double.pi / 2
+            gg[0] = basePan <= 0 ? 1 : cos(x)
+            gg[1] = basePan <= 0 ? cos(x) : 0
+            gg[2] = basePan <= 0 ? sin(x) : 1
+            gg[3] = basePan <= 0 ? 0 : sin(x)
+            if width > 0 {
+                // Preserve the gain of each source channel in the grain's mono sum.
+                let leftSum = gg[0] + gg[3], rightSum = gg[1] + gg[2]
+                let angle = (pan <= 0 ? pan + 1 : pan) * Double.pi / 2
+                let c = cos(angle), s = sin(angle)
+                let l = pan <= 0 ? 1 : c / (c + s)
+                let r = pan <= 0 ? c / (c + s) : 0
+                // Open the image of the stereo sample around the grain's wider pan position.
+                let sourceSpread = (l - r) * (0.16 * width)
+                gg[0] = (l + sourceSpread) * leftSum
+                gg[1] = (r - sourceSpread) * rightSum
+                gg[2] = rightSum - gg[1]
+                gg[3] = leftSum - gg[0]
+            }
         } else {
             let x: Double = (pan + 1) / 2 * Double.pi / 2
             gg[0] = cos(x)
             gg[1] = sin(x)
+            if width > 0 {
+                let oldAngle = (basePan + 1) * Double.pi / 4
+                let norm = (cos(oldAngle) + sin(oldAngle)) / (gg[0] + gg[1])
+                gg[0] *= norm
+                gg[1] *= norm
+            }
             gg[2] = 0
             gg[3] = 0
         }
@@ -293,7 +316,7 @@ final class GranularVoice {
 
     /// Стерео-выход n кадров (n ≤ TextureVoice.maxChunk); window — кадров окна запуска (окно активности).
     func render(_ outL: UnsafeMutablePointer<Float>, _ outR: UnsafeMutablePointer<Float>, _ n: Int, window: Int,
-                src: GrainSrc) {
+                src: GrainSrc, width: Double = 0) {
         let hasSrc: Bool = src.left != nil && src.frames > 1
         let len: Double = hasSrc ? Double(src.frames) / sr : 0
         // Курсор: постоянная 150 мс.
@@ -322,7 +345,7 @@ final class GranularVoice {
                         spawning = false
                         break
                     }
-                    spawn(at, src, dur: gs.dur, gauss: gauss)
+                    spawn(at, src, dur: gs.dur, gauss: gauss, width: width)
                     nextAt += jit > 0 ? ivF * (1 + r2() * jit) : ivF
                 }
             }

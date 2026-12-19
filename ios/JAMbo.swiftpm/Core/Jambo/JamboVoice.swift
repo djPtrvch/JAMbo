@@ -257,7 +257,8 @@ final class JamboVoice {
     }
 
     /// Кусок n кадров (n ≤ 24) в out; driftRatio — множитель дрейфа дорожки (ANALOG).
-    func render(_ out: UnsafeMutablePointer<Float>, _ n: Int, driftRatio: Double, table: WtRef = WtRef()) {
+    func render(_ out: UnsafeMutablePointer<Float>, _ n: Int, driftRatio: Double, table: WtRef = WtRef(),
+                unisonSide: UnsafeMutablePointer<Float>? = nil) {
         let k = 1 - exp(-Double(n) / (Jambo.smooth * sr))
         // Свойства — через локальные (в отладочной сборке каждое обращение к свойству класса — проверка доступа).
         let v1: Double = s1, v2: Double = s2, v3: Double = s3, v4: Double = s4, vd: Double = sd
@@ -280,7 +281,7 @@ final class JamboVoice {
         } else if e == Jambo.fm {
             fm(out, n)
         } else if e == Jambo.wtable {
-            wtable(out, n, table)
+            wtable(out, n, table, unisonSide)
         } else if e == Jambo.sub {
             subBass(out, n)
         } else {
@@ -295,6 +296,7 @@ final class JamboVoice {
             while i < n && fd < fadeIn {
                 fd += 1
                 out[i] = Float(Double(out[i]) * Double(fd) / Double(fadeIn))
+                if let side = unisonSide { side[i] = Float(Double(side[i]) * Double(fd) / Double(fadeIn)) }
                 i += 1
             }
             fade = fd
@@ -502,9 +504,11 @@ final class JamboVoice {
 
     // MARK: — WTABLE: кадры таблицы по фазе и между кадрами, мипмап по октаве, WARP и UNISON.
 
-    @inline(__always) private func wtable(_ out: UnsafeMutablePointer<Float>, _ n: Int, _ tb: WtRef) {
+    @inline(__always) private func wtable(_ out: UnsafeMutablePointer<Float>, _ n: Int, _ tb: WtRef,
+                                        _ outSide: UnsafeMutablePointer<Float>?) {
         guard tb.frames > 0, let sizes = tb.sizes, let levels = tb.data else {
             out.update(repeating: 0, count: n)
+            outSide?.update(repeating: 0, count: n)
             return
         }
         let f0 = 440 * pow(2, (note - 69) / 12)
@@ -519,7 +523,7 @@ final class JamboVoice {
         // UNISON (1.3, ступенчатая): 1…5 голосов (14.11; прежде 1 / 3 / 5); DETUNE (1.4): 0 → 60 центов — боковые
         // на ±DETUNE (у четырёх и пяти — ещё ±DETUNE/2), на −3 дБ; у нечётных — центральный голос, у чётных (2, 4)
         // — только пары; громкость нормируется по сумме квадратов весов.
-        let un = 1 + Swift.min(4, Swift.max(0, Int(t3 * 5)))
+        let un = Jambo.wtUnison(t3)
         let even = un % 2 == 0
         let v0 = even ? 1 : 0
         let side = Jambo.wtSide
@@ -541,7 +545,7 @@ final class JamboVoice {
         let sizeF = Double(size)
         var i = 0
         while i < n {
-            var y = 0.0
+            var y = 0.0, s = 0.0
             var v = v0
             while v < v0 + un {
                 var ph = v == 0 ? c0 : (v == 1 ? cl : (v == 2 ? cr : (v == 3 ? cl2 : cr2)))
@@ -558,10 +562,16 @@ final class JamboVoice {
                 let b0 = Double(data[rowB + j]), b1 = Double(data[rowB + j2])
                 let a = a0 + (a1 - a0) * fr
                 let b = b0 + (b1 - b0) * fr
-                y += (v == 0 ? 1 : side) * (a + (b - a) * ff)
+                let sample = (v == 0 ? 1 : side) * (a + (b - a) * ff)
+                y += sample
+                if outSide != nil && v > 0 {
+                    // Outer pair at the edges, inner pair halfway out; the centre voice stays in the mid.
+                    s += v == 1 ? sample : (v == 2 ? -sample : (v == 3 ? 0.5 * sample : -0.5 * sample))
+                }
                 v += 1
             }
             out[i] = Float(norm * y)
+            if let outSide { outSide[i] = Float(norm * s) }
             c0 += dt0
             if c0 >= 1 { c0 -= 1 }
             cl += dtl

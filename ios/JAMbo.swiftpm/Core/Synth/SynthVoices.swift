@@ -56,6 +56,7 @@ public final class SynthVoices: RenderJobs {
     let pan = UnsafeMutablePointer<Float>.allocate(capacity: slots)
     let width = UnsafeMutablePointer<Float>.allocate(capacity: slots)
     let widthPhase = UnsafeMutablePointer<Float>.allocate(capacity: slots)
+    let bassWidthPole: Float
     let hz = UnsafeMutablePointer<Double>.allocate(capacity: slots)
     let qDb = UnsafeMutablePointer<Double>.allocate(capacity: slots)
     let ftype = UnsafeMutablePointer<Int>.allocate(capacity: slots)
@@ -124,6 +125,7 @@ public final class SynthVoices: RenderJobs {
     /// Создаётся вне колбэка (≈ 100 голосов).
     public init(sampleRate: Double) {
         sr = sampleRate
+        bassWidthPole = Float(1 - exp(-2 * Double.pi * 180 / sampleRate))
         bank = JamboBank(count: SynthVoices.slots, sampleRate: sampleRate, perTrack: SynthVoices.perTrack)
         drift.initialize(repeating: JamboDrift(), count: SynthVoices.tracks)
         selfDecayE.initialize(repeating: 0, count: SynthVoices.engines)
@@ -542,7 +544,16 @@ public final class SynthVoices: RenderJobs {
         } else {
             bank.jamboSet(v, note: nt, q1, q2, q3, q4, decay: dec)
         }
-        let stereo: Bool = Jambo.stereo(e)
+        let stereo = Jambo.stereo(e)
+        let fast = keep[v] != 0 && frame0 - start[v] < Int64(0.01 * sr)
+        let ks = 1 - exp(-Double(m) / ((fast ? 0.001 : 0.01) * sr))
+        let widthT = VoiceParam.widthGain(knob(row, locks, mask, modE, t, frame0, VoiceParam.width))
+        let widthFrom = width[v]
+        width[v] += (widthT - widthFrom) * Float(ks)
+        if widthT == 0 && width[v] < 1e-5 { width[v] = 0 }
+        let spread = width[v]
+        let unisonWidth = e == Jambo.wtable && Jambo.wtUnison(q3) > 1
+        let nativeUnison = unisonWidth && (spread > 0 || widthFrom > 0)
         if stereo {
             // Окно активности TEXTURE и GRANULAR: события и зёрна рождаются до attack + 1,7·Decay после отпускания
             // (держится — всегда).
@@ -552,9 +563,11 @@ public final class SynthVoices: RenderJobs {
                 let endF: Int64 = hEnd + Int64(1.7 * decaySec[v] * sr)
                 win = endF > frame0 ? Int(endF - frame0) : 0
             }
-            bank.stereoRender(v, outBuf, outBufR, m, window: win, src: d.grainRef[d.s(t)])
+            bank.stereoRender(v, outBuf, outBufR, m, window: win, src: d.grainRef[d.s(t)],
+                              width: spread, widthFrom: widthFrom)
         } else {
-            bank.jamboRender(v, outBuf, m, driftRatio: dr.ratio, table: d.tableRef[d.s(t)])
+            bank.jamboRender(v, outBuf, m, driftRatio: dr.ratio, table: d.tableRef[d.s(t)],
+                             unisonSide: nativeUnison ? outBufR : nil)
         }
         var q = 0
         while q < m {
@@ -577,15 +590,9 @@ public final class SynthVoices: RenderJobs {
         let fk = Biquad.knob(knob(row, locks, mask, modE, t, frame0, VoiceParam.filter), reso: knob(row, locks, mask, modE, t, frame0, VoiceParam.reso),
                              type: Double(fty), ladder: ladOK)
         // keep: ручки слота на звучащем хвосте подстраиваются за ~1 мс (первые 10 мс ноты).
-        let fast = keep[v] != 0 && frame0 - start[v] < Int64(0.01 * sr)
-        let ks: Double = 1 - exp(-Double(m) / ((fast ? 0.001 : 0.01) * sr))
         let kf: Double = 1 - exp(-Double(m) / ((fast ? 0.001 : 0.015) * sr))
         level[v] += (levelT - level[v]) * Float(ks)
         pan[v] += (panT - pan[v]) * Float(ks)
-        let widthT = VoiceParam.widthGain(knob(row, locks, mask, modE, t, frame0, VoiceParam.width))
-        width[v] += (widthT - width[v]) * Float(ks)
-        if widthT == 0 && width[v] < 1e-5 { width[v] = 0 }
-        let spread = width[v]
         let sb = v * 3
         send[sb] += (Float(knob(row, locks, mask, modE, t, frame0, VoiceParam.reverb) / 100) - send[sb]) * Float(ks)
         send[sb + 1] += (Float(knob(row, locks, mask, modE, t, frame0, VoiceParam.delay) / 100) - send[sb + 1]) * Float(ks)
@@ -652,7 +659,17 @@ public final class SynthVoices: RenderJobs {
             let x: Float = (pan[v] + 1) / 2
             let gc = cos(x * Float.pi / 2)
             let gs = sin(x * Float.pi / 2)
-            let sideGain = 0.5 * spread * Swift.min(gc, gs)
+            let bass = e == Jambo.drum || e == Jambo.sub
+            let bassWide = bass && (widthFrom > 0 || spread > 0)
+            let rampWidth = bass || e == Jambo.wtable
+            let panSide = Swift.min(gc, gs)
+            let sideGain = 0.5 * spread * panSide
+            let wStep = rampWidth ? (spread - widthFrom) * im : 0
+            var w = widthFrom
+            var sx1 = zR[zb], sx2 = zR[zb + 1], sy1 = zR[zb + 2], sy2 = zR[zb + 3]
+            var lp1 = sx1, lp2 = sx2
+            let hpRate = bassWidthPole
+            var phase = widthPhase[v]
             while j < m {
                 let a: Float = src[j] * gb[j]
                 b0 += db0
@@ -668,7 +685,28 @@ public final class SynthVoices: RenderJobs {
                 y1 = yf
                 fq += dfq
                 let y: Float = a + (yf - a) * fq
-                let side = VoiceParam.monoWidthSide(y, gain: sideGain, state: &widthPhase[v])
+                let side: Float
+                if nativeUnison {
+                    let drySide = outBufR[j] * gb[j]
+                    let wetSide = b0 * drySide + b1 * sx1 + b2 * sx2 - a1 * sy1 - a2 * sy2
+                    sx2 = sx1
+                    sx1 = drySide
+                    sy2 = sy1
+                    sy1 = wetSide
+                    side = (drySide + (wetSide - drySide) * fq) * (0.72 * w * panSide)
+                } else if unisonWidth {
+                    side = 0
+                } else if bassWide {
+                    let rawSide = VoiceParam.monoWidthSide(y, gain: 1, state: &phase)
+                    lp1 += hpRate * (rawSide - lp1)
+                    let hp = rawSide - lp1
+                    lp2 += hpRate * (hp - lp2)
+                    side = (hp - lp2) * (0.5 * w * panSide)
+                } else {
+                    let gain = rampWidth ? 0.5 * w * panSide : sideGain
+                    side = VoiceParam.monoWidthSide(y, gain: gain, state: &phase)
+                }
+                w += wStep
                 let oa: Float = y * gc + side
                 let ob: Float = y * gs - side
                 bl[j] += oa
@@ -683,6 +721,17 @@ public final class SynthVoices: RenderJobs {
                     s0R[2 * st + j] += ob * sg2
                 }
                 j += 1
+            }
+            widthPhase[v] = rampWidth && spread == 0 ? 0 : phase
+            // The second filter lane is otherwise unused for bass and mono wavetable voices.
+            if bass {
+                zR[zb] = spread > 0 && abs(lp1) > 1e-20 ? lp1 : 0
+                zR[zb + 1] = spread > 0 && abs(lp2) > 1e-20 ? lp2 : 0
+            } else if e == Jambo.wtable {
+                zR[zb] = nativeUnison ? sx1 : 0
+                zR[zb + 1] = nativeUnison ? sx2 : 0
+                zR[zb + 2] = nativeUnison && abs(sy1) > 1e-20 ? sy1 : 0
+                zR[zb + 3] = nativeUnison && abs(sy2) > 1e-20 ? sy2 : 0
             }
         } else {
             // Панорама, стерео-вход (баланс): pan ≤ 0 — правый канал частью уходит влево, pan > 0 — наоборот.
@@ -714,9 +763,8 @@ public final class SynthVoices: RenderJobs {
                 w2 = w1
                 w1 = yfR
                 fq += dfq
-                var y: Float = a + (yf - a) * fq
-                var yR: Float = aR + (yfR - aR) * fq
-                VoiceParam.widenStereo(&y, &yR, spread)
+                let y: Float = a + (yf - a) * fq
+                let yR: Float = aR + (yfR - aR) * fq
                 let oa: Float = y * ll + yR * rl
                 let ob: Float = yR * rr + y * lr
                 bl[j] += oa

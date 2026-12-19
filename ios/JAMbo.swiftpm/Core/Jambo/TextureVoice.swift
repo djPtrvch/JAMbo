@@ -244,7 +244,7 @@ final class TextureVoice {
     }
 
     /// Новый щелчок через delay кадров.
-    private func spawn(_ delay: Int, _ rate: Double, _ len: Double, _ gain: Double) {
+    private func spawn(_ delay: Int, _ rate: Double, _ len: Double, _ gain: Double, _ width: Double) {
         if events >= TextureMap.maxEvents { return }
         let k = events
         events += 1
@@ -256,8 +256,17 @@ final class TextureVoice {
         ePos[k] = -delay
         eLen[k] = Int(((2 * len + 0.004) * sr).rounded())
         eK[k] = exp(-1 / (len / 3 * sr))
-        eL[k] = cos(x)
-        eR[k] = sin(x)
+        let baseL = cos(x), baseR = sin(x)
+        if width > 0 {
+            let angle = (pan * (1 + 0.8 * width) + 1) * Double.pi / 4
+            let left = cos(angle), right = sin(angle)
+            let gain = (baseL + baseR) / (left + right)
+            eL[k] = left * gain
+            eR[k] = right * gain
+        } else {
+            eL[k] = baseL
+            eR[k] = baseR
+        }
         var r: Int = xXor(rnd ^ 0x2545_f491)
         if r == 0 { r = 3 }
         eRnd[k] = r
@@ -268,7 +277,8 @@ final class TextureVoice {
 
     /// Стерео-выход n кадров (n ≤ maxChunk); window — кадров, в которых ещё рождаются щелчки (окно активности:
     /// от ноты до attack + 1,7·decay после отпускания; Int.max — держится). Подложка звучит всё время голоса.
-    func render(_ outL: UnsafeMutablePointer<Float>, _ outR: UnsafeMutablePointer<Float>, _ n: Int, window: Int) {
+    func render(_ outL: UnsafeMutablePointer<Float>, _ outR: UnsafeMutablePointer<Float>, _ n: Int, window: Int,
+                width: Double = 0, widthFrom: Double = 0) {
         let gOut: Double = TextureMap.out
         let prevMk: Double = sMk * sDry * gOut, prevWet: Double = sWet * gOut
         targets(fresh ? 1 : 1 - exp(-Double(n) / (0.03 * sr)))
@@ -277,6 +287,12 @@ final class TextureVoice {
         // Подложка: L = bed·(gc·C + gl·L), R = bed·(gc·C + gr·R).
         let wa: Double = TextureMap.width * Double.pi / 2
         let gc: Double = TextureMap.bed * cos(wa), gs: Double = TextureMap.bed * sin(wa)
+        // Adjust the independent noise generators in the bed, retaining their original shared contribution.
+        let widthScale = (1 - TextureMap.width) * Double.pi / 2
+        let deltaEnd = width > 0 ? 0.5 * (TextureMap.bed * sin(wa + widthScale * width) - gs) : 0
+        var delta = widthFrom > 0 ? 0.5 * (TextureMap.bed * sin(wa + widthScale * widthFrom) - gs) : 0
+        let deltaStep = (deltaEnd - delta) / Double(n)
+        let wideBed = width > 0 || widthFrom > 0
         var c0: Int = nC, l0: Int = nL, r0: Int = nR
         var j = 0
         while j < n {
@@ -284,8 +300,15 @@ final class TextureVoice {
             l0 = xXor(l0)
             r0 = xXor(r0)
             let c: Double = (Double(c0) / 2147483648 - 1) * gc
-            bl[j] = c + (Double(l0) / 2147483648 - 1) * gs
-            br[j] = c + (Double(r0) / 2147483648 - 1) * gs
+            let l = Double(l0) / 2147483648 - 1, r = Double(r0) / 2147483648 - 1
+            bl[j] = c + l * gs
+            br[j] = c + r * gs
+            if wideBed {
+                delta += deltaStep
+                let spread = (l - r) * delta
+                bl[j] += spread
+                br[j] -= spread
+            }
             j += 1
         }
         nC = c0
@@ -303,7 +326,7 @@ final class TextureVoice {
                     spawning = false
                     break
                 }
-                if gain > 0 { spawn(at, rate, len, gain) }
+                if gain > 0 { spawn(at, rate, len, gain, width) }
                 nextAt += Swift.max(0.0005, -log(1 - u()) / rate) * sr
             }
             nextAt -= Double(n)

@@ -118,6 +118,9 @@ public enum Jambo {
     static let wtDetune = 60.0
     static let wtSide = 0.708
     static let wtOut = 0.5
+    @inline(__always) static func wtUnison(_ position: Double) -> Int {
+        return 1 + Swift.min(4, Swift.max(0, Int(position * 5)))
+    }
 
     // FM
     /// Отношения, к которым ручка RATIO «прилипает» (±2 %); без массива — fmRatio зовётся в колбэке.

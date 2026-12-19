@@ -110,12 +110,13 @@ final class JamboBank {
     }
 
     @inline(__always)
-    func jamboRender(_ v: Int, _ out: UnsafeMutablePointer<Float>, _ n: Int, driftRatio: Double, table: WtRef) {
+    func jamboRender(_ v: Int, _ out: UnsafeMutablePointer<Float>, _ n: Int, driftRatio: Double, table: WtRef,
+                     unisonSide: UnsafeMutablePointer<Float>? = nil) {
         if kind[v] == 1 {
             drums[v].render(out, n)
             return
         }
-        jambo[v].render(out, n, driftRatio: driftRatio, table: table)
+        jambo[v].render(out, n, driftRatio: driftRatio, table: table, unisonSide: unisonSide)
     }
 
     /// Голос молчал: хвоста KICK для стыка нет.
@@ -132,12 +133,12 @@ final class JamboBank {
     /// кадров окна активности.
     @inline(__always)
     func stereoRender(_ v: Int, _ outL: UnsafeMutablePointer<Float>, _ outR: UnsafeMutablePointer<Float>, _ n: Int,
-                      window: Int, src: GrainSrc) {
+                      window: Int, src: GrainSrc, width: Float, widthFrom: Float) {
         if kind[v] == 3 {
-            granular[v].render(outL, outR, n, window: window, src: src)
+            granular[v].render(outL, outR, n, window: window, src: src, width: Double(width))
             return
         }
-        texture[v / perTrack].render(outL, outR, n, window: window)
+        texture[v / perTrack].render(outL, outR, n, window: window, width: Double(width), widthFrom: Double(widthFrom))
     }
 
     /// Начало блока n кадров: дрейф GRANULAR каждой дорожки и число её нот с открытым окном запуска (active — голоса
