@@ -1,5 +1,21 @@
 # HANDOFF JAMbo
 
+## Текущее состояние
+
+| Сведения | Ревизия или версия |
+|---|---|
+| Рабочая ветка | [integration/jambo-stable](https://github.com/djPtrvch/JAMbo/tree/integration/jambo-stable) |
+| Актуальная ревизия приложения | [`643b4b25d09356b4873a35f93e436ffb49ee1628`](https://github.com/djPtrvch/JAMbo/commit/643b4b25d09356b4873a35f93e436ffb49ee1628) |
+| Последняя подтверждённая на iPad ревизия | [`2d0552cfd8a82a4492a9e2a33e6dd379bd99e72e`](https://github.com/djPtrvch/JAMbo/commit/2d0552cfd8a82a4492a9e2a33e6dd379bd99e72e). Пользователь подтвердил работу MIDI-управления и подсветки по Bluetooth MIDI |
+| Совместимая прошивка JAMboPAD | Factory 005 **0.9.12**, [ревизия прошивки `9d324bfc`](https://github.com/djPtrvch/SMC-Pad-Controller/commit/9d324bfc18a0bdf3ddb2506520d36b2d5bb6b107), [программатор](https://djptrvch.github.io/SMC-Pad-Controller/sincoota-005-buttons/) |
+| Стабильная ветка | [swift](https://github.com/djPtrvch/JAMbo/tree/swift) |
+
+- Объединены MIDI-ревизия `2d0552cfd` и HEAD калибровки DIO `98af8bd7` с изменением DSP `43c842dd`. Сверка 570 отслеживаемых файлов под `ios/` подтвердила совпадение с объединением изменений обеих веток. Предыдущий HEAD рабочей ветки `5b04f7d4` входит в историю объединённой ревизии.
+- На Linux со Swift 6.0.3 прошли все 723 Core-теста, включая MIDI, контроллеры и уровни DIO.
+- Xcode собрал Debug для iOS ARM64 и проверил ресурсы приложения. В Swift 5 прошёл разбор исходников, стенд MIDI подтвердил копирование нот, длины и параметр-локов, работу пустого источника и одиночный тап. [GitHub Actions](https://github.com/djPtrvch/JAMbo/actions/runs/50679041089)
+- Проверки на физическом iPad для объединённой ревизии открыты. Нужны проверка Bluetooth и USB MIDI с JAMboPAD, копирование шага и прослушивание DIO с разными уровнями Resonance.
+- Следующую задачу начинай от свежего удалённого HEAD `integration/jambo-stable` по [AGENTS.md](AGENTS.md#рабочая-ревизия).
+
 ## История изменений и проверок
 
 ### Исправления MIDI-контроллеров JAMboPAD
