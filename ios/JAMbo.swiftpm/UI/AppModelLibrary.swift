@@ -141,7 +141,13 @@ extension AppModel {
         let key: String = editorKey
         if key.isEmpty || SynthKey.engine(key) != nil { return }
         ensureLibrary()
-        if !library.remember(key, track.sampleMarks(key)) { return }
+        let firstWarp = library.marks[key]?.warp == nil
+        let marks = track.sampleMarks(key)
+        if !library.rememberLocalMarks(key, marks) { return }
+        if firstWarp && marks.warp != nil {
+            libEdit { _ in }
+            return
+        }
         if marksSaveDue { return }
         marksSaveDue = true
         Later.run(1.0) {
@@ -151,7 +157,7 @@ extension AppModel {
     }
 
     /// Нарезка и варпинг всех сэмплов открытого проекта — в библиотеку, если там их ещё нет (поставлены до этой
-    /// сборки или без редактора); сэмпл в редакторе — всегда как сейчас.
+    /// сборки или без редактора); сохранённый Warp обновляется явным SAVE.
     func rememberProjectMarks() {
         var changed: Bool = false
         for t in project.tracks {
@@ -162,7 +168,7 @@ extension AppModel {
             }
         }
         if editorOpen, channel == .track, !editorKey.isEmpty {
-            if library.remember(editorKey, track.sampleMarks(editorKey)) { changed = true }
+            if library.rememberLocalMarks(editorKey, track.sampleMarks(editorKey)) { changed = true }
         }
         if changed { libEdit { _ in } }
     }

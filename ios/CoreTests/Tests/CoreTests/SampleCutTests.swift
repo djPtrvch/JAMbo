@@ -48,7 +48,8 @@ final class SampleCutTests: XCTestCase {
         t.addSlice("a", at: 0.6)
         _ = t.setSliceNote("a", 2, note: 60, notes: [48, 49, 50])
         // 120 BPM: доля — 24000; метки на 0, 1, 2, 3 доли.
-        t.autoWarp("a", onsets: [24000, 48000, 72000], frames: frames, detectedBpm: 120, grid: 1)
+        t.setWarpBpm("a", 120)
+        for at in [0.0, 0.25, 0.5, 0.75] { t.addWarp("a", at: at, frames: frames, detectedBpm: 120) }
         // Вырезаем 24000..<48000 (ровно одну долю).
         let (i0, i1) = SampleEdit.cutRange(frames, 0.25, 0.5)!
         t.carryCut("a", "b", frames: frames, i0, i1, detectedBpm: 120)
@@ -73,7 +74,8 @@ final class SampleCutTests: XCTestCase {
         t.addSlice("a", at: 0.6)
         _ = t.setSliceNote("a", 1, note: 60, notes: [48, 49, 50])
         // 120 BPM: доля — 24000; метки на 0, 1, 2, 3 доли.
-        t.autoWarp("a", onsets: [24000, 48000, 72000], frames: frames, detectedBpm: 120, grid: 1)
+        t.setWarpBpm("a", 120)
+        for at in [0.0, 0.25, 0.5, 0.75] { t.addWarp("a", at: at, frames: frames, detectedBpm: 120) }
         // Оставляем 24000..<72000: маркер 0.1 вне — удаляется.
         let (i0, i1) = SampleEdit.trimRange(frames, 0.25, 0.75)
         t.carryTrim("a", "b", frames: frames, i0, i1, detectedBpm: 120)
@@ -84,11 +86,33 @@ final class SampleCutTests: XCTestCase {
         XCTAssertEqual(m[1].at * 48000, 57600 - 24000, accuracy: 1e-6)
         let w = t.warpInfo("b")
         XCTAssertEqual(w.bpm, 120, "BPM файла закреплён")
-        XCTAssertEqual(w.marks.map { $0.beat }, [0, 1, 2], "доли — от начала копии")
+        XCTAssertEqual(w.marks.map { $0.beat }, [1, 2, 3], "доли сохранены")
         XCTAssertEqual(w.marks[2].at, 1, accuracy: 1e-9)
         // NORMALIZE, MONO: всё как было.
         t.carryTrim("a", "c", frames: frames, 0, frames, detectedBpm: 120)
         XCTAssertEqual(t.sliceMarks("c"), t.sliceMarks("a"))
         XCTAssertEqual(t.warpInfo("c").marks, t.warpInfo("a").marks)
     }
+
+    func testBoundariesPreserveWarpSlopeAndPhase() {
+        var t = Track(index: 0)
+        let frames = 96000
+        t.putWarp("a", WarpInfo(bpm: 120, marks: [
+            WarpMark(at: 0, beat: -0.25), WarpMark(at: 0.5, beat: 2), WarpMark(at: 0.9, beat: 3)
+        ]))
+        let original = WarpMap(t.warpInfo("a"), frames: frames, bpm: 120)
+        t.carryTrim("a", "b", frames: frames, 12000, 84000, detectedBpm: 0)
+        let trim = WarpMap(t.warpInfo("b"), frames: 72000, bpm: 120)
+        t.carryCut("a", "c", frames: frames, 12000, 55000, detectedBpm: 0)
+        let cut = WarpMap(t.warpInfo("c"), frames: 53000, bpm: 120)
+        for frame in stride(from: 0.0, through: 72000, by: 4000) {
+            XCTAssertEqual(trim.beat(frame), original.beat(frame + 12000), accuracy: 1e-9)
+        }
+        let removed = original.beat(55000) - original.beat(12000)
+        for frame in stride(from: 0.0, through: 53000, by: 3000) {
+            let expected = frame <= 12000 ? original.beat(frame) : original.beat(frame + 43000) - removed
+            XCTAssertEqual(cut.beat(frame), expected, accuracy: 1e-9)
+        }
+    }
+
 }

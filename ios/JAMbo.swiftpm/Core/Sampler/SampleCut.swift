@@ -62,7 +62,7 @@ extension Track {
     /// долям, на длину вырезанного по карте), внутри — удаляются; метка на стыке — одна. С метками BPM файла
     /// закрепляется (копия определила бы свой — звук до первой и после последней метки поменялся бы).
     public mutating func carryCut(_ old: String, _ new: String, frames: Int, _ i0: Int, _ i1: Int,
-                                  detectedBpm: Double, follow: Double? = nil) {
+                                  detectedBpm: Double) {
         if old.isEmpty || new.isEmpty { return }
         let n: Int = frames - (i1 - i0)
         let gap: Double = WarpMap.minFrames / Double(Swift.max(1, n))
@@ -74,19 +74,28 @@ extension Track {
         }
         putMarks(new, marks)
         let w = warpInfo(old)
-        if w.isEmpty { return }
-        var out = WarpInfo(bpm: w.bpm, marks: [])
+        guard !w.isEmpty || detectedBpm > 0 else { return }
+        if i0 == 0 || i1 == frames {
+            carryTrimWarp(old, new, frames, i0 == 0 ? i1 : 0, i0 == 0 ? frames : i0, detectedBpm)
+            return
+        }
+        let bpm = WarpMap.bpm(w, detected: detectedBpm)
+        let map = WarpMap(w, frames: frames, bpm: bpm)
+        let join = map.beat(Double(i0))
+        let removed = map.beat(Double(i1)) - join
+        var out = WarpInfo(bpm: WarpMap.sourceBpm(w, detected: detectedBpm))
         out.off = w.off
-        if !w.marks.isEmpty {
-            let bpm: Double = WarpMap.bpm(w, detected: detectedBpm, follow: follow)
-            let map = WarpMap(w, frames: frames, bpm: bpm)
-            let span: Double = map.beat(Double(i1)) - map.beat(Double(i0))
-            out.bpm = bpm
-            for m in w.marks {
-                guard let at = SampleEdit.cutPlace(m.at, frames, i0, i1) else { continue }
-                let beat: Double = m.at * Double(frames) >= Double(i1) ? m.beat - span : m.beat
-                if let last = out.marks.last, at - last.at < gap || beat - last.beat < WarpMap.minBeat { continue }
-                out.marks.append(WarpMark(at: at, beat: beat))
+        if w.marks.isEmpty {
+            out.gridOrigin = w.gridOrigin
+        } else {
+            out.gridOrigin = 0
+            for (index, pos) in map.pos.enumerated() where pos < Double(i0) {
+                out.marks.append(WarpMark(at: pos / Double(n), beat: map.beats[index]))
+            }
+            out.marks.append(WarpMark(at: Double(i0) / Double(n), beat: join))
+            for (index, pos) in map.pos.enumerated() where pos > Double(i1) {
+                let at = (pos - Double(i1 - i0)) / Double(n)
+                out.marks.append(WarpMark(at: at, beat: map.beats[index] - removed))
             }
         }
         putWarp(new, out)
@@ -95,10 +104,9 @@ extension Track {
 
 extension Track {
     /// TRIM (оставлены кадры i0..<i1 из frames): маркеры нарезки и метки WARP сэмпла old — к копии new; вне
-    /// оставленного — удаляются, внутри — на прежнем месте звука. Доли меток — со сдвигом на целое число долей начала
-    /// (сетка та же); с метками BPM файла закрепляется. NORMALIZE и MONO — i0 = 0, i1 = frames (всё как было).
+    /// оставленного — удаляются, внутри сохраняют свои доли. На краях сохраняется наклон карты.
     public mutating func carryTrim(_ old: String, _ new: String, frames: Int, _ i0: Int, _ i1: Int,
-                                   detectedBpm: Double, follow: Double? = nil) {
+                                   detectedBpm: Double) {
         if old.isEmpty || new.isEmpty || i1 <= i0 { return }
         let n: Double = Double(i1 - i0)
         let a: Double = Double(i0)
@@ -110,20 +118,28 @@ extension Track {
             marks.append(SliceMark(at: (p - a) / n, note: m.note, role: m.role, free: m.free))
         }
         putMarks(new, marks)
+        carryTrimWarp(old, new, frames, i0, i1, detectedBpm)
+    }
+
+    private mutating func carryTrimWarp(_ old: String, _ new: String, _ frames: Int,
+                                        _ i0: Int, _ i1: Int, _ detectedBpm: Double) {
         let w = warpInfo(old)
-        if w.isEmpty { return }
-        var out = WarpInfo(bpm: w.bpm, marks: [])
-        out.off = w.off
-        if !w.marks.isEmpty {
-            let bpm: Double = WarpMap.bpm(w, detected: detectedBpm, follow: follow)
-            let map = WarpMap(w, frames: frames, bpm: bpm)
-            let shift: Double = i0 > 0 ? map.beat(a).rounded(.down) : 0
-            out.bpm = bpm
-            for m in w.marks {
-                let p: Double = m.at * Double(frames)
-                if p < a || p > b { continue }
-                out.marks.append(WarpMark(at: (p - a) / n, beat: m.beat - shift))
+        guard !w.isEmpty || detectedBpm > 0 else { return }
+        let bpm = WarpMap.bpm(w, detected: detectedBpm)
+        let map = WarpMap(w, frames: frames, bpm: bpm)
+        var out = w
+        out.bpm = WarpMap.sourceBpm(w, detected: detectedBpm)
+        if i0 == 0 && i1 == frames { putWarp(new, out); return }
+        if w.marks.isEmpty {
+            out.gridOrigin = map.gridOrigin - Double(i0) / map.perBeat
+        } else {
+            let a = Double(i0), b = Double(i1)
+            out.gridOrigin = 0
+            out.marks = [WarpMark(at: 0, beat: map.beat(a))]
+            for (index, p) in map.pos.enumerated() where p > a && p < b {
+                out.marks.append(WarpMark(at: (p - a) / (b - a), beat: map.beats[index]))
             }
+            out.marks.append(WarpMark(at: 1, beat: map.beat(b)))
         }
         putWarp(new, out)
     }

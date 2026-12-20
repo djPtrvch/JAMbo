@@ -20,7 +20,7 @@ extension Sampler {
     /// (−1 — нота в 1 шаг: Decay сразу после атаки; Int64.max — живая нота до release).
     public func trigger(track t: Int, at frame: Int64, notes: UnsafePointer<Int16>, count: Int, mask: VoiceMask,
                         vals: UnsafePointer<Float>?, hash: UInt64, gate: Int64, own isOwn: Bool, liveId live: Int,
-                        retrig: Bool = false) {
+                        retrig: Bool = false, previewBpm: Double? = nil) {
         guard let d = sound, t >= 0, t < d.trackCount else { return }
         modFrame = frame
         // Sidechain: каждая нота источника (не перезапуск звука на держащейся ноте).
@@ -41,6 +41,7 @@ extension Sampler {
         let sc: Int = warpPv ? 0 : Int(d.eSliceCount[e])
         let minLen: Double = 0.003 * sr
         if sc == 0 && end0 - start0 < minLen { return }
+        let stretchMode = warpPv || d.rateMode[d.s(t)] != 0
         let attack: Double = pv(d, t, VoiceParam.attack, mask, vals) / 1000
         let decay: Double = pv(d, t, VoiceParam.decay, mask, vals) / 1000
         if !retrig { legatoCut(t, notes, count, frame, attack) }
@@ -56,14 +57,29 @@ extension Sampler {
                     idx = j
                     break
                 }
-                if idx < 0 { continue }
-                a = d.sliceAt[s0 + idx] * Double(frames)
-                b = (idx + 1 < sc ? d.sliceAt[s0 + idx + 1] : 1) * Double(frames)
-                if b - a < minLen { continue }
-                ratio = 1
+                if idx < 0 && stretchMode {
+                    // В Stretch та же ступень в другой октаве играет тот же слайс с транспонированием.
+                    // Точные назначения MIDI имеют приоритет.
+                    var nearest = Int.max
+                    for j in 0..<sc {
+                        let delta = n - Int(d.sliceNote[s0 + j])
+                        if delta % 12 == 0 && abs(delta) < nearest {
+                            nearest = abs(delta)
+                            idx = j
+                        }
+                    }
+                }
+                if idx >= 0 {
+                    a = d.sliceAt[s0 + idx] * Double(frames)
+                    b = (idx + 1 < sc ? d.sliceAt[s0 + idx + 1] : 1) * Double(frames)
+                    ratio = pow(2, Double(n - Int(d.sliceNote[s0 + idx])) / 12)
+                } else if !stretchMode {
+                    continue
+                }
             }
+            if b - a < minLen { continue }
             let v = allocate(frame)
-            setupVoice(v, d, t, e, frame, a, b, ratio, n, attack, decay, gate, mask, vals)
+            setupVoice(v, d, t, e, frame, a, b, ratio, n, attack, decay, gate, mask, vals, previewBpm)
             own[v] = isOwn ? 1 : 0
             liveId[v] = live
             // Полоса воспроизведения: реверс — от конца отрезка к началу.
@@ -76,7 +92,7 @@ extension Sampler {
 
     func setupVoice(_ v: Int, _ d: SoundData, _ t: Int, _ e: Int, _ frame: Int64, _ a: Double, _ b: Double,
                             _ ratio: Double, _ n: Int, _ attack: Double, _ decay: Double, _ gate: Int64,
-                            _ mask: VoiceMask, _ vals: UnsafePointer<Float>?) {
+                            _ mask: VoiceMask, _ vals: UnsafePointer<Float>?, _ previewBpm: Double?) {
         active[v] = 1
         fading[v] = 0
         track[v] = t
@@ -101,7 +117,7 @@ extension Sampler {
         let mode: UInt8 = warpPv ? d.stretchAlgo : d.rateMode[d.s(t)]
         let ts: Bool = mode != 0
         tstr[v] = mode
-        srcBpm[v] = ts ? d.eBpm[e] : 0
+        srcBpm[v] = ts ? (previewBpm ?? d.eBpm[e]) : 0
         onsetAt[v] = mode == 1 ? d.eOnsets[e] : nil
         onsetCount[v] = mode == 1 ? d.eOnsetCount[e] : 0
         grainRatio[v] = pitchR

@@ -70,7 +70,6 @@ public struct SettingsMore: Equatable, Sendable {
     var mixHold: Bool = false
     var masterHold: Bool = false
     var clearSampleLocks: Bool = true
-    var warpProjectBpm: Bool = false
     var stretchBeat: Bool = false
     var pitchShiftTap: Bool = false
     var startEndShiftTap: Bool = false
@@ -213,13 +212,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
         get { return more[0].clearSampleLocks }
         set { more[0].clearSampleLocks = newValue }
     }
-    /// SETTINGS → SAMPLER → WARP TO PROJECT BPM (решение пользователя): у сэмплов с метками варпинга BPM файла всегда
-    /// равен темпу проекта и идёт за ним (свой BPM не действует); при входе в WARP у сэмпла без меток и своего BPM
-    /// файла BPM файла ставится равным темпу проекта; по умолчанию — нет.
-    public var warpProjectBpm: Bool {
-        get { return more[0].warpProjectBpm }
-        set { more[0].warpProjectBpm = newValue }
-    }
     /// SETTINGS → SAMPLER → STRETCH: алгоритм таймстретча RATE в режиме Stretch — NORMAL (фазовый вокодер, по
     /// умолчанию) или BEAT (WSOLA, для ударных лупов).
     public var stretchBeat: Bool {
@@ -356,7 +348,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
         mixHold = c.value("mixHold", false)
         masterHold = c.value("masterHold", false)
         clearSampleLocks = c.value("clearSampleLocks", true)
-        warpProjectBpm = c.value("warpProjectBpm", false)
         stretchBeat = c.value("stretchBeat", false)
         pitchShiftTap = c.value("pitchShiftTap", false)
         startEndShiftTap = c.value("startEndShiftTap", false)
@@ -428,7 +419,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
         try c.write(randomStepsAll, "randomStepsAll")
         try c.write(randomSamples, "randomSamples")
         try c.write(showPartType, "showPartType")
-        try c.write(warpProjectBpm, "warpProjectBpm")
     }
 }
 

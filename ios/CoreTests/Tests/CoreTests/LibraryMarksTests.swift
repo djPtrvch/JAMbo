@@ -6,7 +6,7 @@ final class LibraryMarksTests: XCTestCase {
         var t = Track(index: 0)
         t.addSlice("s", at: 0.25)
         t.addSlice("s", at: 0.5)
-        t.autoWarp("s", onsets: [24000, 48000], frames: 96000, detectedBpm: 120, grid: 1)
+        t.autoWarp("s", analysis: WarpAnalysis(bpm: 120, firstFrame: 2400))
         var lib = Library()
         XCTAssertTrue(lib.remember("s", t.sampleMarks("s")))
         XCTAssertFalse(lib.remember("s", t.sampleMarks("s")), "без перемен — без записи")

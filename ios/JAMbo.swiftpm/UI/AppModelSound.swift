@@ -99,7 +99,7 @@ extension AppModel {
                            levelRelative: settings.levelRelative, stretchBeat: settings.stretchBeat,
                            master: mixMaster,
                            extra: libPreviewKey.map { [$0] } ?? [], next: next, rebind: rebindNext,
-                           refB: refBActive, warpFollow: settings.warpProjectBpm)
+                           refB: refBActive)
         refBSent = refBActive
         rebindNext = false
         syncArp()
@@ -383,7 +383,8 @@ extension AppModel {
                    carry: ((inout Track, String, String) -> Void)? = nil) {
         let key = editorKey
         guard let src = sample(key) else { return }
-        let i = selectedTrack
+        let trackID = track.id
+        let projectID = _session.id
         let dir = store.dir
         let name = sampleName(key)
         let root = sampleRoot(key)
@@ -391,9 +392,11 @@ extension AppModel {
             let out = make(src)
             let newKey = SampleStore.store(out, dir: dir)
             await MainActor.run {
+                guard self._session.id == projectID,
+                      let i = self.project.tracks.firstIndex(where: { $0.id == trackID }),
+                      self.project.tracks[i].sample == key else { return }
                 self.store.add(newKey, out)
                 self.samplesVersion += 1
-                guard i < self.project.tracks.count else { return }
                 self.edit { p in
                     p.files[newKey] = name
                     if let r = root { p.roots[newKey] = r }
@@ -408,12 +411,11 @@ extension AppModel {
     func trimSample(_ a: Double, _ b: Double) {
         guard let src = sample(editorKey) else { return }
         let frames: Int = src.frames
-        let det: Double = src.loopBpm
-        let fol: Double? = warpFollowBpm
+        let det = warpDetectedBpm(src)
         let (i0, i1) = SampleEdit.trimRange(frames, a, b)
         editorRemap = (Double(i0) / Double(frames), Double(i1) / Double(frames))
         applyEdit({ SampleEdit.trim($0, a, b) }, carry: { t, old, new in
-            t.carryTrim(old, new, frames: frames, i0, i1, detectedBpm: det, follow: fol)
+            t.carryTrim(old, new, frames: frames, i0, i1, detectedBpm: det)
         })
     }
 
@@ -421,11 +423,10 @@ extension AppModel {
     private func applySameLength(_ make: @escaping (SampleData) -> SampleData) {
         guard let src = sample(editorKey) else { return }
         let frames: Int = src.frames
-        let det: Double = src.loopBpm
-        let fol: Double? = warpFollowBpm
+        let det = warpDetectedBpm(src)
         editorRemap = (0, 1)
         applyEdit(make, carry: { t, old, new in
-            t.carryTrim(old, new, frames: frames, 0, frames, detectedBpm: det, follow: fol)
+            t.carryTrim(old, new, frames: frames, 0, frames, detectedBpm: det)
         })
     }
 
@@ -433,11 +434,10 @@ extension AppModel {
     func cutSample(_ a: Double, _ b: Double) {
         guard let src = sample(editorKey), let (i0, i1) = SampleEdit.cutRange(src.frames, a, b) else { return }
         let frames: Int = src.frames
-        let det: Double = src.loopBpm
-        let fol: Double? = warpFollowBpm
+        let det = warpDetectedBpm(src)
         editorRemap = nil
         applyEdit({ SampleEdit.cut($0, a, b) }, carry: { t, old, new in
-            t.carryCut(old, new, frames: frames, i0, i1, detectedBpm: det, follow: fol)
+            t.carryCut(old, new, frames: frames, i0, i1, detectedBpm: det)
         })
     }
 

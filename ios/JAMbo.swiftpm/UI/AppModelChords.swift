@@ -281,8 +281,12 @@ extension AppModel {
         let info: WarpInfo? = t.warps[key]
         let frames: Double = Double(max(1, d.frames))
         var warp: WarpMap? = nil
-        if let i = info, !i.isEmpty, !i.isOff {
-            warp = WarpMap(i, frames: d.frames, bpm: WarpMap.bpm(i, detected: d.loopBpm, follow: warpFollowBpm))
+        if (t.params[Params.rateModeId] ?? 0) >= 0.5 {
+            let wi = info ?? WarpInfo()
+            let detected = warpDetectedBpm(d, info: wi)
+            if let bpm = WarpMap.sourceBpm(wi, detected: detected) {
+                warp = WarpMap(wi.isOff ? WarpInfo() : wi, frames: d.frames, bpm: bpm)
+            }
         }
         let stepSec: Double = 15 / max(1, project.bpm)
         let dur: Double = d.duration

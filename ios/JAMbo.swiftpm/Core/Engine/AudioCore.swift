@@ -112,8 +112,7 @@ public final class AudioCore: @unchecked Sendable {
                         octaves: [Int] = [],
                         tables: [String: WtTable] = [:], scSends: SidechainSends = SidechainSends(),
                         levelRelative: Bool = true, stretchBeat: Bool = false,
-                        master: [Double]? = nil, extra: [String] = [], next: [Int] = [], rebind: Bool = false, refB: Bool = false,
-                        warpFollow: Bool = false) {
+                        master: [Double]? = nil, extra: [String] = [], next: [Int] = [], rebind: Bool = false, refB: Bool = false) {
         releaseRetired()
         if lastSeq == nil || !SeqSnapshot.same(lastSeq!, project) {
             lastSeq = project
@@ -124,8 +123,7 @@ public final class AudioCore: @unchecked Sendable {
                                  scSends: scSends, levelRelative: levelRelative,
                                  stretchBeat: stretchBeat,
                                  slots: sequencer.launcher.slot, master: master, extra: extra,
-                                 next: next, keepAlt: altKeep, rebind: rebind, refB: refB,
-                                 warpFollow: warpFollow)
+                                 next: next, keepAlt: altKeep, rebind: rebind, refB: refB)
         altKeep = made.altKeep
         let snd = Unmanaged.passRetained(made)
         if !sounds.push(snd) { snd.release() }
@@ -364,6 +362,7 @@ public final class AudioCore: @unchecked Sendable {
             sequencer.clockPhase(step: step, frame: frame)
         case .tempo(let bpm):
             sequencer.set(bpm: bpm)
+            sampler.bpm = sequencer.bpm
         case .metronome(let on):
             sequencer.metronome = on
         case .metronomeGain(let g):
@@ -409,8 +408,8 @@ public final class AudioCore: @unchecked Sendable {
             sampler.preview(hash: h, a: a, b: b, at: sampleTime)
         case .previewStop:
             sampler.stopPreview(at: sampleTime)
-        case .warpPreview(let t, let h):
-            sampler.warpPreview(track: t, hash: h, at: sampleTime)
+        case .warpPreview(let t, let h, let sourceBpm):
+            sampler.warpPreview(track: t, hash: h, at: sampleTime, sourceBpm: sourceBpm)
         case .presetNote(let t, let n, let h, let locks):
             sampler.presetNote(track: t, note: n, hash: h, locks: locks, at: sampleTime)
         case .stemArm(let c, let on):

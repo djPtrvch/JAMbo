@@ -22,13 +22,19 @@ final class WarpTests: XCTestCase {
         XCTAssertEqual(WarpMap.bpm(WarpInfo(bpm: 98), detected: 125), 98)
     }
 
-    func testAutoSnapsToGrid() {
-        // 120 BPM, сетка 1/16 (0,25 доли = 6000 отсчётов).
-        let onsets: [Double] = [10, 6500, 11000, 12100, 30500]
-        let m = WarpMap.auto(onsets: onsets, frames: 48000, bpm: 120, grid: 0.25)
-        XCTAssertEqual(m.map { $0.beat }, [0, 0.25, 0.5, 1.25], "12100 попала на ту же долю, что 11000 — без метки")
-        XCTAssertEqual(m[0].at, 0, "начало сэмпла — на доле 0 (атака у самого начала — без своей метки)")
-        XCTAssertEqual(m[1].at * 48000, 6500, accuracy: 1e-6)
+    func testAutoWarpFindsPhaseWithoutQuantizingAttacks() throws {
+        let attacks: [Double] = [4800, 28800, 52800, 76800, 101200, 124800, 148800, 172800]
+        let analysis = try XCTUnwrap(WarpAnalysis.detect(attacks))
+        XCTAssertEqual(analysis.bpm, 120, accuracy: 0.5)
+        XCTAssertEqual(analysis.firstFrame, 4800, accuracy: 150)
+        XCTAssertNil(WarpAnalysis.detect([280, 19000]))
+        var t = Track(index: 0)
+        t.autoWarp("k", analysis: analysis)
+        let w = t.warpInfo("k")
+        XCTAssertTrue(w.marks.isEmpty)
+        let map = WarpMap(w, frames: 192000, bpm: analysis.bpm)
+        XCTAssertEqual(map.position(0), analysis.firstFrame, accuracy: 1e-9)
+        XCTAssertEqual(map.position(map.beat(101200)), 101200, accuracy: 1e-9)
     }
 
     func testEditsAndCoding() throws {
@@ -68,11 +74,11 @@ final class WarpTests: XCTestCase {
         u.sound = t.sound
         XCTAssertEqual(u.warps, t.warps)
         // CLEAR WARP — метки, свой BPM остаётся; без меток и BPM — записи нет.
-        t.clearWarp(key)
+        t.clearWarp(key, frames: 96000, detectedBpm: 120)
         XCTAssertEqual(t.warpInfo(key).marks.count, 0)
         XCTAssertEqual(t.warpInfo(key).bpm, WarpMap.bpmMax)
         t.setWarpBpm(key, Double?.none)
-        XCTAssertNil(t.warps[key])
+        XCTAssertNotNil(t.warps[key]?.gridOrigin)
         t.deleteWarp(key, 0)
         // Прежний файл без поля warps.
         let old = try JSONDecoder().decode(TrackSound.self, from: JSONEncoder().encode(Track(index: 0).sound))
@@ -116,10 +122,13 @@ final class WarpTests: XCTestCase {
         p.tracks[0].params["rate"] = 100
         p.tracks[0].params[Params.rateModeId] = pitchMode ? 0 : 1
         p.bpm = 120
+        p.tracks[0].setWarpBpm("k", 120)
         if warp {
-            p.tracks[0].setWarpBpm("k", 120)
-            p.tracks[0].autoWarp("k", onsets: s.onsets.list, frames: s.frames, detectedBpm: s.loopBpm, grid: 1)
-            if off { p.tracks[0].setWarpOff("k", true) }
+            var info = WarpInfo(bpm: 120, marks: [
+                WarpMark(at: 0, beat: 0), WarpMark(at: 0.55, beat: 2), WarpMark(at: 0.75, beat: 3)
+            ])
+            info.off = off ? true : nil
+            p.tracks[0].putWarp("k", info)
         }
         let core = AudioCore(master: false)
         core.publish(p, samples: ["k": s], stretchBeat: beat)
@@ -160,18 +169,11 @@ final class WarpTests: XCTestCase {
         let off = play(s, warp: true, beat: false, off: true)
         XCTAssertEqual(off.count, 4, "\(off)")
         if off.count == 4 { XCTAssertEqual(Double(off[2]), 52800, accuracy: 600, "выключен — как в файле") }
-        var t = Track(index: 0)
-        t.autoWarp("k", onsets: s.onsets.list, frames: s.frames, detectedBpm: s.loopBpm, grid: 1)
-        let n = t.warpInfo("k").marks.count
-        t.setWarpOff("k", true)
-        XCTAssertTrue(t.warpInfo("k").isOff)
-        XCTAssertEqual(t.warpInfo("k").marks.count, n, "метки остаются")
-        let back = try JSONDecoder().decode(WarpInfo.self, from: JSONEncoder().encode(t.warpInfo("k")))
+        let back = try JSONDecoder().decode(WarpInfo.self, from: Data(#"{"marks":[{"at":0,"beat":0}],"off":true}"#.utf8))
         XCTAssertTrue(back.isOff)
+        XCTAssertEqual(back.marks.count, 1)
         let old = try JSONDecoder().decode(WarpInfo.self, from: Data(#"{"marks":[]}"#.utf8))
-        XCTAssertFalse(old.isOff, "в прежних файлах поля нет — включён")
-        t.setWarpOff("k", false)
-        XCTAssertNil(t.warpInfo("k").off)
+        XCTAssertFalse(old.isOff)
     }
 
     /// ▶ WARP: дорожка в Rate Pitch — по карте (удар на доле); обычная нота той же дорожки — как в файле.
@@ -229,38 +231,50 @@ final class WarpTests: XCTestCase {
         if let h = without.first { XCTAssertEqual(Double(h), 4800, accuracy: 600, "без метки начала — как в файле") }
     }
 
-    /// WARP TO PROJECT BPM: у сэмпла с метками BPM файла — темп проекта (свой не действует); без меток и при
-    /// выключенном варпинге — как прежде; первые метки — по темпу проекта.
-    func testFollowProjectBpm() {
-        let marked = WarpInfo(bpm: 98, marks: [WarpMark(at: 0, beat: 0)])
-        XCTAssertEqual(WarpMap.bpm(marked, detected: 125, follow: 140), 140)
-        XCTAssertEqual(WarpMap.bpm(marked, detected: 125), 98)
-        XCTAssertEqual(WarpMap.bpm(WarpInfo(bpm: 98), detected: 125, follow: 140), 98, "без меток — свой")
-        var off = marked
-        off.off = true
-        XCTAssertEqual(WarpMap.bpm(off, detected: 125, follow: 140), 98, "варпинг выключен — свой")
-        var t = Track(index: 0)
-        // 96 BPM — доля 30000 отсчётов; атака на 30000 — доля 1 (по своим 120 была бы 1,25).
-        t.autoWarp("k", onsets: [30000], frames: 96000, detectedBpm: 120, grid: 0.25, follow: 96)
-        XCTAssertEqual(t.warpInfo("k").marks.map { $0.beat }, [0, 1])
-        var u = Track(index: 0)
-        u.addWarp("k", at: 0.3125, frames: 96000, detectedBpm: 120, follow: 96)
-        XCTAssertEqual(u.warpInfo("k").marks[0].beat, 1, accuracy: 1e-9)
-    }
-
-    /// Снимок звука: WARP TO PROJECT BPM — темп файла сэмпла с метками = темп проекта; выкл. — свой BPM файла.
-    func testSnapshotFollowsProjectBpm() {
+    func testSnapshotKeepsSourceTempoAndMapWhenProjectTempoChanges() {
         let s = hits()
         var p = Project()
         p.tracks[0].addSamples(["k"])
         p.tracks[0].params[Params.rateModeId] = 1
-        p.bpm = 133
         p.tracks[0].setWarpBpm("k", 120)
-        p.tracks[0].autoWarp("k", onsets: s.onsets.list, frames: s.frames, detectedBpm: s.loopBpm, grid: 1)
-        for (fol, want) in [(true, 133.0), (false, 120.0)] {
-            let snap = SoundSnapshot(p, samples: ["k": s], map: .chromatic, warpFollow: fol)
+        p.tracks[0].addWarp("k", at: 0.55, frames: s.frames, detectedBpm: 0)
+        p.tracks[0].moveWarp("k", 0, beat: 2)
+        for bpm in [60.0, 120, 133] {
+            p.bpm = bpm
+            let snap = SoundSnapshot(p, samples: ["k": s], map: .chromatic)
             let e = Int(snap.data.entryStart[0])
-            XCTAssertEqual(snap.data.eBpm[e], want)
+            XCTAssertEqual(snap.data.eBpm[e], 120)
+            let index = Int(snap.data.eWarpStart![e])
+            XCTAssertEqual(snap.data.warpU![index], 48000, accuracy: 1e-9)
+            XCTAssertEqual(snap.data.warpP![index], 52800, accuracy: 1e-9)
         }
+    }
+
+    func testDownbeatAndLibraryRoundTripKeepProjectOverride() throws {
+        var track = Track(index: 0)
+        track.setWarpBpm("k", 120)
+        track.addWarp("k", at: 0.55, frames: 96000, detectedBpm: 0)
+        track.moveWarp("k", 0, beat: 2)
+        let before = WarpMap(track.warpInfo("k"), frames: 96000, bpm: 120)
+        track.setWarpDownbeat("k", at: 0.55, frames: 96000, detectedBpm: 0)
+        let after = WarpMap(track.warpInfo("k"), frames: 96000, bpm: 120)
+        XCTAssertEqual(after.position(0), 52800, accuracy: 1e-9)
+        XCTAssertEqual(after.beat(72000) - after.beat(20000), before.beat(72000) - before.beat(20000),
+                       accuracy: 1e-9)
+        var library = Library()
+        library.rememberLocalMarks("k", track.sampleMarks("k"))
+        track.setWarpBpm("k", 110)
+        library.rememberLocalMarks("k", track.sampleMarks("k"))
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        XCTAssertTrue(LibraryStore(url: url).save(library))
+        let restored = LibraryStore(url: url).load()
+        var other = Track(index: 0)
+        other.addSlice("k", at: 0.5)
+        other.applyMarks("k", restored.marks["k"])
+        XCTAssertEqual(other.warpInfo("k").bpm, 120)
+        XCTAssertEqual(other.sliceMarks("k").count, 1)
+        track.applyMarks("k", restored.marks["k"])
+        XCTAssertEqual(track.warpInfo("k").bpm, 110)
     }
 }

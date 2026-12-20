@@ -94,10 +94,9 @@ struct EditorBar: View {
             .padding(.horizontal, 10)
     }
 
-    /// Тап — вид WARP; удержание — варпинг выкл./вкл. (метки остаются; выключен — надпись зачёркнута).
     private var warpButton: some View {
-        HoldToolButton(title: "WARP", enabled: data != nil && model.sampleRec.take == nil, lit: model.editorWarp,
-                       strike: model.editorWarpInfo.isOff, tap: { model.toggleWarp() }, hold: { model.toggleWarpOff() })
+        ToolButton(title: "WARP", enabled: data != nil && model.sampleRec.take == nil, lit: model.editorWarp,
+                   width: nil, quiet: true) { model.toggleWarp() }
     }
 
     /// LOAD и SAVE — перед ✕, жирным.

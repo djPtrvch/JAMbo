@@ -26,6 +26,12 @@ extension Library {
         marks[key] = now
         return true
     }
+    /// Автосохранение создаёт библиотечную карту один раз. Явный SAVE может её заменить.
+    @discardableResult
+    public mutating func rememberLocalMarks(_ key: String, _ m: SampleMarks) -> Bool {
+        return remember(key, SampleMarks(slices: m.slices, warp: marks[key]?.warp ?? m.warp))
+    }
+
 }
 
 extension Track {
@@ -37,9 +43,9 @@ extension Track {
 
     /// Запомненные в библиотеке — сэмплу key, если своих маркеров и меток у дорожки нет.
     public mutating func applyMarks(_ key: String, _ m: SampleMarks?) {
-        guard let m = m, !key.isEmpty, sampleMarks(key).isEmpty else { return }
-        putMarks(key, m.slices)
-        if let w = m.warp { putWarp(key, w) }
+        guard let m = m, !key.isEmpty else { return }
+        if sliceMarks(key).isEmpty { putMarks(key, m.slices) }
+        if warps[key] == nil, let w = m.warp { putWarp(key, w) }
     }
 }
 
@@ -48,12 +54,16 @@ extension SampleMarks {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CaseKey.self)
         slices = try c.read([SliceMark].self, "slices")
-        warp = try c.readOptional(WarpInfo.self, "warp")
+        let version = c.value("warpVersion", 1)
+        warp = (1...2).contains(version) ? try c.readOptional(WarpInfo.self, "warp") : nil
     }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CaseKey.self)
         try c.write(slices, "slices")
-        try c.writeOptional(warp, "warp")
+        if let warp {
+            try c.write(2, "warpVersion")
+            try c.write(warp, "warp")
+        }
     }
 }

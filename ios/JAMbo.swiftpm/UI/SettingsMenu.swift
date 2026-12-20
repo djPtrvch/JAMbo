@@ -191,7 +191,6 @@ enum SamplerSettings {
             .note("How Start and End go in steps of the sample length (0, 1/8, 1/4, 1/2, 3/4, the end). TAP: SHIFT + tap on Start or End switches that knob of the track to steps (Start Step, End Step) and back. HOLD: turn with SHIFT held — steps, without SHIFT — smooth."),
             .toggle("CLEAR SAMPLE LOCKS", st.clearSampleLocks) { m.setClearSampleLocks($0) },
             .note("ON: loading sounds from the library onto a track removes its sample locks — those steps play the track sound at their own note. Preset locks stay. OFF: sample locks keep their samples."),
-            .toggle("WARP TO PROJECT BPM", st.warpProjectBpm) { on in m.setWarpProjectBpm(on) },
             .note("ON: opening WARP for a sample without its own file BPM sets the file BPM to the project tempo."),
         ])
     }

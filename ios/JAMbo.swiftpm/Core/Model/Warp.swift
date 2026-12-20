@@ -31,16 +31,17 @@ public struct WarpMark: Codable, Equatable, Sendable {
 public struct WarpInfo: Codable, Equatable, Sendable {
     public var bpm: Double? = nil
     public var marks: [WarpMark] = []
-    /// Варпинг выключен (удержание WARP): метки и BPM остаются, звук — как без них (nil — включён; в прежних файлах
-    /// поля нет).
+    /// Обход карты из старых проектов. Ручная правка меток активирует карту.
     public var off: Bool? = nil
+    /// Положение 1.1.1 в четвертях карты до сдвига сетки.
+    public var gridOrigin: Double? = nil
 
     public init(bpm: Double? = nil, marks: [WarpMark] = []) {
         self.bpm = bpm
         self.marks = marks
     }
 
-    public var isEmpty: Bool { return bpm == nil && marks.isEmpty }
+    public var isEmpty: Bool { return bpm == nil && marks.isEmpty && gridOrigin == nil }
     public var isOff: Bool { return off == true }
 }
 
@@ -51,6 +52,7 @@ public struct WarpMap: Sendable {
     public let beats: [Double]
     /// Отсчётов на долю в темпе файла.
     public let perBeat: Double
+    public let gridOrigin: Double
 
     /// Самые узкие допуски: между метками не меньше 1/64 доли и 1 мс.
     public static let minBeat: Double = 1.0 / 64
@@ -62,22 +64,26 @@ public struct WarpMap: Sendable {
 
     public init(_ info: WarpInfo, frames: Int, bpm: Double) {
         pos = info.marks.map { $0.at * Double(frames) }
-        beats = info.marks.map { $0.beat }
+        let origin = info.gridOrigin ?? 0
+        gridOrigin = origin
+        beats = info.marks.map { $0.beat - origin }
         perBeat = AudioCore.sampleRate * 60 / Swift.max(1, bpm)
     }
 
-    /// BPM файла: темп проекта follow (WARP TO PROJECT BPM — у сэмпла с метками, варпинг включён), иначе свой, иначе
-    /// определённый сам, иначе 120.
-    public static func bpm(_ info: WarpInfo?, detected: Double, follow: Double? = nil) -> Double {
-        if let f = follow, let i = info, !i.marks.isEmpty, !i.isOff { return f }
-        if let b = info?.bpm { return b }
-        return detected > 0 ? detected : fallbackBpm
+    public static func sourceBpm(_ info: WarpInfo?, detected: Double) -> Double? {
+        if let b = info?.bpm, (bpmMin...bpmMax).contains(b) { return b }
+        return (bpmMin...bpmMax).contains(detected) ? detected : nil
+    }
+
+    /// 120 используется как масштаб редактора при неизвестном темпе.
+    public static func bpm(_ info: WarpInfo?, detected: Double) -> Double {
+        return sourceBpm(info, detected: detected) ?? fallbackBpm
     }
 
     /// Доля отсчёта p.
     public func beat(_ p: Double) -> Double {
         let n = pos.count
-        if n == 0 { return p / perBeat }
+        if n == 0 { return p / perBeat - gridOrigin }
         if p <= pos[0] { return beats[0] - (pos[0] - p) / perBeat }
         if p >= pos[n - 1] { return beats[n - 1] + (p - pos[n - 1]) / perBeat }
         var k = 1
@@ -89,7 +95,7 @@ public struct WarpMap: Sendable {
     /// Отсчёт доли b.
     public func position(_ b: Double) -> Double {
         let n = beats.count
-        if n == 0 { return b * perBeat }
+        if n == 0 { return (b + gridOrigin) * perBeat }
         if b <= beats[0] { return pos[0] - (beats[0] - b) * perBeat }
         if b >= beats[n - 1] { return pos[n - 1] + (b - beats[n - 1]) * perBeat }
         var k = 1
@@ -98,21 +104,7 @@ public struct WarpMap: Sendable {
         return pos[k - 1] + f * (pos[k] - pos[k - 1])
     }
 
-    /// AUTO WARP: метка начала сэмпла — на долю 0 (начало проигрывания), метки на атаки (отсчёты) — каждая на
-    /// ближайшую долю сетки grid (в четвертях); атака у самого начала или на той же доле, что и прежняя, — без метки.
-    public static func auto(onsets: [Double], frames: Int, bpm: Double, grid: Double) -> [WarpMark] {
-        let per: Double = AudioCore.sampleRate * 60 / Swift.max(1, bpm)
-        let g: Double = Swift.max(1.0 / 64, grid)
-        var out: [WarpMark] = [WarpMark(at: 0, beat: 0)]
-        var last: Double = 0
-        for p in onsets where p >= minFrames && p < Double(frames) {
-            let b: Double = (p / per / g).rounded() * g
-            if b <= last + minBeat / 2 { continue }
-            out.append(WarpMark(at: p / Double(frames), beat: b))
-            last = b
-        }
-        return out
-    }
+
 }
 
 extension Track {
@@ -127,38 +119,43 @@ extension Track {
     }
 
     /// BPM файла (nil — определённый сам), в пределах 20…400.
-    public mutating func setWarpBpm(_ key: String, _ bpm: Double?) {
+    public mutating func setWarpBpm(_ key: String, _ bpm: Double?, frames: Int = 0, detectedBpm: Double = 0) {
         var w = warpInfo(key)
-        w.bpm = bpm.map { Swift.min(WarpMap.bpmMax, Swift.max(WarpMap.bpmMin, $0)) }
+        let before = w
+        w.bpm = bpm.flatMap { $0.isFinite ? Swift.min(WarpMap.bpmMax, Swift.max(WarpMap.bpmMin, $0)) : nil }
+        if frames > 0 && before.gridOrigin != nil {
+            let oldMap = WarpMap(before, frames: frames, bpm: WarpMap.bpm(before, detected: detectedBpm))
+            let newMap = WarpMap(w, frames: frames, bpm: WarpMap.bpm(w, detected: detectedBpm))
+            w.gridOrigin = newMap.beat(oldMap.position(0)) + newMap.gridOrigin
+        }
         putWarp(key, w)
     }
 
     /// Новая метка в отсчёте at (доля длины) — на её нынешней доле (звук не меняется); номер метки или nil (слишком
     /// близко к соседней).
-    /// follow — темп проекта (WARP TO PROJECT BPM): по нему и первая метка (карта с метками пойдёт по нему же).
     @discardableResult
-    public mutating func addWarp(_ key: String, at: Double, frames: Int, detectedBpm: Double,
-                                 follow: Double? = nil) -> Int? {
+    public mutating func addWarp(_ key: String, at: Double, frames: Int, detectedBpm: Double) -> Int? {
         var w = warpInfo(key)
+        if w.marks.isEmpty && w.gridOrigin == nil { w.gridOrigin = 0 }
         let a: Double = Swift.min(1, Swift.max(0, at))
-        let map = WarpMap(w, frames: frames, bpm: w.isOff ? WarpMap.bpm(w, detected: detectedBpm)
-                                                           : follow ?? WarpMap.bpm(w, detected: detectedBpm))
+        let map = WarpMap(w, frames: frames, bpm: WarpMap.bpm(w, detected: detectedBpm))
         let p: Double = a * Double(frames)
         for m in w.marks where Swift.abs(m.at * Double(frames) - p) < WarpMap.minFrames { return nil }
         let k: Int = w.marks.firstIndex { $0.at > a } ?? w.marks.count
-        w.marks.insert(WarpMark(at: a, beat: map.beat(p)), at: k)
+        w.marks.insert(WarpMark(at: a, beat: map.beat(p) + map.gridOrigin), at: k)
+        w.off = nil
         putWarp(key, w)
         return k
     }
 
     /// Метка начала сэмпла (доля длины 0; нет — ставится на нынешней доле, звук не меняется); её номер — 0.
     @discardableResult
-    public mutating func warpStart(_ key: String, frames: Int, detectedBpm: Double, follow: Double? = nil) -> Int {
+    public mutating func warpStart(_ key: String, frames: Int, detectedBpm: Double) -> Int {
         var w = warpInfo(key)
         if let f = w.marks.first, f.at * Double(frames) < WarpMap.minFrames { return 0 }
-        let map = WarpMap(w, frames: frames, bpm: w.isOff ? WarpMap.bpm(w, detected: detectedBpm)
-                                                           : follow ?? WarpMap.bpm(w, detected: detectedBpm))
-        w.marks.insert(WarpMark(at: 0, beat: map.beat(0)), at: 0)
+        if w.marks.isEmpty && w.gridOrigin == nil { w.gridOrigin = 0 }
+        let map = WarpMap(w, frames: frames, bpm: WarpMap.bpm(w, detected: detectedBpm))
+        w.marks.insert(WarpMark(at: 0, beat: map.beat(0) + map.gridOrigin), at: 0)
         putWarp(key, w)
         return 0
     }
@@ -170,7 +167,8 @@ extension Track {
         let lo: Double = idx > 0 ? w.marks[idx - 1].beat + WarpMap.minBeat : -Double.greatestFiniteMagnitude
         let hi: Double = idx + 1 < w.marks.count ? w.marks[idx + 1].beat - WarpMap.minBeat : Double.greatestFiniteMagnitude
         if lo > hi { return }
-        w.marks[idx].beat = Swift.min(hi, Swift.max(lo, beat))
+        w.off = nil
+        w.marks[idx].beat = Swift.min(hi, Swift.max(lo, beat + (w.gridOrigin ?? 0)))
         putWarp(key, w)
     }
 
@@ -186,7 +184,8 @@ extension Track {
         let bHi: Double = idx + 1 < w.marks.count ? w.marks[idx + 1].beat - WarpMap.minBeat : Double.greatestFiniteMagnitude
         if aLo > aHi || bLo > bHi { return }
         w.marks[idx].at = Swift.min(aHi, Swift.max(aLo, at))
-        w.marks[idx].beat = Swift.min(bHi, Swift.max(bLo, beat))
+        w.off = nil
+        w.marks[idx].beat = Swift.min(bHi, Swift.max(bLo, beat + (w.gridOrigin ?? 0)))
         putWarp(key, w)
     }
 
@@ -197,29 +196,32 @@ extension Track {
         putWarp(key, w)
     }
 
-    /// Удержание WARP: выключить / включить варпинг сэмпла (метки и BPM остаются).
-    public mutating func setWarpOff(_ key: String, _ v: Bool) {
+    /// CLEAR WARP: снять деформацию, сохранив темп и позицию 1.1.1.
+    public mutating func clearWarp(_ key: String, frames: Int, detectedBpm: Double) {
         var w = warpInfo(key)
-        w.off = v ? true : nil
-        putWarp(key, w)
-    }
-
-    /// CLEAR WARP: все метки (свой BPM остаётся).
-    public mutating func clearWarp(_ key: String) {
-        var w = warpInfo(key)
+        let map = WarpMap(w, frames: frames, bpm: WarpMap.bpm(w, detected: detectedBpm))
+        if w.gridOrigin != nil || !w.marks.isEmpty { w.gridOrigin = map.position(0) / map.perBeat }
+        w.bpm = WarpMap.sourceBpm(w, detected: detectedBpm)
         w.marks = []
+        w.off = nil
         putWarp(key, w)
     }
 
-    /// AUTO WARP: метки на атаки сэмпла по сетке grid (в четвертях) — вместо прежних.
-    /// follow — темп проекта (WARP TO PROJECT BPM): атаки — по сетке в нём.
-    public mutating func autoWarp(_ key: String, onsets: [Double], frames: Int, detectedBpm: Double, grid: Double,
-                                  follow: Double? = nil) {
+    public mutating func setWarpDownbeat(_ key: String, at: Double, frames: Int, detectedBpm: Double) {
         var w = warpInfo(key)
-        let bpm: Double = w.isOff ? WarpMap.bpm(w, detected: detectedBpm) : follow ?? WarpMap.bpm(w, detected: detectedBpm)
-        w.marks = WarpMap.auto(onsets: onsets, frames: frames, bpm: bpm, grid: grid)
+        let map = WarpMap(w, frames: frames, bpm: WarpMap.bpm(w, detected: detectedBpm))
+        w.bpm = WarpMap.sourceBpm(w, detected: detectedBpm)
+        w.gridOrigin = map.beat(at * Double(frames)) + map.gridOrigin
         putWarp(key, w)
     }
+
+    /// AUTO WARP: у постоянного темпа достаточно исходного BPM и начала сетки.
+    public mutating func autoWarp(_ key: String, analysis: WarpAnalysis) {
+        var w = WarpInfo(bpm: analysis.bpm)
+        w.gridOrigin = analysis.firstFrame * analysis.bpm / (60 * AudioCore.sampleRate)
+        putWarp(key, w)
+    }
+
 }
 
 // Запись — как у синтезированной, но без своего перечисления CodingKeys (общий CaseKey; объём сборки, 18.11).
@@ -229,6 +231,7 @@ extension WarpInfo {
         bpm = try c.readOptional(Double.self, "bpm")
         marks = try c.read([WarpMark].self, "marks")
         off = try c.readOptional(Bool.self, "off")
+        gridOrigin = try c.readOptional(Double.self, "gridOrigin")
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -236,5 +239,6 @@ extension WarpInfo {
         try c.writeOptional(bpm, "bpm")
         try c.write(marks, "marks")
         try c.writeOptional(off, "off")
+        try c.writeOptional(gridOrigin, "gridOrigin")
     }
 }

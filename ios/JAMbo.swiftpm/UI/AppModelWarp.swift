@@ -10,24 +10,19 @@ extension AppModel {
         return track.warpInfo(editorKey)
     }
 
-    /// WARP TO PROJECT BPM: темп проекта (у сэмплов с метками он — BPM файла, свой не действует); выкл. — nil.
-    var warpFollowBpm: Double? {
-        return settings.warpProjectBpm ? project.bpm : nil
+    func warpDetectedBpm(_ d: SampleData, info: WarpInfo? = nil) -> Double {
+        let w = info ?? editorWarpInfo
+        if w.isOff { return d.loopBpm }
+        if !w.marks.isEmpty && w.gridOrigin == nil { return d.loopBpm > 0 ? d.loopBpm : WarpMap.fallbackBpm }
+        return d.warpAnalysis?.bpm ?? 0
     }
 
-    /// BPM файла идёт за темпом проекта (WARP TO PROJECT BPM, у сэмпла есть метки, варпинг включён).
-    var warpBpmFollows: Bool {
-        let w = editorWarpInfo
-        return settings.warpProjectBpm && !w.marks.isEmpty && !w.isOff
-    }
-
-    /// BPM файла: темп проекта (WARP TO PROJECT BPM), иначе свой, иначе определённый сам, иначе 120.
-    func warpBpm(_ d: SampleData) -> Double {
-        return WarpMap.bpm(editorWarpInfo, detected: d.loopBpm, follow: warpFollowBpm)
+    func warpBpm(_ d: SampleData) -> Double? {
+        return WarpMap.sourceBpm(editorWarpInfo, detected: warpDetectedBpm(d))
     }
 
     func warpMap(_ d: SampleData) -> WarpMap {
-        return WarpMap(editorWarpInfo, frames: d.frames, bpm: warpBpm(d))
+        return WarpMap(editorWarpInfo, frames: d.frames, bpm: warpBpm(d) ?? WarpMap.fallbackBpm)
     }
 
     func toggleWarp() {
@@ -35,64 +30,60 @@ extension AppModel {
         releaseFlag()
         warpSel = nil
         editorWarp.toggle()
-        // WARP TO PROJECT BPM: у сэмпла без меток и своего BPM — BPM файла = темп проекта (одна запись UNDO); с
-        // метками BPM файла и так идёт за темпом проекта.
-        if editorWarp && settings.warpProjectBpm && editorWarpInfo.bpm == nil && !editorKey.isEmpty {
-            setWarpBpm(project.bpm)
-        }
-    }
-
-    /// Удержание WARP: варпинг сэмпла выкл./вкл. (метки и BPM остаются; одна запись UNDO).
-    func toggleWarpOff() {
-        let key = editorKey
-        if key.isEmpty { return }
-        let v: Bool = !editorWarpInfo.isOff
-        editTrack { t in t.setWarpOff(key, v) }
     }
 
     /// Свой BPM файла (nil — определённый сам).
     func setWarpBpm(_ v: Double?) {
         let key = editorKey
-        if key.isEmpty { return }
-        editTrack { t in t.setWarpBpm(key, v) }
+        guard let d = sample(key) else { return }
+        let detected = warpDetectedBpm(d)
+        editTrack { t in t.setWarpBpm(key, v, frames: d.frames, detectedBpm: detected) }
     }
 
-    func autoWarp() {
+    @discardableResult
+    func autoWarp() -> Bool {
         let key = editorKey
-        guard !key.isEmpty, let d = sample(key) else { return }
-        let ons: [Double] = d.onsets.list
-        let det: Double = d.loopBpm
-        let g: Double = warpGrid
+        guard !key.isEmpty, let d = sample(key) else { return false }
+        let manual = editorWarpInfo.bpm
+        let analysis = manual == nil ? d.warpAnalysis : WarpAnalysis.detect(d.onsets.list, bpm: manual)
+        guard let analysis else { return false }
         warpSel = nil
-        let fol: Double? = warpFollowBpm
-        editTrack { t in t.autoWarp(key, onsets: ons, frames: d.frames, detectedBpm: det, grid: g, follow: fol) }
+        editTrack { $0.autoWarp(key, analysis: analysis) }
+        return true
+    }
+
+    func setWarpDownbeat() {
+        let key = editorKey
+        guard let d = sample(key), let i = warpSel, editorWarpInfo.marks.indices.contains(i) else { return }
+        let mark = editorWarpInfo.marks[i]
+        let detected = warpDetectedBpm(d)
+        editTrack { $0.setWarpDownbeat(key, at: mark.at, frames: d.frames, detectedBpm: detected) }
     }
 
     func clearWarp() {
         let key = editorKey
-        if key.isEmpty { return }
+        guard let d = sample(key) else { return }
         warpSel = nil
-        editTrack { t in t.clearWarp(key) }
+        let detected = warpDetectedBpm(d)
+        editTrack { $0.clearWarp(key, frames: d.frames, detectedBpm: detected) }
     }
 
     /// Новая метка в доле длины f (на своей доле — звук не меняется).
     func addWarp(at f: Double) {
         let key = editorKey
         guard !key.isEmpty, let d = sample(key) else { return }
-        let det: Double = d.loopBpm
+        let det = warpDetectedBpm(d)
         warpSel = nil
-        let fol: Double? = warpFollowBpm
-        editTrack { t in t.addWarp(key, at: f, frames: d.frames, detectedBpm: det, follow: fol) }
+        editTrack { t in t.addWarp(key, at: f, frames: d.frames, detectedBpm: det) }
     }
 
     /// Метка начала сэмпла (нет — ставится на своей доле); номер 0.
     func warpStartMark() -> Int {
         let key = editorKey
         guard !key.isEmpty, let d = sample(key) else { return -1 }
-        let det: Double = d.loopBpm
+        let det = warpDetectedBpm(d)
         var k = 0
-        let fol: Double? = warpFollowBpm
-        editTrack { t in k = t.warpStart(key, frames: d.frames, detectedBpm: det, follow: fol) }
+        editTrack { t in k = t.warpStart(key, frames: d.frames, detectedBpm: det) }
         return k
     }
 
@@ -124,8 +115,8 @@ extension AppModel {
             return
         }
         let key = editorKey
-        guard !key.isEmpty, sample(key) != nil else { return }
+        guard !key.isEmpty, let d = sample(key) else { return }
         previewOn = true
-        audio.core.events.push(.warpPreview(track: selectedTrack, hash: SoundKey.hash(key)))
+        audio.core.events.push(.warpPreview(track: selectedTrack, hash: SoundKey.hash(key), sourceBpm: warpBpm(d)))
     }
 }

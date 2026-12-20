@@ -14,7 +14,7 @@ struct WarpView {
 
     /// Диапазон по карте: от min(0, начала сэмпла) до конца сэмпла (с запасом в долю), целыми долями.
     static func range(_ map: WarpMap, frames: Int) -> (Double, Double) {
-        let a: Double = Swift.min(0, map.beat(0)).rounded(.down)
+        let a: Double = map.beat(0).rounded(.down)
         let b: Double = Swift.max(a + 1, (map.beat(Double(frames)) + 1).rounded(.up))
         return (a, b)
     }
@@ -63,7 +63,7 @@ final class WarpPeakCache {
     func lanes(_ s: SampleData, key: String, width w: Int, view: EditorWindow, wv: WarpView) -> [[(Float, Float)]] {
         let ps: [String] = wv.map.pos.map { String(Int($0)) }
         let bs: [String] = wv.map.beats.map { String($0) }
-        let head: String = "\(key)|\(s.frames)|\(w)|\(view.a)|\(view.span)|\(wv.b0)|\(wv.b1)|\(wv.map.perBeat)|"
+        let head: String = "\(key)|\(s.frames)|\(w)|\(view.a)|\(view.span)|\(wv.b0)|\(wv.b1)|\(wv.map.perBeat)|\(wv.map.gridOrigin)|"
         let sg: String = head + ps.joined(separator: ",") + "|" + bs.joined(separator: ",")
         if sg == sig { return lanes }
         sig = sg
@@ -84,6 +84,7 @@ struct WarpBar: View {
     let data: SampleData?
     /// ▶ в строке (false — его ставит строка редактора под PLAY верхней панели).
     var showPlay: Bool = true
+    @State private var uncertain: Bool = false
     @State private var input: Bool = false
     @State private var text: String = ""
     @State private var lastTap: Date = .distantPast
@@ -101,15 +102,20 @@ struct WarpBar: View {
             if showPlay {
                 PlayToolButton(on: model.previewOn, enabled: has) { model.toggleWarpPreview() }
             }
-            // WARP TO PROJECT BPM: у сэмпла с метками BPM файла — темп проекта (серый, не правится).
-            bpmButton(has && !model.warpBpmFollows)
+            bpmButton(has)
                 .inputAlert("FILE BPM", shown: $input, text: $text, keyboard: .decimalPad, extra: "AUTO",
                             extraAction: { model.setWarpBpm(nil) }) { enter() }
             ForEach(0..<WarpBar.grids.count, id: \.self) { i in
                 let g: (String, Double) = WarpBar.grids[i]
                 ToolButton(title: g.0, lit: model.warpGrid == g.1, width: nil, quiet: true) { model.warpGrid = g.1 }
             }
-            ToolButton(title: "AUTO WARP", enabled: has, width: nil, quiet: true) { model.autoWarp() }
+            ToolButton(title: "SET 1.1.1", enabled: has && model.warpSel != nil, width: nil, quiet: true) {
+                model.setWarpDownbeat()
+            }
+            ToolButton(title: uncertain ? "CHECK BPM" : "AUTO WARP", enabled: has, width: nil, quiet: true) {
+                uncertain = !model.autoWarp()
+            }
+            .onChange(of: model.editorKey) { _, _ in uncertain = false }
             ToolButton(title: "CLEAR WARP", enabled: has && marks > 0, width: nil, quiet: true) { model.clearWarp() }
         }
     }
@@ -125,7 +131,7 @@ struct WarpBar: View {
                     guard has, let d = data else { return }
                     if dragStart == nil {
                         model.beginGesture()
-                        dragStart = model.warpBpm(d)
+                        dragStart = model.warpBpm(d) ?? WarpMap.fallbackBpm
                         dragMoved = false
                     }
                     let dy: CGFloat = g.translation.height
@@ -143,8 +149,7 @@ struct WarpBar: View {
     }
 
     private var bpmText: String {
-        guard let d = data else { return "BPM" }
-        let v: Double = model.warpBpm(d)
+        guard let d = data, let v = model.warpBpm(d) else { return "BPM —" }
         let s: String = v == v.rounded() ? "\(Int(v))" : String(format: "%.1f", v)
         return s + " BPM"
     }
@@ -154,8 +159,7 @@ struct WarpBar: View {
         let now = Date()
         if now.timeIntervalSince(lastTap) < EqPlot.doubleTap, let d = data {
             lastTap = .distantPast
-            let v: Double = model.warpBpm(d)
-            text = v == v.rounded() ? "\(Int(v))" : String(format: "%.2f", v)
+            text = model.warpBpm(d).map { String(format: "%.2f", $0) } ?? ""
             input = true
         } else {
             lastTap = now
@@ -163,7 +167,10 @@ struct WarpBar: View {
     }
 
     private func enter() {
-        if let v = Double(text.replacingOccurrences(of: ",", with: ".")), v > 0 { model.setWarpBpm(v) }
+        if let v = Double(text.replacingOccurrences(of: ",", with: ".")), v.isFinite, v > 0 {
+            model.setWarpBpm(v)
+            uncertain = false
+        }
     }
 }
 

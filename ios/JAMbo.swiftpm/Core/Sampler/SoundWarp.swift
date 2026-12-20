@@ -32,19 +32,22 @@ extension SoundSnapshot {
         d.warpP?.deallocate()
     }
 
-    /// Метки сэмпла s записи e (info — только у дорожки в TSTR; nil — без варпинга): свой BPM файла — в eBpm (с метками —
-    /// и определённый сам или 120; follow — темп проекта, WARP TO PROJECT BPM), метки — с позиции w таблиц.
-    static func putWarp(_ d: inout SoundData, _ e: Int, _ w: inout Int, _ info: WarpInfo?, _ s: SampleData,
-                        follow: Double? = nil) {
+    /// Исходный темп и карта в отсчётах исходного темпа. Темп проекта применяется к скорости голоса.
+    static func putWarp(_ d: inout SoundData, _ e: Int, _ w: inout Int, _ info: WarpInfo?, _ s: SampleData) {
         d.eWarpStart![e] = Int32(w)
         d.eWarpCount![e] = 0
-        guard let wi = info, !wi.isOff else { return }
-        if wi.marks.isEmpty {
-            if let b = wi.bpm { d.eBpm[e] = b }
+        let legacyMap = info?.marks.isEmpty == false && info?.gridOrigin == nil
+        if info?.isOff == true {
+            d.eBpm[e] = s.loopBpm
             return
         }
-        let bpm: Double = WarpMap.bpm(wi, detected: s.loopBpm, follow: follow)
-        d.eBpm[e] = bpm
+        let detected = WarpMap.sourceBpm(info, detected: 0) == nil
+            ? (legacyMap ? s.loopBpm : (s.warpAnalysis?.bpm ?? 0)) : 0
+        d.eBpm[e] = WarpMap.sourceBpm(info, detected: detected) ?? 0
+        guard let wi = info, !wi.marks.isEmpty else { return }
+        // Старые карты коротких сэмплов строились по 120 BPM при отсутствии анализа.
+        let bpm = WarpMap.bpm(wi, detected: detected)
+        if legacyMap { d.eBpm[e] = bpm }
         let map = WarpMap(wi, frames: s.frames, bpm: bpm)
         var n = 0
         while n < map.pos.count && w + n < maxWarps {
@@ -121,12 +124,12 @@ extension Sampler {
 
 extension Sampler {
     /// ▶ WARP: сэмпл hash дорожки t целиком, нота в исходной высоте, держится до конца сэмпла или стопа (stopPreview).
-    public func warpPreview(track t: Int, hash: UInt64, at: Int64) {
+    public func warpPreview(track t: Int, hash: UInt64, at: Int64, sourceBpm: Double?) {
         stopPreview(at: at)
         one.pointee = Int16(Params.sampleRoot)
         warpPv = true
         trigger(track: t, at: at, notes: one, count: 1, mask: 0, vals: nil, hash: hash, gate: Int64.max, own: true,
-                liveId: Sampler.warpLive)
+                liveId: Sampler.warpLive, previewBpm: sourceBpm)
         warpPv = false
     }
 }

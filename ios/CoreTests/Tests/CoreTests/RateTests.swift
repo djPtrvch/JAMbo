@@ -127,6 +127,7 @@ final class RateTests: XCTestCase {
     private func stretchFollowsTempoAndPitch(beat: Bool) {
         let core = AudioCore(master: false)
         var p = project(rate: 100, tstr: true, bpm: 60)
+        p.tracks[0].setWarpBpm("k", 120)
         p.tracks[0].params["pitch"] = 12
         core.publish(p, samples: ["k": sine(441, seconds: 2)], stretchBeat: beat)
         core.events.push(.tempo(60))
@@ -135,6 +136,34 @@ final class RateTests: XCTestCase {
         let o = render(core, frames: 200000)
         XCTAssertEqual(crossings(o, 20000, 48000), 882, accuracy: 4, "октава вверх")
         XCTAssertEqual(Double(lastSound(o)), 192000, accuracy: 600, "60 BPM к 120 — вдвое дольше")
+    }
+
+    func testWarpSliceOctavesAndTempoChange() {
+        for beat in [false, true] {
+            let core = AudioCore(master: false)
+            var p = project(rate: 100, tstr: true)
+            p.tracks[0].setWarpBpm("k", 120)
+            p.tracks[0].addSlice("k", at: 0)
+            p.tracks[0].addWarp("k", at: 0, frames: 96000, detectedBpm: 0)
+            p.tracks[0].addWarp("k", at: 0.5, frames: 96000, detectedBpm: 0)
+            core.publish(p, samples: ["k": sine(441, seconds: 2)], stretchBeat: beat)
+            core.events.push(.noteOn(track: 0, note: 60, id: 1, velocity: 1))
+            let first = render(core, frames: 24000)
+            XCTAssertEqual(crossings(first, 8000, 12000), 220, accuracy: 3)
+            core.events.push(.tempo(60))
+            let tail = render(core, frames: 151000)
+            XCTAssertEqual(crossings(tail, 20000, 24000), 441, accuracy: 4)
+            XCTAssertEqual(lastSound(tail), 144000, accuracy: 1100)
+        }
+    }
+
+    func testUnknownTempoDoesNotFollowProject() {
+        let core = AudioCore(master: false)
+        let p = project(rate: 100, tstr: true, bpm: 60)
+        core.publish(p, samples: ["k": sine(441, seconds: 2)])
+        core.events.push(.tempo(60))
+        core.events.push(.noteOn(track: 0, note: 48, id: 1, velocity: 1))
+        XCTAssertEqual(lastSound(render(core, frames: 110000)), 96000, accuracy: 600)
     }
 
     /// TSTR, RATE левее центра — реверс той же высоты.
