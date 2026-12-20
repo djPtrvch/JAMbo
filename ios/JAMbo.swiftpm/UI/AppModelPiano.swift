@@ -46,7 +46,7 @@ extension AppModel {
 
     func octaveRelease(_ arrow: Int, cancelled: Bool = false) {
         if let delta = octaveChord.release(arrow, cancelled: cancelled) {
-            setOctave(octave + delta)
+            if !transposeHeldSteps(delta) { setOctave(octave + delta) }
         }
     }
 

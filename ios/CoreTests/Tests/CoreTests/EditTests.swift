@@ -187,6 +187,44 @@ final class EditTests: XCTestCase {
         XCTAssertEqual(t.pages[0][0].notes, [127])
     }
 
+    func testTransposeHeldStepsKeepsNoteDataAndScope() {
+        var t = trackWith(pages: 2)
+        var chord = Step()
+        chord.on = true
+        chord.notes = [64, 71]
+        chord.len = 5
+        chord.lens = [2, 5]
+        chord.vels = [80, 102]
+        chord.locks = ["pitch": -1, "level": 102]
+        chord.sound = "chord.wav"
+        chord.soundLocks = ["level"]
+        t.withStep(0) { $0 = chord }
+        t.withStep(16) { $0 = chord }
+        t.withStep(17) { $0.notes = [111] }
+        let original = t
+        XCTAssertTrue(t.transposeSteps([16, 17], direction: 1, scale: nil, root: 0))
+        var expected = chord
+        expected.notes = [76, 83]
+        XCTAssertEqual(t.step(16), expected)
+        XCTAssertEqual(t.step(17), original.step(17))
+        XCTAssertEqual(t.step(0), original.step(0))
+        XCTAssertTrue(t.transposeSteps([16], direction: 1, scale: 0, root: 0))
+        expected.notes = [77, 84]
+        XCTAssertEqual(t.step(16), expected)
+        XCTAssertTrue(t.transposeSteps([16], direction: -1, scale: 0, root: 0))
+        XCTAssertTrue(t.transposeSteps([16], direction: -1, scale: nil, root: 0))
+        XCTAssertEqual(t, original)
+
+        t.withStep(0) { $0.notes = [60, 122] }
+        let atLimit = t
+        XCTAssertFalse(t.transposeSteps([0, 16], direction: 1, scale: nil, root: 0))
+        XCTAssertEqual(t, atLimit)
+        t.withStep(0) { $0.notes = [60, 61] }
+        let conflicting = t
+        XCTAssertFalse(t.transposeSteps([0], direction: 1, scale: 0, root: 0))
+        XCTAssertEqual(t, conflicting)
+    }
+
     func testLocksAndToggle() {
         var t = Track(index: 0)
         t.toggleStep(2, notes: [36])
