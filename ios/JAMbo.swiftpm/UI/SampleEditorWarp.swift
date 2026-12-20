@@ -84,7 +84,6 @@ struct WarpBar: View {
     let data: SampleData?
     /// ▶ в строке (false — его ставит строка редактора под PLAY верхней панели).
     var showPlay: Bool = true
-    @State private var uncertain: Bool = false
     @State private var input: Bool = false
     @State private var text: String = ""
     @State private var lastTap: Date = .distantPast
@@ -109,13 +108,9 @@ struct WarpBar: View {
                 let g: (String, Double) = WarpBar.grids[i]
                 ToolButton(title: g.0, lit: model.warpGrid == g.1, width: nil, quiet: true) { model.warpGrid = g.1 }
             }
-            ToolButton(title: "SET 1.1.1", enabled: has && model.warpSel != nil, width: nil, quiet: true) {
-                model.setWarpDownbeat()
+            ToolButton(title: "AUTO WARP", enabled: has, width: nil, quiet: true) {
+                model.autoWarp()
             }
-            ToolButton(title: uncertain ? "CHECK BPM" : "AUTO WARP", enabled: has, width: nil, quiet: true) {
-                uncertain = !model.autoWarp()
-            }
-            .onChange(of: model.editorKey) { _, _ in uncertain = false }
             ToolButton(title: "CLEAR WARP", enabled: has && marks > 0, width: nil, quiet: true) { model.clearWarp() }
         }
     }
@@ -123,7 +118,7 @@ struct WarpBar: View {
     /// BPM файла: палец вверх-вниз — 4 px на 1 BPM (одна запись UNDO), двойной тап — ввод числом.
     private func bpmButton(_ has: Bool) -> some View {
         Text(bpmText).font(.system(size: 13)).lineLimit(1).minimumScaleFactor(0.7)
-            .foregroundStyle(has ? theme.text : theme.off)
+            .foregroundStyle(bpmColor)
             .tile(dragStart != nil ? theme.panel : theme.panel2, radius: 8)
             .rectangularHitArea()
             .gesture(DragGesture(minimumDistance: 0)
@@ -148,6 +143,13 @@ struct WarpBar: View {
                 })
     }
 
+    private var bpmColor: Color {
+        guard let d = data else { return theme.off }
+        if model.warpAnalysisFailedKey == model.editorKey { return theme.rec }
+        if model.editorWarpInfo.bpm != nil || d.warpAnalysis != nil { return theme.accent }
+        return theme.dim
+    }
+
     private var bpmText: String {
         guard let d = data, let v = model.warpBpm(d) else { return "BPM —" }
         let s: String = v == v.rounded() ? "\(Int(v))" : String(format: "%.1f", v)
@@ -169,7 +171,6 @@ struct WarpBar: View {
     private func enter() {
         if let v = Double(text.replacingOccurrences(of: ",", with: ".")), v.isFinite, v > 0 {
             model.setWarpBpm(v)
-            uncertain = false
         }
     }
 }

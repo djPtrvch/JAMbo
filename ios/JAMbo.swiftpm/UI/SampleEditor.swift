@@ -58,12 +58,14 @@ struct SampleEditor: View {
                 view = EditorWindow()
             }
             touches.removeAll()
+            lastTap = (.distantPast, 0, -1)
             model.releaseFlag()
             model.warpSel = nil
             warpFrozen = nil
         }
         .onChange(of: model.editorWarp) { _, warp in
             touches.removeAll()
+            lastTap = (.distantPast, 0, -1)
             tip = nil
             warpFrozen = nil
             if let d = data { view = convertView(d, toWarp: warp) }
@@ -353,7 +355,7 @@ struct SampleEditor: View {
         if !touches.values.contains(where: { $0.kind != .nav }) { tip = nil }
         if t.kind == .warpTop {
             // Отпустили: метка — на место под линией, доля — к ближайшей линии GRID.
-            if t.moved, let d = model.sample(model.editorKey) {
+            if !cancelled, t.moved, let d = model.sample(model.editorKey) {
                 let wv = warpView(d)
                 let b: Double = wv.beat(geometry(size).frac(t.x))
                 let gs: Double = model.warpGrid
@@ -361,7 +363,6 @@ struct SampleEditor: View {
                 model.placeWarp(t.idx, at: at, beat: (b / gs).rounded() * gs)
             }
             warpFrozen = nil
-            return
         }
         if t.kind == .warp {
             warpFrozen = nil
@@ -378,12 +379,19 @@ struct SampleEditor: View {
             }
             if model.flagUsed { return }
         }
-        if cancelled { return }
-        // Тап без движения: одиночный ничего не делает, двойной — маркер (по пустому месту) или удаление (по флажку).
-        let tap: Bool = t.kind == .slice || t.kind == .warp ? !t.moved : (t.kind == .nav && t.axis == 0)
-        if !tap { return }
-        let flag: Int = t.kind == .slice ? t.idx : (t.kind == .warp && t.onMark ? t.idx : -1)
+        if cancelled || t.moved || t.axis != 0 || t.kind == .trim || (t.kind == .warp && !t.onMark) {
+            lastTap = (.distantPast, 0, -1)
+            return
+        }
+        // Верхний и нижний флажки, а также линия, относятся к одной метке.
+        let onMarker = t.kind == .slice || t.kind == .warpTop || (t.kind == .warp && t.onMark)
+        let flag = onMarker ? t.idx : -1
         let now = Date()
+        if model.editorWarp && flag >= 0 && now.timeIntervalSince(t.downAt) >= 0.55 {
+            lastTap = (.distantPast, 0, -1)
+            model.deleteWarp(flag)
+            return
+        }
         let dbl: Bool = now.timeIntervalSince(lastTap.t) < 0.35 && abs(p.x - lastTap.x) < 24 && lastTap.flag == flag
         if !dbl {
             lastTap = (now, p.x, flag)
@@ -391,9 +399,10 @@ struct SampleEditor: View {
         }
         lastTap = (Date.distantPast, 0, -1)
         if model.editorWarp {
-            if flag == EditorTouch.warpStart { return }
-            if flag >= 0 {
-                model.deleteWarp(flag)
+            if flag == EditorTouch.warpStart {
+                model.setWarpDownbeat(nil)
+            } else if flag >= 0 {
+                model.setWarpDownbeat(flag)
             } else if let d = model.sample(model.editorKey) {
                 // Метка — только в пределах сэмпла.
                 let f: Double = warpView(d).sample(geometry(size).frac(p.x))
@@ -523,6 +532,7 @@ struct EditorWindow: Equatable {
 
 struct EditorTouch {
     enum Kind { case trim, slice, warp, warpTop, nav }
+    let downAt: Date = Date()
     let kind: Kind
     var trimB: Bool = false
     var idx: Int = -1

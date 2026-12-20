@@ -118,7 +118,7 @@ public enum Fmt {
     /// Фильтр открыт (выключен): LP и LADDER — у правого края, HP — у левого; у BP — никогда.
     public static func filterOpen(_ v: Double, type: Int) -> Bool {
         if type == FilterType.hp { return v <= 0.5 }
-        if type == FilterType.bp { return false }
+        if type == FilterType.bp || type == FilterType.diode { return false }
         return v >= 99.5
     }
 
@@ -269,6 +269,10 @@ public enum Params {
         Fmt.filter(v, type: FilterType.ladder)
     }
 
+    public static let filterDiode = ParamDef(id: "filter", label: "Filter", min: 0, max: 100, def: 100) { v in
+        Fmt.filter(v, type: FilterType.diode)
+    }
+
     /// Тип фильтра звука (FilterType; значение звука дорожки и пресета, не на сетке, без p-lock шага).
     public static let filterTypeId = "filter.type"
 
@@ -277,6 +281,7 @@ public enum Params {
         if type == FilterType.hp { return filterHp }
         if type == FilterType.bp { return filterBp }
         if type == FilterType.ladder { return filterLadder }
+        if type == FilterType.diode { return filterDiode }
         return filterLp
     }
 

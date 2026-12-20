@@ -41,15 +41,15 @@ public struct Biquad {
 
     /// Ручка Filter, тип фильтра (FilterType) и Resonance → вид биквада (−1 LP, 1 HP, 2 BP, 3 LADDER), частота, Q (dB).
     /// ladder — голос умеет LADDER (SUB); иначе LADDER — LP.
-    public static func knob(_ v: Double, reso: Double, type: Double, ladder: Bool) -> (type: Int, hz: Double, q: Double) {
+    public static func knob(_ v: Double, reso: Double, type: Double, ladder: Bool, diode: Bool = false) -> (type: Int, hz: Double, q: Double) {
         let q: Double = 0.7 + reso / 100 * 18
         var ft: Int = FilterType.of(type)
-        if ft == FilterType.ladder && !ladder { ft = FilterType.lp }
+        if ft == FilterType.ladder && !ladder || ft == FilterType.diode && !diode { ft = FilterType.lp }
         if ft != FilterType.ladder && Fmt.filterOpen(v, type: ft) { return (-1, 20000, q) }
         let hz: Double = Fmt.filterHz(v)
         if ft == FilterType.hp { return (1, hz, q) }
         if ft == FilterType.bp { return (2, hz, q) }
-        if ft == FilterType.ladder { return (3, hz, q) }
+        if ft == FilterType.ladder || ft == FilterType.diode { return (ft, hz, q) }
         return (-1, hz, q)
     }
 

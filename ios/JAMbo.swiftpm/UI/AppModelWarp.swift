@@ -38,26 +38,34 @@ extension AppModel {
         guard let d = sample(key) else { return }
         let detected = warpDetectedBpm(d)
         editTrack { t in t.setWarpBpm(key, v, frames: d.frames, detectedBpm: detected) }
+        if warpAnalysisFailedKey == key { warpAnalysisFailedKey = nil }
     }
 
-    @discardableResult
-    func autoWarp() -> Bool {
+    func autoWarp() {
         let key = editorKey
-        guard !key.isEmpty, let d = sample(key) else { return false }
+        guard !key.isEmpty, let d = sample(key) else { return }
         let manual = editorWarpInfo.bpm
         let analysis = manual == nil ? d.warpAnalysis : WarpAnalysis.detect(d, bpm: manual)
-        guard let analysis else { return false }
+        guard let analysis else {
+            warpAnalysisFailedKey = key
+            return
+        }
+        if warpAnalysisFailedKey == key { warpAnalysisFailedKey = nil }
         warpSel = nil
         editTrack { $0.autoWarp(key, analysis: analysis) }
-        return true
     }
 
-    func setWarpDownbeat() {
+    func setWarpDownbeat(_ idx: Int?) {
         let key = editorKey
-        guard let d = sample(key), let i = warpSel, editorWarpInfo.marks.indices.contains(i) else { return }
-        let mark = editorWarpInfo.marks[i]
+        guard let d = sample(key) else { return }
+        var at = 0.0
+        if let idx {
+            let marks = editorWarpInfo.marks
+            guard marks.indices.contains(idx) else { return }
+            at = marks[idx].at
+        }
         let detected = warpDetectedBpm(d)
-        editTrack { $0.setWarpDownbeat(key, at: mark.at, frames: d.frames, detectedBpm: detected) }
+        editTrack { $0.setWarpDownbeat(key, at: at, frames: d.frames, detectedBpm: detected) }
     }
 
     func clearWarp() {

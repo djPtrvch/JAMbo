@@ -395,6 +395,9 @@ struct KnobView: View, Equatable {
                 text = p.format(p.fromNorm(m))
             }
         }
+        if state.param?.id == "filter", let space = text.firstIndex(of: " ") {
+            text.replaceSubrange(space...space, with: "\n")
+        }
         if saved { text = "SAVED" }
         return Text(text)
             .font(.system(size: 11, weight: saved ? .bold : .regular))

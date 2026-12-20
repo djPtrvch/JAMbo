@@ -70,6 +70,7 @@ public final class SynthVoices: RenderJobs {
     let fdip = UnsafeMutablePointer<Float>.allocate(capacity: slots)
     /// LADDER (SUB): состояние лестничного фильтра.
     let ladder = LadderFilter(slots: slots)
+    let diode = DiodeLadder(slots: slots)
     /// Слот занят до (затухающие сами — атака + 0,3 с + 4·Decay; остальные — до stopAt).
     let busyUntil = UnsafeMutablePointer<Int64>.allocate(capacity: slots)
     /// Голос затухающего самого движка; keep — огибающая с 1 (без атаки), ручки звука — за ~1 мс.
@@ -321,8 +322,9 @@ public final class SynthVoices: RenderJobs {
         widthPhase[v] = 0
         for k in 0..<3 { send[v * 3 + k] = Float(pv(d, t, VoiceParam.reverb + k, mask, vals) / 100) }
         let f = Biquad.knob(pv(d, t, VoiceParam.filter, mask, vals), reso: pv(d, t, VoiceParam.reso, mask, vals),
-                            type: pv(d, t, VoiceParam.ftype, mask, vals), ladder: e == Jambo.sub)
+                            type: pv(d, t, VoiceParam.ftype, mask, vals), ladder: e == Jambo.sub, diode: true)
         ladder.reset(v)
+        diode.reset(v)
         ftype[v] = f.type
         hz[v] = f.hz
         qDb[v] = f.q
@@ -521,7 +523,7 @@ public final class SynthVoices: RenderJobs {
         // входа фильтра (tanh движка выключен).
         let fty: Float = mask & bit[VoiceParam.ftype] != 0 ? locks[VoiceParam.ftype] : row[VoiceParam.ftype]
         let ladOK: Bool = e == Jambo.sub
-        let q4 = ladOK && fty > 2.5 ? 0 : q4k
+        let q4 = ladOK && fty > 2.5 && fty < 3.5 ? 0 : q4k
         let dec = knob(row, locks, mask, modE, t, frame0, VoiceParam.decay)
         let nt = Double(note[v])
         // Слежение ударных за нотами (PitchKey): C3 — высота ручки, другие ноты — на полутоны от неё.
@@ -588,7 +590,7 @@ public final class SynthVoices: RenderJobs {
         let levelT = Float(pow(knob(row, locks, mask, modE, t, frame0, VoiceParam.level) / 127, 1.5))
         let panT = Float(Swift.max(-1, Swift.min(1, knob(row, locks, mask, modE, t, frame0, VoiceParam.pan) / 64)))
         let fk = Biquad.knob(knob(row, locks, mask, modE, t, frame0, VoiceParam.filter), reso: knob(row, locks, mask, modE, t, frame0, VoiceParam.reso),
-                             type: Double(fty), ladder: ladOK)
+                             type: Double(fty), ladder: ladOK, diode: true)
         // keep: ручки слота на звучащем хвосте подстраиваются за ~1 мс (первые 10 мс ноты).
         let kf: Double = 1 - exp(-Double(m) / ((fast ? 0.001 : 0.015) * sr))
         level[v] += (levelT - level[v]) * Float(ks)
@@ -607,7 +609,14 @@ public final class SynthVoices: RenderJobs {
         // на цель, обратно на фильтр (проезд частоты через низы давал всплеск).
         let g0: Float = fdip[v]
         var cPrev: Biquad = coef[v]
-        let swap: Bool = Biquad.glide(&ftype[v], &hz[v], fk.type, fk.hz, kf)
+        let swap: Bool
+        if ftype[v] == 4 && fk.type == 4 {
+            // DIO держит обратную связь на всём ходе ENV/LFO. При скачке среза меняется только частота.
+            hz[v] += (fk.hz - hz[v]) * kf
+            swap = false
+        } else {
+            swap = Biquad.glide(&ftype[v], &hz[v], fk.type, fk.hz, kf)
+        }
         let dg: Float = Float(Double(m) / (Biquad.fadeTime * sr))
         let dgOut: Float = ftype[v] == 1 ? Float(Double(m) / (Biquad.fadeHpTime * sr)) : dg
         var retype: Bool = false
@@ -619,6 +628,7 @@ public final class SynthVoices: RenderJobs {
                 zR[v * 4 + k] = 0
             }
             ladder.reset(v)
+            diode.reset(v)
             retype = true
         }
         fdip[v] = swap && !retype ? Swift.max(0, g0 - dgOut) : Swift.min(1, g0 + dg)
@@ -637,6 +647,15 @@ public final class SynthVoices: RenderJobs {
         if ftype[v] == 3 && !stereo {
             ladder.run(v, outBuf, m, hz0: retype ? hz[v] : h0, hz1: hz[v], qDb: qDb[v], grit: q4k, sr: sr, fq: fq,
                        dfq: dfq)
+            c = Biquad()
+            cPrev = c
+        } else if ftype[v] == 4 {
+            let fromHz = retype ? hz[v] : h0
+            diode.run(v, outBuf, m, hz0: fromHz, hz1: hz[v], q0: q0, q1: qDb[v], sr: sr, mix: fq, mixStep: dfq)
+            if stereo || nativeUnison {
+                diode.run(v, outBufR, m, right: true, hz0: fromHz, hz1: hz[v], q0: q0, q1: qDb[v],
+                          sr: sr, mix: fq, mixStep: dfq)
+            }
             c = Biquad()
             cPrev = c
         }

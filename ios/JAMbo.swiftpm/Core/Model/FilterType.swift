@@ -1,7 +1,7 @@
 import Foundation
 
 // Тип фильтра голоса (9.11, решение пользователя): ручка Filter — частота на всём ходу (Fmt.filterHz), SHIFT + тап
-// по ней — тип. У всех движков и сэмплера — LP → HP → BP (12 dB); у SUB — LP → LADDER → BP. По умолчанию — LP.
+// по ней — тип. У синтов — LP → HP → BP → DIO, у SUB — LP → LAD → BP → DIO; у сэмплера — LP → HP → BP. По умолчанию — LP.
 // Значение звука дорожки (скрытое, Params.filterTypeId) и пресета, с пресет-локом; без p-lock шага, без LFO/ENV.
 
 public enum FilterType {
@@ -10,25 +10,32 @@ public enum FilterType {
     public static let bp = 2
     /// Лестничный фильтр 24 dB (Moog): только у SUB; GRIT — перегруз его входа.
     public static let ladder = 3
-    public static let names: [String] = ["LP", "HP", "BP", "LAD"]
+    public static let diode = 4
+    public static let names: [String] = ["LP", "HP", "BP", "LAD", "DIO"]
 
-    /// Тип по значению звука (0…3; другое — LP).
+    /// Тип по значению звука (0…4; другое — LP).
     public static func of(_ v: Double?) -> Int {
-        guard let v = v, v.isFinite else { return lp }
-        let i: Int = Int(v.rounded())
-        return i >= 0 && i <= ladder ? i : lp
+        guard let v = v else { return lp }
+        let rounded = v.rounded()
+        return (0...Double(diode)).contains(rounded) ? Int(rounded) : lp
     }
 
     /// Тип, который звучит у движка: LADDER — только у SUB (у других — LP).
     public static func effective(_ type: Int, sound: String) -> Int {
-        if type == ladder && SynthKey.engine(sound) != Jambo.sub { return lp }
+        let engine = SynthKey.engine(sound)
+        if type == ladder && engine != Jambo.sub { return lp }
+        if type == diode && engine == nil { return lp }
         return type
     }
 
-    /// Следующий тип по SHIFT + тапу: SUB — LP → LADDER → BP, остальные — LP → HP → BP; back — предыдущий (SHIFT +
+    /// Следующий тип по SHIFT + тапу; back — предыдущий (SHIFT +
     /// двойной тап отменяет первый тап).
     public static func next(_ type: Int, sound: String, back: Bool = false) -> Int {
-        let order: [Int] = SynthKey.engine(sound) == Jambo.sub ? [lp, ladder, bp] : [lp, hp, bp]
+        let engine = SynthKey.engine(sound)
+        let order: [Int]
+        if engine == Jambo.sub { order = [lp, ladder, bp, diode] }
+        else if engine != nil { order = [lp, hp, bp, diode] }
+        else { order = [lp, hp, bp] }
         let cur: Int = effective(type, sound: sound)
         guard let i = order.firstIndex(of: cur) else { return order[0] }
         return order[(i + (back ? order.count - 1 : 1)) % order.count]

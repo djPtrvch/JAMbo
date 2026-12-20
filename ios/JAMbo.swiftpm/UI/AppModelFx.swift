@@ -104,7 +104,7 @@ extension AppModel {
         return FilterType.effective(FilterType.of(track.params[Params.filterTypeId]), sound: track.sample)
     }
 
-    /// SHIFT + тап по Filter — следующий тип (у SUB — LP → LADDER → BP, у остальных — LP → HP → BP); открытый
+    /// SHIFT + тап по Filter — следующий тип текущего движка; открытый
     /// фильтр остаётся открытым, иначе частота прежняя. Одна запись UNDO.
     func filterShiftTap(undo: Bool) {
         let from: Int = filterType

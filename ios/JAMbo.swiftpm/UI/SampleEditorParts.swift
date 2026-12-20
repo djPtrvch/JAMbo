@@ -29,8 +29,9 @@ struct EditorBar: View {
         // ширину при WARP (решение пользователя).
         let midX: CGFloat = top.scale.minX + 2 * w + 2 * g
         let midW: CGFloat = max(0, top.patterns.minX - g - midX)
-        // WARP — шириной одной из шести кнопок правки: не меняется со строкой WARP; при ролях куска WARP скрыт.
-        let warpW: CGFloat = max(0, (midW - 5 * g) / 6)
+        // WARP и соседние действия делят доступную ширину поровну.
+        let columns: CGFloat = model.editorWarp ? 7 : 6
+        let warpW = max(0, (midW - (columns - 1) * g) / columns)
         return horizontalStack(spacing: g) {
             infoText.fixedFrame(width: infoW, alignment: .leading)
             playButton.fixedFrame(width: w)

@@ -255,6 +255,7 @@ final class WarpTests: XCTestCase {
         p.tracks[0].moveWarp("k", 0, beat: 2)
         for bpm in [60.0, 120, 133] {
             p.bpm = bpm
+            p.tracks[0].params["start"] = bpm - 60
             let snap = SoundSnapshot(p, samples: ["k": s], map: .chromatic)
             let e = Int(snap.data.entryStart[0])
             XCTAssertEqual(snap.data.eBpm[e], 120)

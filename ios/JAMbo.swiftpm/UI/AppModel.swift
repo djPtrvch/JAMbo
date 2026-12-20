@@ -369,6 +369,7 @@ final class AppModel {
     @ObservationIgnored var _warpGrid: Double = 0.25
     /// Выделенная метка варпинга (её тянут и из любого места полосы флажков).
     @ObservationIgnored var _warpSel: Int? = nil
+    var warpAnalysisFailedKey: String? = nil
     @ObservationIgnored var _soundMenu: SoundMenuState? = nil
     @ObservationIgnored var _importTarget: ImportTarget? = nil
     @ObservationIgnored var _importing: Bool = false
