@@ -87,7 +87,7 @@ extension Sampler {
             var amt = duckCur[t]
             var pl: Float = 0, pr: Float = 0
             if let r = rack {
-                let eb = d.sound[d.s(t)] == r.subHash ? r.subDuck : r.e
+                let eb = r.e
                 let s0L = sendL + t * 3 * Sampler.maxFrames, s0R = sendR + t * 3 * Sampler.maxFrames
                 // Входы эффектов дорожки (17.11 — свои у дорожки): посылы этого блока — записью, не сложением.
                 let i0L = r.inL + t * 3 * mf, i0R = r.inR + t * 3 * mf

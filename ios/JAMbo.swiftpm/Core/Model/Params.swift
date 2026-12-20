@@ -67,7 +67,8 @@ public final class ParamDef: @unchecked Sendable {
     }
 
     /// Значение → положение ручки 0…1.
-    public func toNorm(_ v: Double) -> Double {
+    public func toNorm(_ value: Double) -> Double {
+        let v = Params.effectiveDuckValue(id, value)
         if let o = offBottom { return v <= 0 ? 0 : o + (1 - o) * plain.toNorm(Swift.max(min, v)) }
         if let a = autoTop { return v >= MasterChain.autoValue ? 1 : (1 - a) * plain.toNorm(Swift.min(max, v)) }
         if exp { return log(v / min) / log(max / min) }
@@ -504,12 +505,22 @@ public enum Params {
             smooth("od.tone", "Drive High Cut", 0, 100, 50) { Fmt.hz(driveHighCutHz($0)) },
         ],
         [
-            smooth("sc.attack", "Duck Attack", 0.1, 100, 5, exp: true, Fmt.ms),
-            smooth("sc.release", "Duck Release", 10, 1000, 150, exp: true, Fmt.ms),
+            smooth("sc.attack", "Duck Attack", DuckShape.minAttack, DuckShape.maxAttack, 5, exp: true) { Fmt.ms(DuckShape.attackMs($0)) },
+            smooth("sc.release", "Duck Release", DuckShape.minRelease, DuckShape.maxRelease, 150, exp: true) { Fmt.ms(DuckShape.releaseMs($0)) },
             stepped("sc.source", "Duck Source", (0..<maxTracks).map { "\($0 + 1)" }),
-            smooth("sc.curve", "Duck Curve", 0, 100, 50, Fmt.pct),
+            smooth("sc.curve", "Duck Curve", 0, 100, 50) { Fmt.pct(DuckShape.curve($0)) },
         ],
     ]
+
+    /// Эффективные параметры Duck, в том числе у старых значений и p-lock.
+    public static func effectiveDuckValue(_ id: String, _ value: Double) -> Double {
+        switch id {
+        case "sc.attack": return DuckShape.attackMs(value)
+        case "sc.release": return DuckShape.releaseMs(value)
+        case "sc.curve": return DuckShape.curve(value)
+        default: return value
+        }
+    }
 
     /// Сетка FX 4×4 ряд за рядом.
     public static let fxGrid: [ParamDef] = (0..<16).map { i in fxColumns[i / 4][i % 4] }

@@ -46,13 +46,13 @@ extension AppModel {
 
     /// Значение FX на картинке — как на ручке: p-lock зажатого шага, иначе FX клипа.
     func fxShown(_ id: String) -> Double {
-        if let held = heldSteps.min(), let v = track.step(held)?.locks[id] { return v }
-        return project.fxValue(track: selectedTrack, id)
+        if let held = heldSteps.min(), let v = track.step(held)?.locks[id] { return Params.effectiveDuckValue(id, v) }
+        return Params.effectiveDuckValue(id, project.fxValue(track: selectedTrack, id))
     }
 
     /// Значение FX клипа (без p-lock).
     func fxValue(_ p: ParamDef) -> Double {
-        return project.fxValue(track: selectedTrack, p.id)
+        return Params.effectiveDuckValue(p.id, project.fxValue(track: selectedTrack, p.id))
     }
 
     /// Поворот ручки FX без зажатого шага: Reverb, Delay, Drive — в клип выбранной дорожки (TrackFx.swift), Duck —

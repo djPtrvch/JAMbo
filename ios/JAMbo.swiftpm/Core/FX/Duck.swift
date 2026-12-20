@@ -1,16 +1,58 @@
 import Foundation
 
-// Sidechain (совпадает с эталонами по отсчётам): огибающая приглушения e (0…1; 1 — полное приглушение), один экземпляр
-// на проект, входа нет. Громкость дорожки = 1 − amount·e (amount — ручка 3.4 Sidechain, у источника 0).
-// Триги источника приходят заранее (trig: кадр, attack, release, curve) и ждут в очереди по кадру; flush — остановка:
-// будущие триги отменяются (текущий возврат досчитывается). Attack — линейно от текущего e до 1 за max(1 мс, ATTACK)
-// (повторный триг — с текущего e), release — (1 − u)^q за RELEASE, q = 2·4^((50 − CURVE)/50); после RELEASE e = 0.
-// Очередь — фиксированный массив (без выделений в колбэке).
+// Огибающая приглушения e (0…1), одна на проект. Громкость дорожки = 1 − amount·e.
+// Триги привязаны к кадрам. Flush отменяет будущие триги, активная огибающая досчитывается.
+enum DuckShape {
+    static let minAttack = 5.0, maxAttack = 100.0
+    static let minRelease = 10.0, maxRelease = 1000.0
+    static let edge = 0.2
 
+    static func attackMs(_ value: Double) -> Double {
+        min(maxAttack, max(minAttack, value.isFinite ? value : minAttack))
+    }
+
+    static func releaseMs(_ value: Double) -> Double {
+        min(maxRelease, max(minRelease, value.isFinite ? value : minRelease))
+    }
+
+    static func curve(_ value: Double) -> Double {
+        min(100, max(0, value.isFinite ? value : 50))
+    }
+
+    static func exponent(_ value: Double) -> Double {
+        2 * pow(4, (50 - curve(value)) / 50)
+    }
+
+    static func attack(_ u: Double) -> Double {
+        u * u * (3 - 2 * u)
+    }
+
+    // На краях меняем ход времени. В точке стыка значение и наклон совпадают
+    // с линейным ходом, а кубический хвост даёт нулевой наклон даже при q = 0,5.
+    static func easedEdge(_ t: Double) -> Double {
+        edge * t * t * t * (6 + t * (-8 + 3 * t))
+    }
+
+    static func remaining(_ u: Double) -> Double {
+        if u < edge { return 1 - easedEdge(u / edge) }
+        let tail = 1 - u
+        return tail < edge ? easedEdge(tail / edge) : tail
+    }
+
+    static func release(_ u: Double, _ q: Double) -> Double {
+        pow(remaining(u), q)
+    }
+
+    static func releaseSlope(_ u: Double, _ q: Double) -> Double {
+        if u <= 0 || u >= 1 { return 0 }
+        let t = min(u, 1 - u) / edge
+        let speed = t < 1 ? t * t * (18 + t * (-32 + 15 * t)) : 1
+        return -q * pow(remaining(u), q - 1) * speed
+    }
+}
+
+// Очередь — фиксированный массив (без выделений в колбэке).
 public final class FxDuck {
-    static let minAttackMs: Double = 1
-    static let qBase: Double = 2
-    static let qRange: Double = 4
     static let reportFrames = 512
     static let reportFloor: Double = 0.001
     static let maxQueue = 256
@@ -21,6 +63,8 @@ public final class FxDuck {
     var stage = 0
     var pos: Double = 0
     var e0: Double = 0
+    var initialSlope: Double = 0
+    var joinFrames: Double = 0
     var A: Double = 1
     var R: Double = 1
     var q: Double = 2
@@ -86,15 +130,29 @@ public final class FxDuck {
     /// Округление: половина — вверх.
     static func jsRound(_ x: Double) -> Double { return (x + 0.5).rounded(.down) }
 
-    /// Триг: attack с текущего e.
+    /// Наклон на отсчёт в точке прерывания текущей огибающей.
+    func slope() -> Double {
+        if stage == 2 { return DuckShape.releaseSlope(pos / R, q) / R }
+        guard stage == 1 else { return 0 }
+        let u = pos / A
+        let base = (1 - e0) * 6 * u * (1 - u) / A
+        guard pos < joinFrames else { return base }
+        let t = pos / joinFrames
+        return base + initialSlope * (1 - t) * (1 - t) * (1 - 4 * t)
+    }
+
+    /// Повторный триг сохраняет e и его наклон. Затухающая поправка
+    /// сводит прежний наклон к новой атаке, оставаясь в пределах 0…1.
     func start(_ attack: Double, _ release: Double, _ curve: Double) {
+        initialSlope = slope()
         stage = 1
         pos = 0
         e0 = e
-        A = Swift.max(1, FxDuck.jsRound((Swift.max(FxDuck.minAttackMs, attack) / 1000) * sr))
-        R = Swift.max(1, FxDuck.jsRound((Swift.max(0, release) / 1000) * sr))
-        let c: Double = Swift.min(100, Swift.max(0, curve))
-        q = FxDuck.qBase * pow(FxDuck.qRange, (50 - c) / 50)
+        A = Swift.max(1, FxDuck.jsRound(DuckShape.attackMs(attack) * sr / 1000))
+        R = Swift.max(1, FxDuck.jsRound(DuckShape.releaseMs(release) * sr / 1000))
+        q = DuckShape.exponent(curve)
+        let room = initialSlope > 0 ? (1 - e0) * 0.5 : e0
+        joinFrames = initialSlope == 0 ? 0 : min(A * 0.25, room / abs(initialSlope))
     }
 
     /// Блок n отсчётов с кадра f0: e в out (перезаписывает).
@@ -114,7 +172,11 @@ public final class FxDuck {
             var v: Double = e
             if stage == 1 {
                 pos += 1
-                v = e0 + (1 - e0) * Swift.min(1, pos / A)
+                v = e0 + (1 - e0) * DuckShape.attack(pos / A)
+                if pos < joinFrames {
+                    let fade = 1 - pos / joinFrames
+                    v += initialSlope * pos * fade * fade * fade
+                }
                 if pos >= A {
                     stage = 2
                     pos = 0
@@ -127,7 +189,7 @@ public final class FxDuck {
                     v = 0
                     stage = 0
                 } else {
-                    v = pow(1 - u, q)
+                    v = DuckShape.release(u, q)
                 }
             }
             if !(v >= 0) { v = 0 } else if v > 1 { v = 1 }

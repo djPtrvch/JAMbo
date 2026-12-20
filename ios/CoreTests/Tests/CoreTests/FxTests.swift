@@ -18,7 +18,7 @@ final class FxTests: XCTestCase {
     func testDelay() throws { try check("delay", count: 4) }
     func testReverb() throws { try check("reverb", count: 4) }
     func testDrive() throws { try check("drive", count: 7) }
-    func testDuck() throws { try check("duck", count: 3) }
+    // Web-эталоны Duck исторические. Swift-огибающую проверяет DuckTests.
 
     /// SELF-TEST: у каждого случая — код эффекта и имя в строке.
     func testSelfTestNames() throws {

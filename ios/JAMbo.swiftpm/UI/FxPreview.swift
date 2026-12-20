@@ -314,14 +314,17 @@ struct FxDuckFrame: View {
             FxField.begin(&ctx, size)
             let w: CGFloat = FxField.x1 - FxField.x0
             let hh: CGFloat = FxField.bottom - FxField.top
-            let n: Int = 240
             var line = Path()
-            for i in 0...n {
-                let x: Double = Double(i) / Double(n)
-                let y: CGFloat = FxField.top + hh * CGFloat(1 - FxPicture.duckVolume(d, x))
-                let pt = CGPoint(x: FxField.x0 + w * CGFloat(x), y: y)
-                if i == 0 { line.move(to: pt) } else { line.addLine(to: pt) }
+            line.move(to: CGPoint(x: FxField.x0, y: FxField.top))
+            line.addLine(to: CGPoint(x: FxField.x0 + w * CGFloat(d.a0), y: FxField.top))
+            for (from, to) in [(d.a0, d.a1), (d.a1, d.r1)] {
+                for i in 1...64 {
+                    let x = i == 64 ? to : from + (to - from) * Double(i) / 64
+                    let y = FxField.top + hh * CGFloat(1 - FxPicture.duckVolume(d, x))
+                    line.addLine(to: CGPoint(x: FxField.x0 + w * CGFloat(x), y: y))
+                }
             }
+            line.addLine(to: CGPoint(x: FxField.x1, y: FxField.top))
             var area: Path = line
             area.addLine(to: CGPoint(x: FxField.x1, y: FxField.bottom))
             area.addLine(to: CGPoint(x: FxField.x0, y: FxField.bottom))

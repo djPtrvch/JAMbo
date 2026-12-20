@@ -2,7 +2,7 @@ import Foundation
 
 // Картинки FX в окне сэмпла (пока регулируют ручки FX, docs/ai/fx-eq.md «Анимация FX»): геометрия в долях 0…1
 // и в единицах поля 64×64 (как иконки движков), рисует UI (FxPreview). Формы — по тем же формулам, что в звуке: кривые Drive (FxDrive.shapeY, CRUSH), возврат
-// Duck (FxDuck: (1 − u)^q, q = 2·4^((50 − CURVE)/50)), частоты фильтров (Params.delayFilterFreq).
+// Duck (формы атаки и возврата из DuckShape), частоты фильтров (Params.delayFilterFreq).
 
 public enum FxPicture {
     // MARK: — поле и огибающая фильтра
@@ -202,7 +202,7 @@ public enum FxPicture {
     // MARK: — Duck
 
     /// Раскладка огибающей по ширине (доли): ровно до a0, спуск до a1, возврат до r1, дальше ровно. Ось нелинейная:
-    /// ширина спуска — по логарифму ATTACK (0,1–100 мс), возврата — по логарифму RELEASE (10–1000 мс).
+    /// ширина спуска и возврата — по логарифму ATTACK и RELEASE.
     public struct Duck: Equatable {
         public let a0: Double
         public let a1: Double
@@ -211,23 +211,22 @@ public enum FxPicture {
     }
 
     public static func duck(attack: Double, release: Double, curve: Double) -> Duck {
-        let a: Double = log(Swift.min(100, Swift.max(0.1, attack)) / 0.1) / log(1000.0)
-        let r: Double = log(Swift.min(1000, Swift.max(10, release)) / 10) / log(100.0)
+        let a = log(DuckShape.attackMs(attack) / DuckShape.minAttack) / log(DuckShape.maxAttack / DuckShape.minAttack)
+        let r = log(DuckShape.releaseMs(release) / DuckShape.minRelease) / log(DuckShape.maxRelease / DuckShape.minRelease)
         let a0: Double = 0.08
         let a1: Double = a0 + 0.04 + 0.22 * a
         let r1: Double = a1 + 0.2 + 0.46 * r
-        let c: Double = curve.isFinite ? curve : 50
-        let q: Double = 2 * pow(4, (50 - c) / 50)
+        let q = DuckShape.exponent(curve)
         return Duck(a0: a0, a1: a1, r1: r1, q: q)
     }
 
-    /// Громкость 0…1 в доле ширины x (спуск — прямая, как нарастание e; возврат — 1 − (1 − u)^q).
+    /// Громкость 0…1 в доле ширины x. Точка и линия используют те же формы, что и DSP.
     public static func duckVolume(_ d: Duck, _ x: Double) -> Double {
         if x <= d.a0 { return 1 }
-        if x < d.a1 { return 1 - (x - d.a0) / (d.a1 - d.a0) }
+        if x < d.a1 { return 1 - DuckShape.attack((x - d.a0) / (d.a1 - d.a0)) }
         if x < d.r1 {
             let u: Double = (x - d.a1) / (d.r1 - d.a1)
-            return 1 - pow(1 - u, d.q)
+            return 1 - DuckShape.release(u, d.q)
         }
         return 1
     }

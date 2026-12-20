@@ -41,12 +41,6 @@ public final class FxRack: RenderJobs {
     public let live: UnsafeMutablePointer<Double>
     /// Значения FX дорожек на блок: дорожка·fxCount.
     public let tlive: UnsafeMutablePointer<Double>
-    /// SUB читает сглаженную огибающую, чтобы короткий Duck не создавал щелчок на низких частотах.
-    let subDuck: UnsafeMutablePointer<Float>
-    let subHash: UInt64
-    private let subDuckRate: Float
-    private var subDuckLevel: Float = 0
-    private var hasSub = false
     var source = 0
     var anyDucked = false
     /// Покой эффектов дорожки (S14b): вход молчит и выход тише −120 dBFS дольше самого длинного внутреннего пути
@@ -108,10 +102,6 @@ public final class FxRack: RenderJobs {
         for (k, id) in Params.fxIds.enumerated() { (live + k).initialize(to: Params.byId[id]?.def ?? 0) }
         tlive = UnsafeMutablePointer<Double>.allocate(capacity: nt * Params.fxCount)
         for t in 0..<nt { (tlive + t * Params.fxCount).initialize(from: live, count: Params.fxCount) }
-        subDuck = UnsafeMutablePointer<Float>.allocate(capacity: maxFrames)
-        subDuck.initialize(repeating: 0, count: maxFrames)
-        subHash = SoundKey.hash(SynthKey.key(Jambo.sub))
-        subDuckRate = Float(1 - exp(-1 / (0.00075 * sampleRate)))
         revQuiet = UnsafeMutablePointer<Int>.allocate(capacity: nt)
         dlyQuiet = UnsafeMutablePointer<Int>.allocate(capacity: nt)
         odQuiet = UnsafeMutablePointer<Int>.allocate(capacity: nt)
@@ -131,7 +121,7 @@ public final class FxRack: RenderJobs {
         delay.deallocate()
         drive.deinitialize(count: nt)
         drive.deallocate()
-        for p in [inL, inR, e, outL, outR, tmpL, tmpR, subDuck] { p.deallocate() }
+        for p in [inL, inR, e, outL, outR, tmpL, tmpR] { p.deallocate() }
         for p in [revQuiet, dlyQuiet, odQuiet, jobTracks] { p.deallocate() }
         fed.deallocate()
         idle.deallocate()
@@ -190,6 +180,9 @@ public final class FxRack: RenderJobs {
             }
             t += 1
         }
+        live[FxRack.scAttack] = DuckShape.attackMs(live[FxRack.scAttack])
+        live[FxRack.scRelease] = DuckShape.releaseMs(live[FxRack.scRelease])
+        live[FxRack.scCurve] = DuckShape.curve(live[FxRack.scCurve])
         // LFO/ENV на ручках FX: источник — дорожка, выбранная при назначении; её эффекты (и общие значения).
         if let m = mod {
             p = 0
@@ -210,12 +203,10 @@ public final class FxRack: RenderJobs {
         }
         source = Int((live[FxRack.scSource]).rounded())
         anyDucked = false
-        hasSub = false
         t = 0
         while t < d.trackCount {
             let sound = d.s(t)
             if t != source && d.scAmount[sound] > 0 { anyDucked = true }
-            if d.sound[sound] == subHash { hasSub = true }
             t += 1
         }
     }
@@ -230,20 +221,6 @@ public final class FxRack: RenderJobs {
     /// Огибающая e на блок (после всех тригов секвенсора); входы дорожек — не записаны (микшер пишет посылы звучащих).
     public func prepare(blockStart: Int64, frames n: Int) {
         duck.process(blockStart: blockStart, out: e, frames: n)
-        if hasSub {
-            var level = subDuckLevel
-            let rate = subDuckRate
-            var i = 0
-            while i < n {
-                level += (e[i] - level) * rate
-                subDuck[i] = level
-                i += 1
-            }
-            subDuckLevel = level < 1e-8 ? 0 : level
-        } else {
-            // Если SUB появится посреди отпускания, его огибающая продолжится с текущего значения.
-            subDuckLevel = Float(duck.e)
-        }
         fed.update(repeating: 0, count: FxRack.tracks)
     }
 
