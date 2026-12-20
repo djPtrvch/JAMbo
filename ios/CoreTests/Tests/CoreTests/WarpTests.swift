@@ -37,6 +37,19 @@ final class WarpTests: XCTestCase {
         XCTAssertEqual(map.position(map.beat(101200)), 101200, accuracy: 1e-9)
     }
 
+    func testOneBarLoopFindsDownbeatAtSampleStart() throws {
+        var x = [Float](repeating: 0, count: 96000)
+        for beat in 0..<4 {
+            for i in 0..<480 {
+                x[beat * 24000 + i] = Float(0.8 * exp(-Double(i) / 60) * sin(Double(i) * 0.9))
+            }
+        }
+        let sample = SampleData(left: x, right: nil)
+        let analysis = try XCTUnwrap(sample.warpAnalysis)
+        XCTAssertEqual(analysis.bpm, 120, accuracy: 0.25)
+        XCTAssertEqual(analysis.firstFrame, 0)
+    }
+
     func testEditsAndCoding() throws {
         var t = Track(index: 0)
         let key = "k"

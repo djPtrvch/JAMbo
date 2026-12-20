@@ -9,7 +9,8 @@ public struct WarpAnalysis: Equatable, Sendable {
         let sr = AudioCore.sampleRate
         guard let first = onsets.first else { return nil }
         let times = onsets.prefix { $0 - first < 40 * sr }.map { ($0 - first) / sr }
-        guard times.count >= 4, let duration = times.last, duration >= 1.25 else { return nil }
+        guard times.count >= 3, let duration = times.last, duration >= 0.65 else { return nil }
+        if let manual, !(WarpMap.bpmMin...WarpMap.bpmMax).contains(manual) { return nil }
 
         func phase(_ bpm: Double) -> (strength: Double, angle: Double) {
             let step = bpm * (2 * Double.pi / 60)
@@ -39,10 +40,17 @@ public struct WarpAnalysis: Equatable, Sendable {
         }
 
         let (strength, angle) = phase(tempo)
-        guard strength >= 0.65 else { return nil }
+        // У лупа с атакой в первом кадре детектор может увидеть только три следующие доли.
+        let requiredStrength = times.count == 3 ? 0.95 : 0.65
+        guard strength >= requiredStrength else { return nil }
         let perBeat = 60 * sr / tempo
         var downbeat = first + angle / (2 * Double.pi) * perBeat
-        if downbeat < -0.03 * sr { downbeat += perBeat }
+        let startPhase = downbeat - (downbeat / perBeat).rounded() * perBeat
+        if abs(startPhase) < 0.02 * sr {
+            downbeat = 0
+        } else if downbeat < 0 {
+            downbeat += perBeat
+        }
         return WarpAnalysis(bpm: tempo, firstFrame: max(0, downbeat))
     }
 }

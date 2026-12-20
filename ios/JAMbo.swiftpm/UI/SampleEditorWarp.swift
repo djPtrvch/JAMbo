@@ -259,12 +259,13 @@ enum EditorWarpDraw {
 
     /// Обычный режим (маркеры нарезки): метки варпинга снизу — только для ориентира (серые, не выделяются); положение —
     /// доля длины сэмпла.
-    static func ghosts(_ ctx: GraphicsContext, _ g: EditorGeometry, _ marks: [WarpMark], _ c: EditorColors) {
+    static func ghosts(_ ctx: GraphicsContext, _ g: EditorGeometry, _ warp: WarpInfo, _ c: EditorColors) {
         let h: CGFloat = g.size.height
-        for m in marks {
+        let origin = warp.gridOrigin ?? 0
+        for m in warp.marks {
             let x: CGFloat = g.x(m.at)
             if x < -60 || x > g.size.width + 60 { continue }
-            flag(ctx, x, WarpView.label(m.beat), h, c.dim.opacity(0.7), c)
+            flag(ctx, x, WarpView.label(m.beat - origin), h, c.dim.opacity(0.7), c)
         }
     }
 

@@ -124,7 +124,7 @@ struct SampleEditor: View {
         let w: Int = max(1, Int(size.width))
         let lanes = cache.big(d, key: key, width: w, a: view.a, span: view.span)
         let marks: [SliceMark] = model.editorMarks
-        let warps: [WarpMark] = model.editorWarpInfo.marks
+        let warp: WarpInfo = model.editorWarpInfo
         let notes: [Int] = model.editorMarkNotes
         let heads = model.playheads(track: model.selectedTrack, key: key)
         let held: Set<Int> = Set(touches.values.compactMap { $0.kind == .slice ? $0.idx : nil })
@@ -137,7 +137,7 @@ struct SampleEditor: View {
             let g = EditorGeometry(size: sz, view: v)
             EditorDraw.lanes(ctx, g, lanes, colors)
             EditorDraw.trim(ctx, g, s, colors)
-            EditorWarpDraw.ghosts(ctx, g, warps, colors)
+            EditorWarpDraw.ghosts(ctx, g, warp, colors)
             EditorDraw.flags(ctx, g, marks, notes, held, refused, colors)
             EditorDraw.heads(ctx, g, heads, colors)
             EditorDraw.scrollbar(ctx, g, colors)
