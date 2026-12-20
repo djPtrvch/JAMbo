@@ -1,0 +1,43 @@
+# HANDOFF JAMbo
+
+## Текущее состояние
+
+| Сведения | Ревизия или версия |
+|---|---|
+| Рабочая ветка | [integration/jambo-stable](https://github.com/djPtrvch/JAMbo/tree/integration/jambo-stable) |
+| Актуальная ревизия приложения (0.1) | [`643b4b25d09356b4873a35f93e436ffb49ee1628`](https://github.com/djPtrvch/JAMbo/commit/643b4b25d09356b4873a35f93e436ffb49ee1628) |
+| Последняя подтверждённая на iPad ревизия (0.1) | [`2d0552cfd8a82a4492a9e2a33e6dd379bd99e72e`](https://github.com/djPtrvch/JAMbo/commit/2d0552cfd8a82a4492a9e2a33e6dd379bd99e72e). Пользователь подтвердил работу MIDI-управления и подсветки по Bluetooth MIDI |
+| Совместимая прошивка JAMboPAD | Factory 005 **0.9.12**, [ревизия прошивки `9d324bfc`](https://github.com/djPtrvch/SMC-Pad-Controller/commit/9d324bfc18a0bdf3ddb2506520d36b2d5bb6b107), [программатор](https://djptrvch.github.io/SMC-Pad-Controller/sincoota-005-buttons/) |
+| Стабильная ветка | [swift](https://github.com/djPtrvch/JAMbo/tree/swift) |
+
+- Объединены MIDI-ревизия `2d0552cfd` и HEAD калибровки DIO `98af8bd7` с изменением DSP `43c842dd`. Сверка 570 отслеживаемых файлов под `ios/` подтвердила совпадение с объединением изменений обеих веток. Предыдущий HEAD рабочей ветки `5b04f7d4` входит в историю объединённой ревизии.
+- На Linux со Swift 6.0.3 прошли все 723 Core-теста, включая MIDI, контроллеры и уровни DIO.
+- Xcode собрал Debug для iOS ARM64 и проверил ресурсы приложения. В Swift 5 прошёл разбор исходников, стенд MIDI подтвердил копирование нот, длины и параметр-локов, работу пустого источника и одиночный тап. [GitHub Actions](https://github.com/djPtrvch/JAMbo/actions/runs/50679041089)
+- Проверки на физическом iPad для объединённой ревизии открыты. Нужны проверка Bluetooth и USB MIDI с JAMboPAD, копирование шага и прослушивание DIO с разными уровнями Resonance.
+
+## Реестр выдачи
+
+Формат новых выдач — `0.N`, где `N` также записывается в `bundleVersion`. История манифеста содержит исходную пару `0.1` / `1`, общую для старых ревизий. GitHub Releases и версионных тегов JAMbo на момент перехода нет. Первый номер новой последовательности — `0.2`; строки `0.1` фиксируют известные ревизии прежней схемы.
+
+| Версия | Ветка приложения | SHA приложения | Статус проверки |
+|---|---|---|---|
+| `0.1` | `codex/button-mode-switching` | `2d0552cfd8a82a4492a9e2a33e6dd379bd99e72e` | Историческая. 719 Core-тестов, подтверждены Bluetooth MIDI и подсветка на iPad. |
+| `0.1` | `integration/jambo-stable` | `643b4b25d09356b4873a35f93e436ffb49ee1628` | Историческая, текущая рабочая. 723 Core-теста, Debug iOS ARM64; проверка на iPad открыта. |
+
+## Параллельные ветки
+
+| Ветка | Назначение и статус |
+|---|---|
+| [codex/playgrounds-single-target](https://github.com/djPtrvch/JAMbo/blob/eb5580301f09525cdfb933884793bb97cd3428be/HANDOFF.md) | Эксперимент облегчения сборки с одной целью Swift. Подтверждённый функциональный эталон указан в журнале эксперимента. |
+| [codex/playgrounds-lifecycle-diagnostic](https://github.com/djPtrvch/JAMbo/blob/aa80cfff1989e65ca69f7e18938c450a50f2847f/HANDOFF.md) | Диагностика фонового режима и повторного запуска. Проверка доставки уведомлений на iPad открыта. |
+| [codex/playgrounds-lifecycle-two-modules](https://github.com/djPtrvch/JAMbo/blob/ccbc64c764110286e19b665887028cf46c856097/HANDOFF.md) | Контрольное двухмодульное сравнение жизненного цикла. В журнале зафиксирован сбой сборки на iPad. |
+| [codex/playgrounds-modular](https://github.com/djPtrvch/JAMbo/blob/ad839b55924b5bd18579d3232c5c032100289a4a/HANDOFF.md) | Трёхмодульная основа и диагностика запуска. Дальнейшая разработка поведения продолжилась в `codex/playgrounds-modular-controls` и рабочей ветке. |
+| [codex/playgrounds-build-footprint](https://github.com/djPtrvch/JAMbo/blob/53938a0f/HANDOFF.md) | Замеры компиляции и сравнение конфигураций ARM64. Сохранена как контрольный эксперимент. |
+| [codex/jambo-midi-dio-integration](https://github.com/djPtrvch/JAMbo/tree/codex/jambo-midi-dio-integration) | Исходная ветка интеграции, её результат уже опубликован как рабочая база `integration/jambo-stable`. |
+| [codex/button-mode-switching](https://github.com/djPtrvch/JAMbo/tree/codex/button-mode-switching), [codex/dio-level-calibration](https://github.com/djPtrvch/JAMbo/tree/codex/dio-level-calibration) | Источники объединённой рабочей ревизии. MIDI подтверждён на iPad, отдельное прослушивание обновлённого DIO открыто. |
+
+## История и контрольные точки
+
+- Предыдущий удалённый HEAD рабочей ветки `b2c2b55552c122156cdbde23e0a8a6c9fb59888c` менял только документацию после ревизии приложения. [Журнал интеграции](https://github.com/djPtrvch/JAMbo/blob/b2c2b55552c122156cdbde23e0a8a6c9fb59888c/HANDOFF.md)
+- Контрольный HEAD `swift` перед переносом документации — `4dbe28c89b93e0c90a0ea6f23dee881142da943c`. Подтверждение на iPad относится к указанному выше SHA MIDI-ветки.
+- В старых ветках HANDOFF и инструкции описывают состояние на момент соответствующей задачи. Текущий рабочий SHA, подтверждение и реестр обновляются здесь.

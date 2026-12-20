@@ -1,6 +1,6 @@
 # JAMbo для iPad — Swift-версия (Swift Playgrounds)
 
-Нативное приложение ios/JAMbo.swiftpm, стабильная ветка swift. Правила работы и выдачи — AGENTS.md. Веб и вехи — исторический справочник, не источник для автоматического возврата старого поведения.
+Нативное приложение ios/JAMbo.swiftpm, стабильная ветка swift. Правила работы и выдачи — [AGENTS.md в swift](https://github.com/djPtrvch/JAMbo/blob/swift/AGENTS.md). Веб и вехи — исторический справочник, не источник для автоматического возврата старого поведения.
 
 ## Структура
 - `JAMbo.swiftpm/Core/` — DSP и модель, только Foundation и Synchronization (Accelerate — только под `#if canImport(Accelerate)` с обычной реализацией рядом). Util/ (атомарные значения, очереди, CPU), Engine/ (AudioCore — весь звук), Model/ (Params, Project, правки, UNDO), Sequencer/, Sampler/, Synth/, Jambo/, FX/, Mod/, Master/, EQ/, Icons/.
@@ -11,9 +11,9 @@
 
 ## Проверка
 - Облако: `ios/tools/install-swift-linux.sh` (один раз), затем `. ios/tools/swift-env.sh && cd ios/CoreTests && swift test`. UI и Audio компилирует Xcode в GitHub Actions (Swift build profile). Для проверки в Swift Playgrounds и прослушивания у пользователя только iPad.
-- iPad: полный архив из подтверждённого удалённого SHA по AGENTS.md. Имя JAMbo-swift.zip и корневая папка JAMbo-swift/ обязательны для сохранения идентичности приложения. Прототип — ZIP его папки .swiftpm.
+- iPad: порядок регистрации версии и упаковки описан в [AGENTS.md](../AGENTS.md). Прототип — ZIP его папки .swiftpm.
 - Замер сборки ([calibrate]) — только когда правка заметно добавляет код (новая функция, крупная правка интерфейса) или сборка на iPad снова не с первого раза. Небольшие правки (логика в нескольких строках, цвета, подписи, комментарии) — без замера: коммит, push и архив сразу; ошибку компиляции, если будет, пришлёт пользователь (решение пользователя, 18.11; напоминал не раз).
-- Package.swift — в виде, который создаёт Playgrounds; правится только через Playgrounds. Значок — только `.placeholder(icon: …)`.
+- Package.swift — в виде, который создаёт Playgrounds; структурные правки через Playgrounds. Номер версии при выдаче записывает инструмент упаковки. Значок — только `.placeholder(icon: …)`.
 
 ## Правила кода
 - Swift 5 (не режим Swift 6), минимальная iPadOS 18. Только Swift и фреймворки Apple: без C/C++/Objective-C целей, сторонних пакетов, unsafeFlags, своих entitlements и ключей Info.plist (исключение: UIBackgroundModes: audio, additionalInfoPlistContentFilePath; проверять после правки манифеста). Атомарные значения — Synchronization (запасной вариант — os_unfair_lock с tryLock).
