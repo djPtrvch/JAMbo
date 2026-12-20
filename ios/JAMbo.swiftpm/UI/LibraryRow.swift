@@ -156,9 +156,7 @@ struct LibRow: View {
     /// Удержание: своя папка — перетаскивание; сэмпл или пресет (0,5 с) — выбор нескольких; в LOAD TABLE — таблиц.
     private var hold: HoldDrag {
         if let d = drag, model.libPicked == nil { return d }
-        let kinds: Bool = model.tableMode ? node.kind == .table
-            : (node.kind == .sample || node.kind == .preset) && model.browser == .load(steps: [])
-        guard kinds, model.libPicked == nil else { return HoldDrag.off }
+        guard model.libCanPick(node), model.libPicked == nil else { return HoldDrag.off }
         return HoldDrag(delay: 0.5, began: {
             guard model.libPicked == nil, !open else { return }
             held = true
