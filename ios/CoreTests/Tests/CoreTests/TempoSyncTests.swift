@@ -11,6 +11,7 @@ final class TempoSyncTests: XCTestCase {
         XCTAssertEqual(Params.fxGrid[7].format(0), "OFF")
         XCTAssertEqual(Params.byId["od.drive"]?.label, "Drive Amount")
         XCTAssertEqual(Params.byId["od.tone"]?.label, "Drive High Cut")
+        XCTAssertEqual(Params.fxColumns[2].map(\.id), ["od.drive", "od.type", "od.lowcut", "od.tone"])
         XCTAssertEqual(Set(Params.fxIds), Set((Params.fxGrid + Params.hiddenFx).map { $0.id }))
         XCTAssertEqual(Params.fxIds.count, Params.fxCount)
         XCTAssertEqual(Params.fxIds[FxRack.dlyFilter], "dly.filter")

@@ -495,8 +495,8 @@ public enum Params {
             // На дорожке Drive — посыл, здесь — сила искажения.
             smooth("od.drive", "Drive Amount", 0, 100, 26, Fmt.pct),
             stepped("od.type", "Drive Type", ["Soft", "Hard", "Tube", "Fuzz", "Fold", "Crush"]),
-            smooth("od.tone", "Drive High Cut", 0, 100, 50) { Fmt.hz(driveHighCutHz($0)) },
             smooth("od.lowcut", "Drive Low Cut", 20, 1000, 20, exp: true) { v in v <= driveLowCutOff ? "OFF" : Fmt.hz(v) },
+            smooth("od.tone", "Drive High Cut", 0, 100, 50) { Fmt.hz(driveHighCutHz($0)) },
         ],
         [
             smooth("sc.attack", "Duck Attack", 0.1, 100, 5, exp: true, Fmt.ms),

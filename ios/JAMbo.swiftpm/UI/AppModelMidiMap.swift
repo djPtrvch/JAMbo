@@ -80,14 +80,10 @@ extension AppModel {
     }
 
     func mapApplyAllEq() {
-        guard mapMapped, let mapping = mapCurrent else { return }
-        var applied: MidiTarget?
-        setMidi { applied = $0.applyToAllEq(mapping) }
-        if let target = applied {
-            midiLearn.mapTarget = target
-            midiLearn.target = target
-            midiLearn.pinned = "eq"
-        }
+        guard mapMapped, let m = mapCurrent, let target = m.target.eq, target.scope == nil, m.cond != .clip else { return }
+        let page = m.cond == .page ? m.page : midiContext.page
+        setMidi { _ = $0.applyEqToAllPages(from: page, device: m.dev) }
+        midiLearn.pinned = "page:" + page.rawValue
     }
 
     func mapApplyNumbered() {

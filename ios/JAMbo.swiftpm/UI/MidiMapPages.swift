@@ -122,9 +122,9 @@ struct MidiMapOptions: View {
     private var condOptions: [MidiOption] {
         let key: String = m.condKey
         var clip = opt("clip", "Clip launcher", key == "clip") { $0.cond = .clip }
-        clip.hint = "only while PATTERNS is open"
-        var global = opt("global", "Global", key == "global") { $0.cond = .global }
-        global.hint = "all pages and views"
+        clip.hint = m.target.eq == nil ? "only while PATTERNS is open" : "EQ controls unavailable in PATTERNS"
+        var global = opt("global", "Global", key == "global" || (key == "eq" && m.target.eq != nil)) { $0.cond = .global }
+        global.hint = m.target.eq == nil ? "all pages and views" : "any page while EQ is open"
         if m.target.isClip {
             global.hint = "launch patterns with PATTERNS closed too"
             return [global, clip]
@@ -211,7 +211,7 @@ struct MidiMapOptions: View {
         case .global: return "Global"
         case .page: return "Current page"
         case .clip: return "Clip launcher"
-        case .eq: return m.target.eq?.scope == nil ? "All EQ" : "Selected EQ band"
+        case .eq: return m.target.eq?.scope == nil ? "Global" : "Selected EQ band"
         }
     }
 

@@ -129,18 +129,14 @@ struct MidiMapMain: View {
         if continuous && m.control == .rel { r.append(line("Encoder", MidiMapOptions.encName(m.enc), .encoder)) }
         if showsRange { r.append(line("Range", "\(pct(m.min)) – \(pct(m.max)) %", .range)) }
         if case .press = m.target { r.append(actionLine) }
-        if m.target.eq != nil {
-            r.append(AnyView(MidiMapLine(label: "Condition", value: MidiMapOptions.condName(m))))
-        } else {
-            r.append(line("Condition", MidiMapOptions.condName(m), .cond))
-        }
+        r.append(line("Condition", MidiMapOptions.condName(m), .cond))
         r.append(AnyView(Divider().overlay(theme.line).padding(.vertical, 6)))
         let defaultPort = m.usesAllInputs ? "All Devices" : "Device"
         r.append(line("Input port", model.midiPortName(m.input, inputs: true, none: defaultPort), .port))
         r.append(line("Feedback port", feedbackName, .feedback))
         if allPages { r.append(AnyView(applyAll)) }
-        if m.target.eq?.scope != nil && model.mapMapped {
-            r.append(AnyView(applyButton("Apply to all EQ") { model.mapApplyAllEq() }))
+        if let target = m.target.eq, target.scope == nil, m.cond != .clip, model.mapMapped {
+            r.append(AnyView(applyAllEq))
         }
         if let group = model.mapNumberedGroup {
             let first = m.src.num - group.index + 1
@@ -149,6 +145,14 @@ struct MidiMapMain: View {
             }.disabled(first < 0 || first + group.count > 128)))
         }
         return r
+    }
+
+    private var applyAllEq: some View {
+        verticalStack(alignment: .leading, spacing: 0) {
+            Divider().overlay(theme.line).padding(.vertical, 6)
+            applyButton("Apply to all EQ") { model.mapApplyAllEq() }
+            SettingsNote(text: "Copies this device’s EQ assignments to TRACK, FX, MOD, MIX and MST.")
+        }
     }
 
     /// APPLY TO ALL PAGES — у назначенной ручки в условии Current page.

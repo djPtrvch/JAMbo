@@ -71,12 +71,13 @@ struct EqDynMenu: View {
         let need: CGFloat = CGFloat(rows) * EqDynMenu.rowH + CGFloat(rows - 1) * EqDynMenu.gap
         let b: EqBand? = model.selectedBand
         let k: Int = model.eqBand
+        let enabled = b.map { EqSpec.hasGain($0.type) } ?? false
         let cols: [GridItem] = Array(repeating: GridItem(.flexible(), spacing: EqDynMenu.gap), count: 2)
         return MenuScroll {
             LazyVGrid(columns: cols, spacing: EqDynMenu.gap) {
                 ForEach(0..<all.count, id: \.self) { i in
                     let v: Int = all[i].1
-                    MenuItem(title: all[i].0, current: EqDynMenu.current(b, v)) { model.setEqDyn(k, v) }
+                    MenuItem(title: all[i].0, enabled: enabled, current: EqDynMenu.current(b, v)) { model.setEqDyn(k, v) }
                         .fixedFrame(height: EqDynMenu.rowH)
                 }
             }
@@ -94,14 +95,15 @@ struct EqDynMenu: View {
     private var fields: some View {
         let b: EqBand? = model.selectedBand
         let k: Int = model.eqBand
-        let thr: Double = b?.thr ?? EqSpec.dynThrDef
-        let range: Double = b?.range ?? EqSpec.dynRangeDef
+        let enabled = b.map { EqSpec.hasGain($0.type) } ?? false
+        let thr = enabled ? String(format: "%.1f dB", b?.thr ?? EqSpec.dynThrDef) : "—"
+        let range = enabled ? EqFormat.gain(b?.range ?? EqSpec.dynRangeDef) : "—"
         return horizontalStack(spacing: 6) {
-            EqField(label: "THRESHOLD", value: String(format: "%.1f dB", thr), enabled: b != nil, pxPerUnit: 3,
+            EqField(label: "THRESHOLD", value: thr, enabled: enabled, pxPerUnit: 3,
                     get: { ((model.selectedBand?.thr ?? EqSpec.dynThrDef) * 2).rounded() },
                     set: { v in model.setEqDynParams(k, thr: v / 2) },
                     double: { model.eqInputAsk = .thr }, model: model, midiParam: .threshold)
-            EqField(label: "RANGE", value: EqFormat.gain(range), enabled: b != nil, pxPerUnit: 3,
+            EqField(label: "RANGE", value: range, enabled: enabled, pxPerUnit: 3,
                     get: { ((model.selectedBand?.range ?? EqSpec.dynRangeDef) * 2).rounded() },
                     set: { v in model.setEqDynParams(k, range: v / 2) },
                     double: { model.eqInputAsk = .range }, model: model, midiParam: .range)

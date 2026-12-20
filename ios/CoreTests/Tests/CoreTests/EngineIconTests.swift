@@ -99,6 +99,11 @@ final class EngineIconTests: XCTestCase {
         v.m = 0
         let noFat = EngineIcons.elements(Jambo.sub, v)
         XCTAssertEqual(noFat[0].opacity, 0)
+        XCTAssertEqual(noFat[0].rects, noFat[1].rects)
+        v.m = 1
+        let fullFat = EngineIcons.elements(Jambo.sub, v)
+        XCTAssertNotEqual(fullFat[0].rects, square[0].rects)
+        XCTAssertEqual(fullFat[1].rects, noFat[1].rects)
         XCTAssertEqual(noFat[2].rects, square[2].rects)
         checkBounds(square, "SUB square")
     }

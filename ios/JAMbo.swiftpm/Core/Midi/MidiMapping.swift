@@ -290,15 +290,16 @@ public struct MidiMapping: Codable, Equatable, Sendable {
         port = c.value("port", .standard)
         press = c.value("press", .reset)
         place = c.optional("place")
-        if target.eq != nil { cond = .eq }
         if target.isClip && cond == .page { cond = .clip }
     }
 
     /// Ключ условия: global, clip или page:<страница>.
     public var condKey: String {
-        if let t = target.eq { return t.scope == nil ? "eq" : "eq:band" }
+        if cond == .eq, let t = target.eq, t.scope != nil { return "eq:band" }
         return cond == .page ? "page:" + page.rawValue : cond.rawValue
     }
+
+    var routingKey: String { target.eq == nil ? condKey : "eq/" + condKey }
 
     /// Маппинг относится к цели в этом контексте: у глобальной ручки — только на своём месте.
     public func fits(_ ctx: MidiContext) -> Bool {
@@ -317,7 +318,7 @@ public struct MidiMapping: Codable, Equatable, Sendable {
 
     /// Маппинги делят источник: то же устройство, тот же источник, то же условие и пересекающиеся входы.
     public func clashes(_ o: MidiMapping) -> Bool {
-        guard src == o.src && condKey == o.condKey else { return false }
+        guard src == o.src && routingKey == o.routingKey else { return false }
         if let a = target.eq, let b = o.target.eq, a.scope != b.scope { return false }
         if usesAllInputs || o.usesAllInputs { return usesAllInputs && o.usesAllInputs }
         guard dev == o.dev else { return false }
@@ -466,14 +467,13 @@ public struct EqMidiTarget: Codable, Equatable, Hashable, Sendable {
     }
 
     var label: String {
-        guard let scope = scope else { return "EQ \(param.rawValue) · ALL" }
+        guard let scope = scope else { return "EQ \(param.rawValue)" }
         let channel = scope.channel == EqSpec.masterChannel ? "MST" : "T\(scope.channel + 1)"
         return "EQ \(param.rawValue) · \(channel) / \(scope.band + 1)"
     }
 
     func active(in ctx: MidiContext) -> Bool {
-        guard let current = ctx.eqScope else { return false }
-        return scope == nil || scope == current
+        return ctx.eqOpen && (scope == nil || scope == ctx.eqScope)
     }
 }
 

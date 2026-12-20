@@ -74,12 +74,12 @@ extension EngineIcons {
         func grit(_ x: Double) -> Double { x + wet * (comp * tanh(gain * x) - x) }
         let lo = Int(idx), hi = min(3, lo + 1)
         func wave(_ p: Double) -> Double { lerp(shape(lo, p), shape(hi, p), idx - Double(lo)) }
-        // Exaggerate the phase separation in the small icon so 35 cents are visible.
-        let phase = still * 0.16, detune = 1 + 0.18 * fat
+        // Like WTABLE Detune, the second oscillator is drawn as a phase-shifted shadow.
+        let phase = still * 0.16, detune = 0.24 * fat
         let a = gen { u, _ in grit(wave(2 * u - phase)) }
-        let b = gen { u, _ in grit(wave((2 * u - phase) * detune)) }
+        let b = gen { u, _ in grit(wave(2 * u - phase - detune)) }
         let sub = gen { u, _ in level * grit(shape(v.subShape == 2 ? 3 : v.subShape, u - phase / 2)) }
-        return [lane(b, IconLane(y0: 20, amp: 10 * fat, alpha: 0.85 * fat)),
+        return [lane(b, IconLane(y0: 20, amp: 10, alpha: 0.42 * fat)),
                 lane(a, IconLane(y0: 20, amp: 10)),
                 lane(sub, IconLane(y0: 46, amp: 10, alpha: 0.2 + 0.8 * level))]
     }

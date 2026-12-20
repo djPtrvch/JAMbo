@@ -70,12 +70,12 @@ extension MidiSettings {
     /// ручки с другим входом слал бы значение дорожки поверх Current page на MIX, MOD, FX, MST.
     /// Нажатие ручки (PRESS) не шлёт ничего: у энкодеров с кнопкой этот источник часто задаёт цвет подсветки.
     public func feedbackMappings(_ ctx: MidiContext) -> [MidiMapping] {
-        let conds: [String] = ctx.conds
+        let conds: [String] = ctx.routingKeys
         var best: [String: (rank: Int, m: MidiMapping)] = [:]
         var order: [String] = []
         for m in mappings {
             if case .press = m.target { continue }
-            guard let r = conds.firstIndex(of: m.condKey), m.target.eq?.active(in: ctx) ?? true else { continue }
+            guard let r = conds.firstIndex(of: m.routingKey), m.target.eq?.active(in: ctx) ?? true else { continue }
             let k: String = m.dev + "|" + MidiFeedback.key(dest: 0, src: m.src)
             if let b = best[k] {
                 if r < b.rank { best[k] = (r, m) }

@@ -6,6 +6,9 @@ import SwiftUI
 struct EqGeometry {
     static let dbRange: Double = 21
     static let viewLow: Double = 10
+    static let gridFrequencies: [Double] = [10, 100, 1000, 10000].flatMap { decade in
+        (1...9).map { decade * Double($0) }
+    }.filter { $0 <= EqSpec.freqMax }
     let size: CGSize
     var low: Double = EqSpec.freqMin
 
@@ -14,6 +17,10 @@ struct EqGeometry {
     func x(_ f: Double) -> CGFloat {
         let u: Double = log2(f / low) / octaves
         return size.width * CGFloat(u)
+    }
+
+    func gridX(_ frequency: Double) -> CGFloat {
+        return x(frequency).rounded() + 0.5
     }
 
     func freq(_ x: CGFloat) -> Double {
@@ -143,16 +150,11 @@ struct EqPlot: View {
     // MARK: — отрисовка
 
     private func drawGrid(_ ctx: GraphicsContext, _ g: EqGeometry) {
-        var d: Double = 10
-        while d <= 10000 {
-            for m in 1...9 {
-                let f: Double = d * Double(m)
-                if f < g.low || f > EqSpec.freqMax { continue }
-                let x: CGFloat = g.x(f).rounded() + 0.5
-                let p = Path { $0.move(to: CGPoint(x: x, y: 0)); $0.addLine(to: CGPoint(x: x, y: g.size.height)) }
-                ctx.stroke(p, with: .color(m == 1 ? theme.gridStrong : theme.grid), lineWidth: 1)
-            }
-            d *= 10
+        for f in EqGeometry.gridFrequencies where f >= g.low {
+            let x = g.gridX(f)
+            let p = Path { $0.move(to: CGPoint(x: x, y: 0)); $0.addLine(to: CGPoint(x: x, y: g.size.height)) }
+            let decade = f == 10 || f == 100 || f == 1000 || f == 10000
+            ctx.stroke(p, with: .color(decade ? theme.gridStrong : theme.grid), lineWidth: 1)
         }
         for db in stride(from: -18, through: 18, by: 6) {
             let y: CGFloat = g.y(Double(db)).rounded() + 0.5

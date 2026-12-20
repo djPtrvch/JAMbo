@@ -33,7 +33,8 @@ extension AppModel {
         case .mix: page = .mix
         case .track: page = modMode ? .mod : (fxMode ? .fx : .track)
         }
-        return MidiContext(clipOpen: patternView, page: page, track: selectedTrack, eqScope: eqMidiScope)
+        return MidiContext(clipOpen: patternView, page: page, track: selectedTrack,
+                           eqScope: eqMidiScope, eqOpen: eqView && !phonesShown)
     }
 
     func midiMessage(_ msg: MidiMessage, source: Int32, at: Double = 0) {

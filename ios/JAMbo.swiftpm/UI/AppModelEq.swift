@@ -64,14 +64,6 @@ extension AppModel {
         return EqMidiScope(channel: eqChannel, band: eqBand)
     }
 
-    func eqMidiTarget(_ param: EqMidiParam) -> MidiTarget? {
-        guard let scope = eqMidiScope else { return nil }
-        let local = MidiTarget.eq(EqMidiTarget(param, scope: scope))
-        if midiMapping(local) != nil { return local }
-        let shared = MidiTarget.eq(EqMidiTarget(param))
-        return midiMapping(shared) == nil ? local : shared
-    }
-
     func eqMidiNorm(_ target: EqMidiTarget) -> Double? {
         guard let scope = eqMidiScope, target.scope == nil || target.scope == scope,
               let band = selectedBand else { return nil }

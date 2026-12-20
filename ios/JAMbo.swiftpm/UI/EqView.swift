@@ -169,7 +169,8 @@ struct EqSlot {
 
 /// Строка EQ: имя канала под бутербродом, TYPE, FREQ, GAIN, Q, STEREO, DYN, LISTEN, PRESETS, BYPASS (решения
 /// пользователя): TYPE — с левого края поля BPM, TYPE…Q — равные, правый край Q — по
-/// правому краю UNDO; LISTEN, PRESETS, BYPASS — по кнопкам EQ, PATTERNS, ARRANGE верхней панели; STEREO и DYN —
+/// правому краю UNDO с привязкой разделителя к сетке графика; LISTEN, PRESETS, BYPASS — по кнопкам EQ, PATTERNS,
+/// ARRANGE верхней панели; STEREO и DYN —
 /// поровну между Q и LISTEN. Пока рамки верхней панели неизвестны — 9 равных столбцов до правого края.
 struct EqBar: View {
     let model: AppModel
@@ -183,13 +184,14 @@ struct EqBar: View {
     @State private var barX: CGFloat = 0
 
     var body: some View {
-        let slots: [EqSlot] = EqBar.slots(width: width, barX: barX, top: model.topFrames, phones: model.phonesShown)
+        let slots = EqBar.slots(width: width, barX: barX, top: model.topFrames,
+                               phones: model.phonesShown, plotFrame: plotFrame)
         return layerStack(alignment: .topLeading) {
             name.fixedFrame(width: EqBar.nameWidth, height: model.barH)
             if !model.phonesShown {
                 Rectangle().fill(theme.line)
                     .fixedFrame(width: 1, height: max(0, model.barH - 16))
-                    .offset(x: slots[4].x - Layout.gap / 2, y: 8)
+                    .offset(x: slots[4].x - Layout.gap / 2 - 0.5, y: 8)
                     .allowsHitTesting(false)
             }
             ForEach(0..<EqBar.columns, id: \.self) { i in
@@ -205,7 +207,8 @@ struct EqBar: View {
 
     /// Места столбцов (x от левого края строки, ширина).
     /// phones — окно коррекции: выбор кривой (PHONE | CORRECT) шире, CORRECTION уже (решение пользователя).
-    static func slots(width: CGFloat, barX: CGFloat, top: TopFrames, phones: Bool = false) -> [EqSlot] {
+    static func slots(width: CGFloat, barX: CGFloat, top: TopFrames, phones: Bool = false,
+                      plotFrame: CGRect = .zero) -> [EqSlot] {
         let g: CGFloat = Layout.gap
         let x0: CGFloat = EqBar.nameWidth + g
         guard top.ready else {
@@ -213,12 +216,24 @@ struct EqBar: View {
             return (0..<EqBar.columns).map { EqSlot(x: EqBar.left($0, col), w: col) }
         }
         var out: [EqSlot] = []
-        // TYPE…Q: четыре равных до правого края UNDO.
-        let qRight: CGFloat = top.undo.maxX - barX
+        // TYPE…Q: четыре равных до разделителя возле правого края UNDO.
+        let undoRight = top.undo.maxX - barX
+        let listen = top.eq.minX - barX
+        var qRight = undoRight
+        if !phones, plotFrame.width > 0 {
+            let graph = EqGeometry(size: plotFrame.size, low: EqGeometry.viewLow)
+            let idealX = top.undo.maxX + g / 2 - plotFrame.minX
+            let nearest = EqGeometry.gridFrequencies.min {
+                abs(graph.gridX($0) - idealX) < abs(graph.gridX($1) - idealX)
+            }
+            if let nearest {
+                let aligned = plotFrame.minX + graph.gridX(nearest) - barX - g / 2
+                if aligned > x0 + 3 * g, aligned < listen - 3 * g { qRight = aligned }
+            }
+        }
         let w4: CGFloat = max(0, (qRight - x0 - 3 * g) / 4)
         for i in 0..<4 { out.append(EqSlot(x: x0 + CGFloat(i) * (w4 + g), w: w4)) }
         // STEREO и DYN — поровну до LISTEN.
-        let listen: CGFloat = top.eq.minX - barX
         let w2: CGFloat = max(0, (listen - qRight - 3 * g) / 2)
         let wa: CGFloat = phones ? w2 * 1.3 : w2
         out.append(EqSlot(x: qRight + g, w: wa))
@@ -446,6 +461,11 @@ struct EqField: View {
     @State private var lastTap: Date = .distantPast
     @State private var frame: CGRect = .zero
 
+    private var learnTarget: MidiTarget? {
+        guard model.midiLearn.on, !model.phonesShown, let midiParam else { return nil }
+        return .eq(EqMidiTarget(midiParam))
+    }
+
     var body: some View {
         verticalStack(alignment: .leading, spacing: 0) {
             Text(label).font(.system(size: 9)).tracking(0.8).foregroundStyle(theme.dim)
@@ -456,15 +476,16 @@ struct EqField: View {
         .tile(start != nil ? theme.panel2 : theme.panel, alignment: .leading)
         .rectangularHitArea()
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("root")) } action: { frame = $0 }
-        .gesture(drag, including: enabled && !(model.midiLearn.on && midiParam != nil && model.eqMidiScope != nil) ? .all : .none)
+        .gesture(drag, including: enabled && learnTarget == nil ? .all : .none)
         .overlay {
-            if enabled, model.midiLearn.on, let param = midiParam, let target = model.eqMidiTarget(param) {
-                MidiMark(model: model, targets: [target])
-                    .rectangularHitArea()
-                    .onTapGesture { model.learnTap(target) }
-                    .onLongPressGesture(minimumDuration: 0.4) {
-                        if param == .dyn { tap?(frame) }
-                    }
+            if let target = learnTarget {
+                let face = MidiMark(model: model, targets: [target]).rectangularHitArea()
+                if midiParam == .dyn {
+                    let hold = LongPressGesture(minimumDuration: 0.4).onEnded { _ in tap?(frame) }
+                    face.gesture(hold.exclusively(before: TapGesture().onEnded { model.learnTap(target) }))
+                } else {
+                    face.onTapGesture { model.learnTap(target) }
+                }
             }
         }
     }

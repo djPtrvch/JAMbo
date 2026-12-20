@@ -32,14 +32,8 @@ struct LearnBar: View {
     }
 
     private var describe: String {
-        if model.eqView, !model.phonesShown,
-           model.midiLearn.target == nil || model.midiLearn.target == .button("EQ") {
-            if model.selectedBand == nil {
-                return "MIDI LEARN · Select an EQ band on the graph"
-            }
-            if model.midiLearn.target == nil {
-                return "MIDI LEARN · Tap an EQ parameter in the top row"
-            }
+        if model.eqView, !model.phonesShown, model.midiLearn.target == nil {
+            return "MIDI LEARN · Tap an EQ parameter in the top row"
         }
         guard let t = model.midiLearn.target else { return "MIDI LEARN · Tap a knob or button on screen" }
         guard let m = model.midiMapping(t) else { return t.label + " · Move a control on your MIDI device" }
