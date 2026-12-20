@@ -295,4 +295,37 @@ extension LibraryTests {
         XCTAssertEqual(t.table, "")
         XCTAssertEqual(t.presetName, "BASIC")
     }
+
+    func testGranularSourcePoolSwitchesAndSurvivesProjectCoding() throws {
+        var project = Project()
+        let sources = [("dry", "Dry"), ("wide", "Wide"), ("dry", "Duplicate"), ("tail", "Tail")]
+        XCTAssertFalse(project.tracks[0].setGrainSources(sources))
+        project.tracks[0].sample = SynthKey.key(Jambo.granular)
+        project.tracks[0].grain = "legacy"
+        XCTAssertFalse(project.tracks[0].setGrainSources([]))
+        XCTAssertEqual(project.tracks[0].grain, "legacy")
+
+        XCTAssertTrue(project.tracks[0].setGrainSources(sources))
+        XCTAssertEqual(project.tracks[0].folder.items.compactMap { $0.preset?.grain }, ["dry", "wide", "tail"])
+        XCTAssertEqual(project.tracks[0].grain, "dry")
+        project.tracks[0].params["harm"] = 0.42
+        project.tracks[0].stepFolder(-1)
+        XCTAssertEqual(project.tracks[0].grain, "tail")
+        XCTAssertEqual(project.tracks[0].presetName, "Tail")
+        project.tracks[0].stepFolder(1)
+        project.tracks[0].stepFolder(1)
+        XCTAssertEqual(project.tracks[0].grain, "wide")
+        XCTAssertEqual(project.tracks[0].params["harm"], 0.42)
+        XCTAssertEqual(project.tracks[0].sample, SynthKey.key(Jambo.granular))
+
+        var read = try JSONDecoder().decode(Project.self, from: JSONEncoder().encode(project))
+        XCTAssertEqual(read.tracks[0].folder, project.tracks[0].folder)
+        XCTAssertEqual(read.tracks[0].grain, "wide")
+        XCTAssertTrue(Set(["dry", "wide", "tail"]).isSubset(of: read.sampleKeys))
+        read.tracks[0].home = read.tracks[0].sound
+        read.tracks[0].folder = Folder()
+        read.tracks[0].grain = ""
+        XCTAssertTrue(Set(["dry", "wide", "tail"]).isSubset(of: read.sampleKeys))
+    }
+
 }

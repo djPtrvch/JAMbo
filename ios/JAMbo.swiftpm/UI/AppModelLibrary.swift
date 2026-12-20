@@ -27,7 +27,7 @@ enum BrowserMode: Equatable {
     case saveSample(String)
     /// REF аранжировщика (S15g): тап по сэмплу или IMPORT — референс проекта.
     case ref
-    /// SOURCE (у дорожки с GRANULAR): тап по сэмплу или IMPORT — сэмпл GRANULAR дорожки.
+    /// SOURCE (у дорожки с GRANULAR): сэмплы для пула в папке дорожки.
     case source
 }
 
@@ -221,13 +221,13 @@ extension AppModel {
             libEnter(n.id)
             return
         }
+        if libPicked != nil {
+            guard libCanPick(n) else { return }
+            if libPicked!.contains(n.id) { libPicked!.remove(n.id) } else { libPicked!.insert(n.id) }
+            return
+        }
         if tableMode {
-            guard n.kind == .table, let key = n.key else { return }
-            if libPicked != nil {
-                if libPicked!.contains(n.id) { libPicked!.remove(n.id) } else { libPicked!.insert(n.id) }
-                return
-            }
-            libUseTable(key, name: n.name)
+            if n.kind == .table, let key = n.key { libUseTable(key, name: n.name) }
             return
         }
         if browser == .ref {
@@ -235,14 +235,10 @@ extension AppModel {
             return
         }
         if browser == .source {
-            libUseSource(n)
+            libUseSources([n])
             return
         }
         guard case .load(let steps) = browser, channel == .track else { return }
-        if libPicked != nil {
-            if libPicked!.contains(n.id) { libPicked!.remove(n.id) } else { libPicked!.insert(n.id) }
-            return
-        }
         let i: Int = selectedTrack
         if n.kind == .sample, let key = n.key {
             libUseSamples([(key, n.name)]) { [weak self] ok in
@@ -272,18 +268,23 @@ extension AppModel {
         }
     }
 
-    /// Удержание сэмпла или пресета — выбор нескольких (в загрузке на дорожку); в LOAD TABLE — таблиц.
-    func libHold(_ n: LibNode) {
-        guard libPicked == nil else { return }
-        let ok: Bool = tableMode ? n.kind == .table : (n.kind == .sample || n.kind == .preset) && browser == .load(steps: [])
-        if ok { libPicked = [n.id] }
+    func libCanPick(_ node: LibNode) -> Bool {
+        switch browser {
+        case .loadTable: return node.kind == .table
+        case .source: return node.kind == .sample
+        case .load(let steps) where steps.isEmpty: return node.kind == .sample || node.kind == .preset
+        default: return false
+        }
     }
 
-    /// SELECT ALL в выборе нескольких: все сэмплы и пресеты папки (в LOAD TABLE — таблицы).
+    /// Удержание строки включает выбор нескольких, SELECT ALL отмечает подходящие строки папки.
+    func libHold(_ n: LibNode) {
+        if libPicked == nil && libCanPick(n) { libPicked = [n.id] }
+    }
+
     func libPickAll() {
         guard libPicked != nil else { return }
-        let ids: [String] = libItems.filter { tableMode ? $0.kind == .table : ($0.kind == .sample || $0.kind == .preset) }.map { $0.id }
-        libPicked = Set(ids)
+        libPicked = Set(libItems.filter { libCanPick($0) }.map(\.id))
     }
 
     /// LOAD выбора: в папке дорожки — только отмеченные (по порядку списка), первый звучит; SETTINGS → SAMPLER →
@@ -294,7 +295,11 @@ extension AppModel {
             libLoadPickedTables(picked)
             return
         }
-        let list: [LibNode] = library.children(libFolder).filter { $0.kind != .folder && picked.contains($0.id) }
+        let list = libItems.filter { libCanPick($0) && picked.contains($0.id) }
+        if browser == .source {
+            libUseSources(list)
+            return
+        }
         let i: Int = selectedTrack
         var samples: [(String, String)] = []
         for n in list where n.kind == .sample {

@@ -108,6 +108,20 @@ extension Track {
         return FolderItem(preset: SynthPreset(name: name, sound: t.sample, params: [:], table: key))
     }
 
+    /// Пул SOURCE использует папку пресетов без параметров, как WTABLE.
+    @discardableResult
+    public mutating func setGrainSources(_ sources: [(key: String, name: String)]) -> Bool {
+        guard SynthKey.engine(sample) == Jambo.granular else { return false }
+        var seen = Set<String>()
+        var items: [FolderItem] = []
+        for source in sources where !source.key.isEmpty && seen.insert(source.key).inserted {
+            items.append(FolderItem(preset: SynthPreset(name: source.name, sound: sample, params: [:], grain: source.key)))
+        }
+        guard !items.isEmpty else { return false }
+        setFolder(items)
+        return true
+    }
+
     /// Пресет из синта дорожки; у сэмпла — nil.
     public func preset(named name: String) -> SynthPreset? {
         guard let e = SynthKey.engine(sample) else { return nil }

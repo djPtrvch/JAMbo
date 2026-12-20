@@ -85,6 +85,7 @@ extension Project {
                 keys.insert(snd.sample)
                 keys.insert(snd.grain ?? "")
                 keys.formUnion(snd.folder.sampleKeys)
+                for it in snd.folder.items { if let g = it.preset?.grain { keys.insert(g) } }
                 keys.formUnion(snd.slices.keys)
             }
             for c in t.clips {

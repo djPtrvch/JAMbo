@@ -141,7 +141,7 @@ struct LibraryBrowser: View {
 
     private var pickBar: some View {
         horizontalStack(spacing: Layout.gap) {
-            Text("\(model.libPicked?.count ?? 0) selected · tap " + (model.tableMode ? "tables" : "samples and presets") + " to add or remove")
+            Text("\(model.libPicked?.count ?? 0) selected · tap " + (model.tableMode ? "tables" : model.browser == .source ? "samples" : "samples and presets") + " to add or remove")
                 .font(.system(size: 12)).foregroundStyle(theme.text).lineLimit(1)
                 .flexibleFrame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 6)
             // По ширине PATTERNS и ARRANGE верхней панели, жирным; SELECT ALL (14.11) — все сэмплы и пресеты папки
@@ -171,7 +171,7 @@ struct LibraryBrowser: View {
         case .load: return "Tap a sample or preset to load it on the track. Hold one to select several."
         case .loadTable: return "Tap a table to load it on the WTABLE track. IMPORT reads WAV files as wavetables."
         case .ref: return "Tap a sample to use it as the reference track, or IMPORT an audio file."
-        case .source: return "Tap a sample to play it through GRANULAR on the track, or IMPORT an audio file."
+        case .source: return "Tap a sample to load it. Hold one to select several."
         default: return "Choose a folder, name it and SAVE HERE."
         }
     }

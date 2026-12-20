@@ -2,53 +2,61 @@ import Core
 import JAMboAudio
 import Foundation
 
-// GRANULAR: сэмпл дорожки (SOURCE в меню звука) — браузер сэмплов, тап или IMPORT ставит сэмпл (UNDO); длина сэмпла
-// выбранной дорожки — для значения POSITION на ручке; огибающая сэмпла — для иконки.
+// GRANULAR: SOURCE загружает пул сэмплов дорожки. Длина активного сэмпла — для POSITION, огибающая — для иконки.
 
 extension AppModel {
-    /// Тап по сэмплу в SOURCE: сэмпл — в хранилище (если ещё нет), затем на дорожку; браузер закрывается.
-    func libUseSource(_ n: LibNode) {
-        guard n.kind == .sample, let key = n.key else { return }
-        let i: Int = selectedTrack
-        let name: String = n.name
-        libUseSamples([(key, name)]) { [weak self] ok in
+    /// Одиночная загрузка и LOAD выбора используют один порядок сэмплов.
+    func libUseSources(_ nodes: [LibNode]) {
+        guard channel == .track else { return }
+        let sources: [(String, String)] = nodes.compactMap { node in
+            guard node.kind == .sample, let key = node.key else { return nil }
+            return (key, node.name)
+        }
+        guard !sources.isEmpty else { return }
+        let id = track.id
+        libUseSamples(sources) { [weak self] ok in
             guard let self = self, ok else { return }
-            self.setGrain(key, track: i)
+            self.loadGrainSources(sources, trackID: id)
         }
     }
 
-    /// IMPORT в SOURCE: первый аудиофайл — в открытую папку библиотеки и сэмплом GRANULAR дорожки.
+    /// IMPORT в SOURCE: аудиофайлы попадают в открытую папку библиотеки и в пул дорожки.
     func sourceImport(_ urls: [URL]) {
-        let dir: URL = store.dir
-        let i: Int = selectedTrack
-        let into: String = libFolder == LibraryBuiltins.folderId ? Library.root : libFolder
+        guard channel == .track else { return }
+        let dir = store.dir
+        let id = track.id
+        let into = libFolder == LibraryBuiltins.folderId ? Library.root : libFolder
         Task.detached(priority: .userInitiated) {
-            var loaded: SampleStore.Loaded? = nil
+            var loaded: [SampleStore.Loaded] = []
             for u in urls {
-                if let l = await SampleStore.decodeMedia(u, dir: dir) {
-                    loaded = l
-                    break
-                }
+                if let l = await SampleStore.decodeMedia(u, dir: dir) { loaded.append(l) }
             }
             let result = loaded
             await MainActor.run {
-                guard let l = result else {
+                guard !result.isEmpty else {
                     self.libNote = "Nothing to import: no audio found"
                     return
                 }
-                self.store.add(l.key, l.data)
+                for l in result { self.store.add(l.key, l.data) }
                 self.samplesVersion += 1
-                self.libEdit { lib in _ = lib.addSample(into, key: l.key, name: l.name) }
-                self.mutatePlay({ p in if p.files[l.key] == nil { p.files[l.key] = l.name } }, publish: false)
-                self.setGrain(l.key, track: i)
+                self.libEdit { lib in
+                    for l in result { _ = lib.addSample(into, key: l.key, name: l.name) }
+                }
+                self.mutatePlay({ p in
+                    for l in result {
+                        if p.files[l.key] == nil { p.files[l.key] = l.name }
+                        if p.roots[l.key] == nil, let root = l.root { p.roots[l.key] = root }
+                    }
+                }, publish: false)
+                self.loadGrainSources(result.map { ($0.key, $0.name) }, trackID: id)
             }
         }
     }
 
-    /// Сэмпл GRANULAR дорожки i (UNDO); браузер закрывается.
-    func setGrain(_ key: String, track i: Int) {
-        guard i < project.tracks.count else { return }
-        edit { p in p.tracks[i].grain = key }
+    private func loadGrainSources(_ sources: [(key: String, name: String)], trackID: Int) {
+        guard browser == .source, channel == .track, track.id == trackID,
+              SynthKey.engine(track.sample) == Jambo.granular else { return }
+        editTrack { _ = $0.setGrainSources(sources) }
         closeBrowser()
     }
 
