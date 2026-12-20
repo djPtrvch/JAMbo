@@ -466,7 +466,7 @@ final class AppModel {
     @ObservationIgnored var _midiPreviewRange: MidiPreviewRange? = nil
     @ObservationIgnored var channelBeforeHold: (channel: Channel, context: PagePreviewContext, page: Int,
                                                 span: Bool, preview: MidiPreviewRange?)? = nil
-    @ObservationIgnored var channelHolds: [(channel: Channel, midi: Bool)] = []
+    @ObservationIgnored var channelHolds: [(channel: Channel, source: Int32, button: UInt8)] = []
     /// FREQ, MASK и LOUD при MIX.
     @ObservationIgnored let mixAn = MixAnalysis()
     /// Окно модуля мастера на месте центра (MasterScope.sat…lim; nil — закрыто) и его меню (название, PRESETS);

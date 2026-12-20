@@ -67,8 +67,6 @@ public struct SettingsMore: Equatable, Sendable {
     var showPartType: Bool = false
     var mixKey: Bool = true
     var mixCrossfader: Bool = true
-    var mixHold: Bool = false
-    var masterHold: Bool = false
     var clearSampleLocks: Bool = true
     var stretchBeat: Bool = false
     var pitchShiftTap: Bool = false
@@ -197,14 +195,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var mixCrossfader: Bool {
         get { return more[0].mixCrossfader }
         set { more[0].mixCrossfader = newValue }
-    }
-    public var mixHold: Bool {
-        get { return more[0].mixHold }
-        set { more[0].mixHold = newValue }
-    }
-    public var masterHold: Bool {
-        get { return more[0].masterHold }
-        set { more[0].masterHold = newValue }
     }
     /// SETTINGS → SAMPLER (S11b): загрузка звуков из библиотеки на дорожку снимает её сэмпл-локи (шаги со своим
     /// сэмплом играют звук дорожки своей нотой); пресет-локи остаются.
@@ -345,8 +335,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
         morphReturn = mr >= 0 && mr < MorphReturn.beats.count ? mr : 0
         mixKey = c.value("mixKey", true)
         mixCrossfader = c.value("mixCrossfader", true)
-        mixHold = c.value("mixHold", false)
-        masterHold = c.value("masterHold", false)
         clearSampleLocks = c.value("clearSampleLocks", true)
         stretchBeat = c.value("stretchBeat", false)
         pitchShiftTap = c.value("pitchShiftTap", false)
@@ -393,8 +381,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
         try c.write(morphHoldMode, "morphHoldMode")
         try c.write(mixKey, "mixKey")
         try c.write(mixCrossfader, "mixCrossfader")
-        try c.write(mixHold, "mixHold")
-        try c.write(masterHold, "masterHold")
         try c.write(clearSampleLocks, "clearSampleLocks")
         try c.write(pitchShiftTap, "pitchShiftTap")
         try c.write(startEndShiftTap, "startEndShiftTap")

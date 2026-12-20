@@ -177,18 +177,18 @@ final class MidiMapTests: XCTestCase {
         a.sync.clockOuts = [7, 9]
         a.randomDrums = true
         a.knobColumns = true
-        a.mixHold = true
-        a.masterHold = true
         let data: Data = try XCTUnwrap(a.encode())
         let obj = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         XCTAssertNil(obj["more"])
         XCTAssertEqual(obj["appearance"] as? String, "DARK")
         XCTAssertNotNil(obj["midi"])
         XCTAssertNotNil(obj["sync"])
-        XCTAssertEqual(obj.count, 40, "ключи AppSettings")
+        XCTAssertEqual(obj.count, 38, "ключи AppSettings")
         XCTAssertNil(obj["warpProjectBpm"])
         var legacy = obj
         legacy["warpProjectBpm"] = true
+        legacy["mixHold"] = true
+        legacy["masterHold"] = true
         let legacyData = try JSONSerialization.data(withJSONObject: legacy)
         XCTAssertEqual(AppSettings.decode(legacyData), a)
         let back = AppSettings.decode(data)
@@ -196,18 +196,13 @@ final class MidiMapTests: XCTestCase {
         XCTAssertEqual(back.sync.clockOuts, [7, 9])
         XCTAssertFalse(back.midi.pressTouch)
         XCTAssertTrue(back.knobColumns)
-        XCTAssertTrue(back.mixHold && back.masterHold)
         var copy = back
-        copy.mixHold = false
         copy.record.quantize = false
         copy.midi.pressTouch = true
         copy.sync.clockOuts.append(11)
-        XCTAssertTrue(back.mixHold)
         XCTAssertTrue(back.record.quantize)
         XCTAssertFalse(back.midi.pressTouch)
         XCTAssertEqual(back.sync.clockOuts, [7, 9])
-        XCTAssertFalse(AppSettings.decode(Data("{}".utf8)).mixHold)
-        XCTAssertFalse(AppSettings.decode(Data("{}".utf8)).masterHold)
         // Старый файл без ключа — группы строками.
         XCTAssertFalse(AppSettings.decode(Data("{}".utf8)).knobColumns)
         XCTAssertTrue(AppSettings.decode(Data("{}".utf8)).importedPatternLabels)

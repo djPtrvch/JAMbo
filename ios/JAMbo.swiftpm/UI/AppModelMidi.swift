@@ -203,6 +203,7 @@ extension AppModel {
     func releaseMidiInputs(except active: Set<Int32>) {
         midiRun.padKeys = midiRun.padKeys.filter { active.contains($0.key) }
         midiRun.padBluetoothInputs.formIntersection(active)
+        releasePadChannels(except: active)
         updatePadShortcuts()
         for key in midiRun.noteInputs where !active.contains(key.endpoint) {
             midiNote(MidiMessage(kind: .noteOff, channel: key.message.ch, data1: key.message.num), source: key.endpoint)
@@ -425,17 +426,6 @@ extension AppModel {
         beginGesture()
         setKnob(s, norm: p.toNorm(p.def))
         endGesture()
-    }
-
-    func midiChannelPress(_ target: Channel) {
-        channelHold(target, midi: true, down: true)
-    }
-
-    func midiChannelRelease(_ target: Channel, cancelled: Bool) {
-        channelHold(target, midi: true, down: false)
-        guard !cancelled else { return }
-        if channelHoldEnabled(target) { _ = closeWindowOnChannelDoubleTap(target) }
-        else { tapChannel(target) }
     }
 
     /// Темп: как ручка — диапазон 40–240 BPM по Range.

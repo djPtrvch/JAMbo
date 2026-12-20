@@ -35,7 +35,10 @@ extension AppModel {
         }
         let pad = JamboPad()
         let padOn = settings.midi.isOn(pad.name)
-        if !padOn { midiRun.padBluetoothInputs.removeAll() }
+        if !padOn {
+            midiRun.padBluetoothInputs.removeAll()
+            releasePadChannels(except: [])
+        }
         updatePadShortcuts(force: fresh)
         if padOn {
             let page = padPage
@@ -78,14 +81,22 @@ extension AppModel {
     }
 
     private func sendPadProject(_ frame: [UInt8], flashes: [UInt8], projectChanged: Bool, flashChanged: Bool) {
+        let light: JamboPad.ChannelLight
+        switch channel {
+        case .track: light = .track
+        case .mix: light = .mix
+        case .master: light = .master
+        }
+        let channelChanged = light != midiRun.padChannelLight
+        midiRun.padChannelLight = light
         for output in midi.outputs where JamboPad().owns(output.name) || midiRun.padSide[output.id] != nil {
             let version = midiRun.padSide[output.id].flatMap { midiLearn.pads[$0]?.version } ?? 0
             let supportsFlash = version >= JamboPad.trackFlashVersion
             let resetSolo = version >= JamboPad.soloVersion && !midiRun.padSoloResetOutputs.contains(output.id)
-            guard projectChanged || (supportsFlash && flashChanged) || resetSolo else { continue }
-            var bytes = frame
-            if version >= 0x000900 { bytes.append(midiRun.padContext) }
-            if supportsFlash { bytes += flashes }
+            let refreshChannel = version >= JamboPad.channelLightVersion && channelChanged
+            guard projectChanged || (supportsFlash && flashChanged) || resetSolo || refreshChannel else { continue }
+            let bytes = JamboPad.projectPacket(frame, version: version, context: midiRun.padContext,
+                                              flashes: flashes, channel: light)
             if resetSolo {
                 // Сбросить индикацию, которую могла оставить предыдущая версия JAMbo на подключённом пэде.
                 let solo = JamboPad.soloMessage(tracks: [], enabled: false)
@@ -160,6 +171,16 @@ extension AppModel {
             case .padPatterns:
                 consumePadBluetooth()
                 togglePatterns()
+            case .padEqualizer:
+                toggleEqView()
+            case .padChannel(let master, let mode, let down, let button):
+                let target: Channel = master ? .master : .mix
+                if mode == .select {
+                    tapChannel(target)
+                } else {
+                    if down { _ = closeWindowOnChannelDoubleTap(target) }
+                    channelHold(target, source: source, button: button, down: down)
+                }
             case .padTempo(let steps):
                 consumePadBluetooth()
                 setMidiBpm(project.bpm.rounded() + Double(steps))

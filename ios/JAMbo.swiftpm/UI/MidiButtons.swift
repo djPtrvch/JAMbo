@@ -125,7 +125,7 @@ extension AppModel {
             }
         }
         if let target = MidiButtons.channel(name) {
-            midiChannelRelease(target, cancelled: cancelled)
+            if !cancelled { tapChannel(target) }
         }
         if let i = MidiButtons.sources.firstIndex(of: name), heldSources.contains(i + 1) {
             setSource(i + 1, held: false)
@@ -164,23 +164,7 @@ extension AppModel {
         if midiRun.stepDown.isEmpty { beginGesture() }
         midiRun.stepDown[key] = press
         heldSteps.insert(index)
-        // Продлить ноту сразу по нажатию цели. Порядок отпускания пэдов не должен менять результат.
-        if channel == .track, seq.step(index)?.on == false,
-           let source = midiRun.stepDown.filter({
-               $0.value.page == page && $0.value.index < index && $0.value.at < at &&
-                   heldSteps.contains($0.value.index) && seq.step($0.value.index)?.on == true
-           }).min(by: { $0.value.at < $1.value.at }) {
-            let origin = source.value.index
-            let old = seq.step(origin)
-            midiRun.stepDown[source.key]?.consumed = true
-            midiRun.stepDown[key]?.consumed = true
-            setNoteLength(origin, index - origin + 1)
-            if let old, let endpoint = key.endpoint, endpoint == source.key.endpoint,
-               origin % Params.stepsPerPage == 0, let result = seq.step(origin) {
-                midiRun.lengthCopies[endpoint] = MidiStepCopy(index: origin, tapIndex: index, page: page,
-                                                              old: old, copied: result)
-            }
-        }
+
     }
 
     func midiStepRelease(_ key: MidiStepKey, cancelled: Bool, lengthGesture: Bool = false) {
@@ -203,10 +187,12 @@ extension AppModel {
             }).min(by: { $0.value.at < $1.value.at }) {
                 midiRun.stepDown[source.key]?.consumed = true
                 let origin = source.value.index
-                if let old = copyStep(from: origin, to: index), let endpoint = key.endpoint,
-                   endpoint == source.key.endpoint, origin % Params.stepsPerPage == 0, let result = seq.step(index) {
-                    midiRun.lengthCopies[endpoint] = MidiStepCopy(index: index, tapIndex: index, page: step.page,
-                                                                 old: old, copied: result)
+                if let original = seq.step(origin), channel != .track || (original.on && !original.notes.isEmpty) {
+                    if let old = copyStep(from: origin, to: index), let endpoint = key.endpoint,
+                       endpoint == source.key.endpoint, origin % Params.stepsPerPage == 0, let result = seq.step(index) {
+                        midiRun.lengthCopies[endpoint] = MidiStepCopy(index: index, tapIndex: index, page: step.page,
+                                                                     old: old, copied: result)
+                    }
                 }
             } else {
                 toggleStep(index)
@@ -233,10 +219,7 @@ extension AppModel {
 
     /// Постоянные кнопки (верхняя панель, клавиатура, колонки, MIX, MST): true — нажатие обработано.
     private func midiPressFixed(_ name: String) -> Bool {
-        if let target = MidiButtons.channel(name) {
-            midiChannelPress(target)
-            return true
-        }
+        if MidiButtons.channel(name) != nil { return true }
         if let i = MidiButtons.sources.firstIndex(of: name) {
             switch channel {
             case .track: setSource(i + 1, held: true)

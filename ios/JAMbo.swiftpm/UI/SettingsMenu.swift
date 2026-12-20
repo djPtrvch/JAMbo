@@ -290,9 +290,6 @@ enum AppearanceSettings {
             .note("Show instrument names for MIX transitions and clips imported from other projects."),
             .toggle("FX ANIMATION", m.settings.fxPictures) { m.setFxPictures($0) },
             .note("While an FX knob is turned, the sample window shows a picture of the effect."),
-            .toggle("MIX BUTTON MOMENTARY", m.settings.mixHold) { v in m.updateSettings { $0.mixHold = v } },
-            .toggle("MASTER BUTTON MOMENTARY", m.settings.masterHold) { v in m.updateSettings { $0.masterHold = v } },
-            .note("Open the page while holding its button. Release to return."),
         ])
     }
 }
