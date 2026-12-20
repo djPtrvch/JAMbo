@@ -139,9 +139,13 @@ public enum TechnoProfile: Int, CaseIterable {
         [1.35, 1, 0.95], [0.65, 1, 1.55], [1, 1.15, 1.35],
     ]
 
-    public func progression(using rng: inout TechnoRandom) -> [Int] {
+    public func progression(slow: Bool = false, using rng: inout TechnoRandom) -> [Int] {
         let staticChance: Double = self == .hypnotic || self == .acid ? 0.88 : 0.7
-        return rng.chance(staticChance) ? [1] : [1, rng.chance(0.5) ? 7 : 6]
+        let draw = Double.random(in: 0..<1, using: &rng)
+        if draw < staticChance { return [1] }
+        let next = rng.chance(0.5) ? 7 : 6
+        // Дальнейшие случайные решения ансамбля получают прежнюю последовательность.
+        return slow && draw < (self == .hypnotic || self == .acid ? 0.96 : 0.90) ? [1] : [1, next]
     }
 }
 

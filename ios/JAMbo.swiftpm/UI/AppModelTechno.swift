@@ -45,7 +45,9 @@ extension AppModel {
         let profile = TechnoProfile.choose(context, using: &rng)
         let generation = TechnoGeneration(profile: profile, context: context, turnaround: rng.chance(0.35),
                                            percussionVoice: i)
-        let degrees = profile.progression(using: &rng)
+        let slow: Bool
+        if case .part = job { slow = true } else { slow = false }
+        let degrees = profile.progression(slow: slow, using: &rng)
         let kind = Int.random(in: 0..<MelodyRhythm.technoKinds.count, using: &rng)
         let swing = settings.randomSwing ? Double(Int.random(in: profile.swing, using: &rng)) : nil
         let oct = octave

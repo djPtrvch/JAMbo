@@ -94,6 +94,82 @@ final class TechnoGenerationTests: XCTestCase {
         }
     }
 
+    func testHypnoticMelodicDistribution() {
+        let h = TechnoHarmony(scale: 1, root: 0, octave: 3, degrees: [1], kind: 1)
+        let lens = Array(repeating: 16, count: 8)
+        for role in [TechnoRole.bass, .lead] {
+            var lengths = [0, 0, 0, 0, 0]
+            var signatures = Set<[Int]>()
+            var minDensity = 16.0
+            var maxDensity = 0.0
+            for seed in 0..<600 {
+                var rng = TechnoRandom(seed: UInt64(seed))
+                let profile = TechnoProfile.allCases[seed % TechnoProfile.allCases.count]
+                let g = TechnoGeneration(profile: profile, context: context(lens, kick: [0, 4, 8, 12]),
+                                         turnaround: seed % 4 == 0)
+                let pattern = g.pattern(role: role, lens: lens, harmony: h, using: &rng)
+                let notes = pattern.flatMap { $0 }
+                verify(pattern, lens: lens, harmony: h, role: role)
+                XCTAssertLessThanOrEqual(Set(notes.map(\.note)).count, 3)
+                if role == .bass {
+                    XCTAssertGreaterThanOrEqual(notes.filter { $0.note == h.note(0) }.count * 2, notes.count)
+                }
+                let velocities = notes.compactMap(\.vel)
+                XCTAssertLessThanOrEqual((velocities.max() ?? 0) - (velocities.min() ?? 0), 16)
+                for note in notes {
+                    XCTAssertTrue((1...4).contains(note.len))
+                    if lengths.indices.contains(note.len) { lengths[note.len] += 1 }
+                }
+                let density = Double(notes.count) / Double(lens.count)
+                minDensity = min(minDensity, density)
+                maxDensity = max(maxDensity, density)
+                signatures.insert(TechnoGeneration.signature(pattern))
+            }
+            let total = lengths.reduce(0, +)
+            XCTAssertGreaterThan(lengths[1] * 100, total * 82)
+            XCTAssertGreaterThan(lengths[2], 0)
+            XCTAssertGreaterThan(lengths[3] + lengths[4], 0)
+            XCTAssertLessThan((lengths[3] + lengths[4]) * 100, total * 3)
+            XCTAssertGreaterThanOrEqual(minDensity, 1)
+            XCTAssertLessThan(maxDensity, 14)
+            XCTAssertGreaterThan(signatures.count, 340)
+            print("Techno \(role): gate \(Array(lengths.dropFirst())), hits/page \(minDensity)...\(maxDensity), distinct \(signatures.count)/600")
+        }
+    }
+
+    func testHypnoticPhaseAndRegisterPreserveWholeMotif() {
+        let lens = [16, 16, 16, 11]
+        let h = TechnoHarmony(scale: 1, root: 0, octave: 3, degrees: [1], kind: 0)
+        let plain = TechnoGeneration(profile: .hypnotic)
+        let c = context(lens, kick: [0, 3, 8, 12])
+        var rng = TechnoRandom(seed: 28)
+        let dotted = TechnoGeneration(profile: .acid, context: c)
+        let bass = dotted.pattern(role: .bass, lens: lens, harmony: h, rhythm: .dotted, pitch: .moroder, using: &rng)
+        let positions = bass.enumerated().flatMap { page, events in events.map { page * 16 + $0.step } }
+        XCTAssertEqual(Set(positions.map { $0 % 3 }).count, 1)
+        XCTAssertEqual(positions, Array(stride(from: positions[0], to: 59, by: 3)))
+        XCTAssertEqual(Set(bass.flatMap { $0 }.map(\.note)), [48, 60])
+
+        var occupied = context(lens, kick: [])
+        for i in occupied.frames.indices { occupied.frames[i].registers = [48, 49, 50, 51, 52, 53, 54] }
+        let neighboring = TechnoGeneration(profile: .hypnotic, context: occupied)
+        var shifted = 0
+        for seed in 0..<30 {
+            var a = TechnoRandom(seed: UInt64(seed))
+            var b = a
+            let original = plain.pattern(role: .lead, lens: lens, harmony: h, rhythm: .euclidean,
+                                         pitch: .dissonant, using: &a).flatMap { $0 }.map(\.note)
+            let moved = neighboring.pattern(role: .lead, lens: lens, harmony: h, rhythm: .euclidean,
+                                             pitch: .dissonant, using: &b).flatMap { $0 }.map(\.note)
+            // Проверяем на полном такте: разная фаза не меняет цикл нот по номерам ударов.
+            let shift = moved[0] - original[0]
+            if shift != 0 { shifted += 1 }
+            XCTAssertTrue([-12, 0, 12].contains(shift))
+            XCTAssertEqual(Array(moved.prefix(12)), Array(original.prefix(12)).map { $0 + shift })
+        }
+        XCTAssertGreaterThan(shifted, 20)
+    }
+
     func testEveryRhythmicFamilyIsSelectableAndReproducible() {
         var reached = Set<TechnoRhythm>()
         let lens = [16, 16, 16, 13]
