@@ -35,7 +35,10 @@ extension AppModel {
         }
         let pad = JamboPad()
         let padOn = settings.midi.isOn(pad.name)
-        if !padOn { midiRun.padBluetoothInputs.removeAll() }
+        if !padOn {
+            midiRun.padBluetoothInputs.removeAll()
+            releasePadChannels(except: [])
+        }
         updatePadShortcuts(force: fresh)
         if padOn {
             let page = padPage
@@ -160,6 +163,16 @@ extension AppModel {
             case .padPatterns:
                 consumePadBluetooth()
                 togglePatterns()
+            case .padEqualizer:
+                toggleEqView()
+            case .padChannel(let master, let mode, let down, let button):
+                let target: Channel = master ? .master : .mix
+                if mode == .select {
+                    tapChannel(target)
+                } else {
+                    if down { _ = closeWindowOnChannelDoubleTap(target) }
+                    channelHold(target, source: source, button: button, down: down)
+                }
             case .padTempo(let steps):
                 consumePadBluetooth()
                 setMidiBpm(project.bpm.rounded() + Double(steps))

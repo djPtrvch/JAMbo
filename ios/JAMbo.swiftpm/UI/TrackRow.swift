@@ -26,18 +26,9 @@ struct ChannelCell: View {
     let title: String
     let channel: Channel
 
-    @ViewBuilder var body: some View {
-        if model.channelHoldEnabled(channel) {
-            face.gesture(ButtonPress(enabled: !model.midiLearn.on, pressed: {
-                model.channelHold(channel, midi: false, down: true)
-            }, released: { _ in
-                model.channelHold(channel, midi: false, down: false)
-            }))
-            .onDisappear { model.channelHold(channel, midi: false, down: false) }
-        } else {
-            face.onTapGesture {
-                if !model.midiLearn.on { model.tapChannel(channel) }
-            }
+    var body: some View {
+        face.onTapGesture {
+            if !model.midiLearn.on { model.tapChannel(channel) }
         }
     }
 

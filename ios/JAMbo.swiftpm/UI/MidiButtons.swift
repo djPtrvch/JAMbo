@@ -125,7 +125,7 @@ extension AppModel {
             }
         }
         if let target = MidiButtons.channel(name) {
-            midiChannelRelease(target, cancelled: cancelled)
+            if !cancelled { tapChannel(target) }
         }
         if let i = MidiButtons.sources.firstIndex(of: name), heldSources.contains(i + 1) {
             setSource(i + 1, held: false)
@@ -233,10 +233,7 @@ extension AppModel {
 
     /// Постоянные кнопки (верхняя панель, клавиатура, колонки, MIX, MST): true — нажатие обработано.
     private func midiPressFixed(_ name: String) -> Bool {
-        if let target = MidiButtons.channel(name) {
-            midiChannelPress(target)
-            return true
-        }
+        if MidiButtons.channel(name) != nil { return true }
         if let i = MidiButtons.sources.firstIndex(of: name) {
             switch channel {
             case .track: setSource(i + 1, held: true)

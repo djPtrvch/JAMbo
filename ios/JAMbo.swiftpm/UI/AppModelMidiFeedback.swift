@@ -147,8 +147,7 @@ extension AppModel {
             return
         }
         let prefixes: [String] = ["STEP ", "KEY "]
-        if MidiButtons.sources.contains(name) || prefixes.contains(where: { name.hasPrefix($0) }) ||
-            MidiButtons.channel(name).map({ channelHoldEnabled($0) }) == true {
+        if MidiButtons.sources.contains(name) || prefixes.contains(where: { name.hasPrefix($0) }) {
             midiButton(name, on)
             return
         }

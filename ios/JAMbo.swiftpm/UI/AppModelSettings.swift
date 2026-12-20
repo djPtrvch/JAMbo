@@ -25,25 +25,16 @@ enum SettingsTab: String, CaseIterable {
 /// Настройки приложения (общие для проектов, UserDefaults): применяются сразу.
 extension AppModel {
 
-    func channelHoldEnabled(_ channel: Channel) -> Bool {
-        switch channel {
-        case .mix: return settings.mixHold
-        case .master: return settings.masterHold
-        case .track: return false
-        }
-    }
-
-    /// Экран и MIDI могут одновременно удерживать кнопку. При отпускании активной возвращается предыдущая.
-    func channelHold(_ target: Channel, midi: Bool, down: Bool) {
-        let index = channelHolds.firstIndex { $0.channel == target && $0.midi == midi }
+    /// Удержания MIX и MST могут перекрываться. При отпускании активной кнопки возвращается предыдущая страница.
+    func channelHold(_ target: Channel, source: Int32, button: UInt8, down: Bool) {
+        let index = channelHolds.firstIndex { $0.channel == target && $0.source == source && $0.button == button }
         if down {
-            guard index == nil, channelHoldEnabled(target) else { return }
+            guard index == nil else { return }
             if channelHolds.isEmpty {
                 channelBeforeHold = (channel == target ? .track : channel, PagePreviewContext(padPage),
                                      viewPage, spanView, midiPreviewRange)
             }
-            channelHolds.append((target, midi))
-            if !midi { _ = closeWindowOnChannelDoubleTap(target) }
+            channelHolds.append((target, source, button))
             select(channel: target)
         } else if let index {
             let wasLast = index == channelHolds.count - 1
@@ -59,6 +50,12 @@ extension AppModel {
                     midiPreviewRange = origin.preview
                 }
             }
+        }
+    }
+
+    func releasePadChannels(except active: Set<Int32>) {
+        for held in channelHolds.reversed() where !active.contains(held.source) {
+            channelHold(held.channel, source: held.source, button: held.button, down: false)
         }
     }
 
