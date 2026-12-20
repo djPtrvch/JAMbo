@@ -6,7 +6,7 @@
 |---|---|
 | Рабочая ветка | [integration/jambo-stable](https://github.com/djPtrvch/JAMbo/tree/integration/jambo-stable) |
 | Актуальная ревизия приложения | [`69cb90d28b4ac9777d4004ed38281564581a7125`](https://github.com/djPtrvch/JAMbo/commit/69cb90d28b4ac9777d4004ed38281564581a7125) |
-| Последняя подтверждённая на iPad ревизия (0.2) | [`69cb90d28b4ac9777d4004ed38281564581a7125`](https://github.com/djPtrvch/JAMbo/commit/69cb90d28b4ac9777d4004ed38281564581a7125). Пользователь подтвердил результат проверки Duck на iPad. |
+| Последняя подтверждённая на iPad ревизия (0.3) | [`f4f3cec3aea311baa7db6a4053b4a75b693dbcb5`](https://github.com/djPtrvch/JAMbo/commit/f4f3cec3aea311baa7db6a4053b4a75b693dbcb5). Пользователь подтвердил работу Hypnotic Techno, транспонирования шагов и пула GRANULAR. |
 | Совместимая прошивка JAMboPAD | Factory 005 **0.9.12**, [ревизия прошивки `9d324bfc`](https://github.com/djPtrvch/SMC-Pad-Controller/commit/9d324bfc18a0bdf3ddb2506520d36b2d5bb6b107), [программатор](https://djptrvch.github.io/SMC-Pad-Controller/sincoota-005-buttons/) |
 | Стабильная ветка | [swift](https://github.com/djPtrvch/JAMbo/tree/swift) |
 
@@ -28,7 +28,7 @@
 - BASS и LEAD строят повторяемые фигуры с независимыми циклами Rhythm, Pitch, Velocity и Gate. В выборке по 600 восьмитактовых партий с одной гармонией одношаговые ноты — 92,9 % BASS и 94,1 % LEAD, от одной до трёх высот в паттерне. Три-четыре шага — менее 0,3 % нот в каждой роли. Сверка ударных и SLICES с базой по 192 seed дала совпадающие события. В 120 ансамблях с разными длинами и скоростями проверены границы, настройки ARP, Undo и Redo.
 - Удерживаемые шаги транспонируются стрелками на октаву, с SHIFT — на ступень гаммы. Команды MIDI PAGE ▲/▼ и OCTAVE ▲/▼ используют ту же операцию. GRANULAR загружает сэмплы через SOURCE, переключает их штатными звуковыми стрелками и хранит пул в папке звуков дорожки.
 - Swift 6.0.3 на Linux — 730 Core-тестов. Профильная Debug-сборка iOS ARM64 прошла. Суммарный IR вырос на 4 440 инструкций. Пиковый RSS процесса компилятора — 1125,2 МиБ против 1146,1 МиБ на базе. [GitHub Actions](https://github.com/djPtrvch/JAMbo/actions/runs/50690249841)
-- Проверка на физическом iPad открыта. Проверить звучание одиночных партий и ансамблей Techno, жест транспонирования на экране и JAMboPAD, загрузку и переключение пула GRANULAR.
+- Пользователь подтвердил, что три изменения в JAMbo 0.3 работают на iPad. Отдельных результатов по USB и Bluetooth для JAMboPAD не указано. [Секвенсор](https://github.com/djPtrvch/JAMbo/blob/codex/hypnotic-techno/docs/ai/sequencer.md#секвенсор) · [GRANULAR](https://github.com/djPtrvch/JAMbo/blob/codex/hypnotic-techno/docs/ai/synth-engines.md#texture-и-granular)
 
 ## Реестр выдачи
 
@@ -39,7 +39,7 @@
 | `0.1` | `codex/button-mode-switching` | `2d0552cfd8a82a4492a9e2a33e6dd379bd99e72e` | Историческая. 719 Core-тестов, подтверждены Bluetooth MIDI и подсветка на iPad. |
 | `0.1` | `integration/jambo-stable` | `643b4b25d09356b4873a35f93e436ffb49ee1628` | Историческая. 723 Core-теста, Debug iOS ARM64; проверка на iPad открыта. |
 | `0.2` | `integration/jambo-stable` | `69cb90d28b4ac9777d4004ed38281564581a7125` | 726 Core-тестов на Linux, разбор UI в Swift 5, стенд Duck с ATTACK 1/3/5 мс. Пользователь подтвердил результат проверки Duck на iPad. |
-| `0.3` | `codex/hypnotic-techno` | `f4f3cec3aea311baa7db6a4053b4a75b693dbcb5` | 730 Core-тестов, совпадение ударных и SLICES на 192 seed, 120 ансамблей со смешанными длинами и скоростями, Debug iOS ARM64. Проверка на iPad и JAMboPAD открыта. |
+| `0.3` | `codex/hypnotic-techno` | `f4f3cec3aea311baa7db6a4053b4a75b693dbcb5` | 730 Core-тестов, совпадение ударных и SLICES на 192 seed, 120 ансамблей со смешанными длинами и скоростями, Debug iOS ARM64. Пользователь подтвердил работу трёх изменений на iPad. |
 
 ## Параллельные ветки
 
