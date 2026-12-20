@@ -146,7 +146,7 @@ struct WarpBar: View {
     private var bpmColor: Color {
         guard let d = data else { return theme.off }
         if model.warpAnalysisFailedKey == model.editorKey { return theme.rec }
-        if model.editorWarpInfo.bpm != nil || d.warpAnalysis != nil { return theme.accent }
+        if model.editorWarpInfo.bpm != nil || d.warpAnalysis != nil { return theme.accentText }
         return theme.dim
     }
 
