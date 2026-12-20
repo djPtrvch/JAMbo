@@ -4,6 +4,22 @@ import XCTest
 /// SysEx в UMP и JAMboPAD (SET_SCALE, SET_MIDI_OUT, ROOT, пресет SMC-PAD ×2).
 final class ControllerTests: XCTestCase {
     /// 5 байт — одно сообщение; 8 — начало и конец; 13 — начало, продолжение, конец; чтение собирает обратно.
+    func testJamboPadProjectPacketIncludesChannelOnlyOnSupportedFirmware() {
+        let frame = JamboPad.header + [0x13, 2, 0, 0, 0, 0, 127, 16, 0, 0, 0]
+        let flashes: [UInt8] = [1, 0, 3]
+        let selections: [(JamboPad.ChannelLight, UInt8)] = [(.track, 67), (.mix, 111), (.master, 115)]
+        for (channel, expected) in selections {
+            XCTAssertEqual(JamboPad.projectPacket(frame, version: 0x00090B, context: 7, flashes: flashes,
+                                                  channel: channel), frame + [7, 1, 0, expected])
+            XCTAssertEqual(JamboPad.projectPacket(frame, version: 0x00090A, context: 7, flashes: flashes,
+                                                  channel: channel), frame + [7] + flashes)
+        }
+        XCTAssertEqual(JamboPad.projectPacket(frame, version: 0x000900, context: 7, flashes: flashes,
+                                              channel: .master), frame + [7])
+        XCTAssertEqual(JamboPad.projectPacket(frame, version: 0x000809, context: 7, flashes: flashes,
+                                              channel: .master), frame)
+    }
+
     func testPadSoloState() {
         var tracks = (0..<16).map { Track(index: $0) }
         tracks[1].solo = true

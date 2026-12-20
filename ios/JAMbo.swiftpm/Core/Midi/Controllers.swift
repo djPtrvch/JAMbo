@@ -83,6 +83,8 @@ public struct JamboPad: MidiController {
     public static let trackFlashVersion: Int = 0x000904
     public static let exclusiveMidiOutVersion: Int = 0x000905
     public static let soloVersion: Int = 0x000906
+    public static let channelLightVersion: Int = 0x00090B
+    public enum ChannelLight: UInt8, Sendable { case track = 0, mix = 11, master = 12 }
     public static let notesOnly = 3
     public static let clockOnly = 4
     public static let reply: UInt8 = 0x40
@@ -137,6 +139,17 @@ public struct JamboPad: MidiController {
                          UInt8(steps & 127), UInt8((steps >> 7) & 127), UInt8(steps >> 14)]
         if let context { frame.append(context) }
         return frame
+    }
+
+    /// Дополняет снимок полями, которые поддерживает версия подключённого пэда.
+    public static func projectPacket(_ frame: [UInt8], version: Int, context: UInt8,
+                                     flashes: [UInt8], channel: ChannelLight) -> [UInt8] {
+        var bytes = frame
+        if version >= 0x000900 { bytes.append(context) }
+        if version >= trackFlashVersion { bytes += flashes }
+        // Старшие биты последней части маски свободны. Бит 6 отмечает страницу.
+        if version >= channelLightVersion { bytes[bytes.count - 1] |= 0x40 | (channel.rawValue << 2) }
+        return bytes
     }
 
     /// Дополнение снимка после контекста страницы: текущая фаза вспышек дорожек, без погашенных дорожек.
