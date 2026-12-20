@@ -1,5 +1,15 @@
 # HANDOFF JAMbo
 
+## MIDI Learn в EQ, тень FAT и порядок фильтров Drive
+
+- Ревизия приложения — `3a5b0ab9ccea5ada7204cb50cb845af03e810fb9`, ветка `codex/playgrounds-modular-controls`.
+- Доступность поля для MIDI Learn отделена от доступности управления. TYPE, FREQ, GAIN, Q, M/S и DYN выбираются даже без полосы или при значении «—». Удержание DYN открывает THRESHOLD и RANGE. Изменение с контроллера и обратная связь требуют выбранной полосы и поддерживаемого ею параметра. У EQ коррекции наушников своя панель.
+- В MIDI MAP доступны Current page, Global и Clip launcher. Apply to all EQ копирует комплект назначений EQ выбранного устройства с исходной страницы на TRACK, FX, MOD, MIX и MST. Условие копий — Current page. Прежние привязки к отдельным полосам продолжают читаться и могут быть открыты через MIDI → DEVICES. EQ и PATTERNS показываются по очереди, поэтому условие Clip launcher можно сохранить, а управление EQ работает в открытом эквалайзере.
+- Разделитель Q / M/S привязан к ближайшей вертикали частотной сетки. FAT в SUB сдвигает полупрозрачную копию волны вслед за ручкой. В колонке Drive после Amount и Type идут Low Cut и High Cut. Порядок параметров в аудиоснимках и ключи проектов сохранены. Маппинги FX по позиции следуют новому порядку.
+- Прошли все 708 Core-тестов на Swift 6.0.3/Linux, сборка iOS ARM64, разбор Swift 5 и `git diff --check`. Геометрия разделителя проверена при пяти ширинах. Проверка касаний и вида на iPad ожидается. [GitHub Actions](https://github.com/djPtrvch/JAMbo/actions/runs/50585093234)
+- Предложение для [раздела MIDI Learn в EQ](docs/ai/fx-eq.md). «В MIDI Learn поля EQ выбираются без активной полосы, даже если отображают “—”. Удержание DYN открывает THRESHOLD и RANGE. Назначение работает, пока открыт EQ проекта, выбрана полоса и параметр ей доступен. Условия MIDI MAP — Current page, Global и Clip launcher. Apply to all EQ копирует комплект назначений текущего устройства на все пять страниц».
+- Предложение для [описания Drive](docs/ai/fx-eq.md). «Порядок Drive — Drive Amount, Type, Drive Low Cut, Drive High Cut. MIDI-маппинги по позиции следуют этому порядку». Для [описания SUB](docs/ai/synth-engines.md). «При увеличении FAT за основной волной появляется полупрозрачная копия, которая смещается по фазе подобно Detune в WTABLE».
+
 ## Вход в EQ из MIDI Learn
 
 - Ревизия приложения — `6fa4ccab2ddb80c3454de82d666951012e6fd25b`, ветка `codex/playgrounds-modular-controls`.
