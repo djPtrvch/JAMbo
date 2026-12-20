@@ -57,6 +57,13 @@ final class TempoDetectTests: XCTestCase {
         XCTAssertEqual(TempoDetect.bpm(groove(128)), 128)
     }
 
+    func testWarpKeepsBeatPhaseWithOffbeatHats() throws {
+        let sample = groove(126, sec: 8)
+        let analysis = try XCTUnwrap(sample.warpAnalysis)
+        XCTAssertEqual(analysis.bpm, 126, accuracy: 0.3)
+        XCTAssertEqual(analysis.firstFrame, 0, accuracy: 480)
+    }
+
     func testRange() {
         XCTAssertEqual(TempoDetect.bpm(groove(90, fourOnFloor: false)), 90)
         XCTAssertEqual(TempoDetect.bpm(groove(100)), 100)

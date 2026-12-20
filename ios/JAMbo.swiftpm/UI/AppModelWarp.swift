@@ -45,7 +45,7 @@ extension AppModel {
         let key = editorKey
         guard !key.isEmpty, let d = sample(key) else { return false }
         let manual = editorWarpInfo.bpm
-        let analysis = manual == nil ? d.warpAnalysis : WarpAnalysis.detect(d.onsets.list, bpm: manual)
+        let analysis = manual == nil ? d.warpAnalysis : WarpAnalysis.detect(d, bpm: manual)
         guard let analysis else { return false }
         warpSel = nil
         editTrack { $0.autoWarp(key, analysis: analysis) }

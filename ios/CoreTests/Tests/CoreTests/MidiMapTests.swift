@@ -185,7 +185,12 @@ final class MidiMapTests: XCTestCase {
         XCTAssertEqual(obj["appearance"] as? String, "DARK")
         XCTAssertNotNil(obj["midi"])
         XCTAssertNotNil(obj["sync"])
-        XCTAssertEqual(obj.count, 41, "ключи AppSettings")
+        XCTAssertEqual(obj.count, 40, "ключи AppSettings")
+        XCTAssertNil(obj["warpProjectBpm"])
+        var legacy = obj
+        legacy["warpProjectBpm"] = true
+        let legacyData = try JSONSerialization.data(withJSONObject: legacy)
+        XCTAssertEqual(AppSettings.decode(legacyData), a)
         let back = AppSettings.decode(data)
         XCTAssertEqual(back, a)
         XCTAssertEqual(back.sync.clockOuts, [7, 9])

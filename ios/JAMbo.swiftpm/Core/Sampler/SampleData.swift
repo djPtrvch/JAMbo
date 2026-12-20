@@ -46,7 +46,7 @@ public final class SampleData: @unchecked Sendable {
     /// Темп лупа для RATE в TSTR (TempoDetect.loopBpm; 0 — не учитывается); считается один раз, в основном потоке.
     public lazy var loopBpm: Double = TempoDetect.loopBpm(self)
     /// Темп Warp с проверкой периодичности. Кэш заполняется вне аудиоколбэка.
-    public lazy var warpAnalysis: WarpAnalysis? = WarpAnalysis.detect(onsets.list)
+    public lazy var warpAnalysis: WarpAnalysis? = WarpAnalysis.detect(self)
 
     /// Атаки (Onsets.detect) — для таймстретча NORMAL и анализа Warp.
     public lazy var onsets: OnsetList = OnsetList(Onsets.detect(self))

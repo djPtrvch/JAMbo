@@ -138,7 +138,8 @@ final class WarpTests: XCTestCase {
         p.tracks[0].setWarpBpm("k", 120)
         if warp {
             var info = WarpInfo(bpm: 120, marks: [
-                WarpMark(at: 0, beat: 0), WarpMark(at: 0.55, beat: 2), WarpMark(at: 0.75, beat: 3)
+                WarpMark(at: 0, beat: 0), WarpMark(at: 0.25, beat: 1),
+                WarpMark(at: 0.55, beat: 2), WarpMark(at: 0.75, beat: 3)
             ])
             info.off = off ? true : nil
             p.tracks[0].putWarp("k", info)
