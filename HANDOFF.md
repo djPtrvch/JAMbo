@@ -1,5 +1,13 @@
 # HANDOFF JAMbo
 
+## Кнопки JAMboPAD и сочетания Bluetooth
+
+- Последняя рабочая ревизия приложения — `fa6bd1f5647bf0243682f04ef086a1a976dace7a`, локальная ветка `codex/button-mode-switching`. База и последняя подтверждённая на iPad сборка — `d60c58dd7bb64c36be32c523808cb61e21bd280b` из `codex/warp-ui-diode`. Контрольная ветка `origin/swift` — `4dbe28c89b93e0c90a0ea6f23dee881142da943c`.
+- С прошивкой Factory 005 0.9.9 JAMbo открывает EQ по Bluetooth + Knob Bank и принимает режимы действий MIX и MASTER от контроллера. Дублирующие настройки Momentary удалены. Старые MIDI-назначения MIX и MST обрабатываются как обычные кнопки. ROOT и SCALE сохраняют прежние номера событий.
+- На Linux/Swift 6.0.3 прошли 717 Core-тестов. После добавления Sendable к режиму кнопки прошли 26 целевых MIDI-тестов. Разбор изменённых исходников Swift 5, `git diff --check` и проверка полного архива приложения прошли.
+- Открытые проверки — сборка iOS ARM64, запуск на iPad и работа обоих физических JAMboPAD с полной парой сборок. Push ожидает явного разрешения для двух репозиториев. Архив приложения собран из указанной ревизии.
+- После проверки на iPad предлагается актуализировать разделы JAMboPAD и MIDI в `docs/ai/settings-midi-sync.md`, включая назначение MIX/MASTER, новые комбинации и расположение тоники и гамм.
+
 ## Warp и синхронизация Sampler
 
 - Рабочая ветка — [`codex/sampler-warp-sync`](https://github.com/djPtrvch/JAMbo/tree/codex/sampler-warp-sync). Ревизия приложения — [`707ace145a5f32f9da246e506b8febe34e0a84ed`](https://github.com/djPtrvch/JAMbo/commit/707ace145a5f32f9da246e506b8febe34e0a84ed). Основа — `f2557806`, HEAD `codex/playgrounds-modular-controls` с подтверждённой на iPad ревизией приложения `3a5b0ab9ccea5ada7204cb50cb845af03e810fb9`. Это последняя подтверждённая рабочая сборка. Контрольная ветка `swift` на момент начала — `4dbe28c89b93e0c90a0ea6f23dee881142da943c`.
