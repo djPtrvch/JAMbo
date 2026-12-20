@@ -1,5 +1,10 @@
 # HANDOFF JAMbo
 
+## Конфигуратор и прошивка JAMboPAD
+
+- Актуальный тестовый маршрут для Factory 005 0.9.8 проверен по опубликованному манифесту. Прошивка собрана из `869e0af`, версия конфигуратора с согласованным превью KEYS — из `7dabc95`. Открывайте страницу в Chrome на Android. [Конфигуратор](https://djptrvch.github.io/SMC-Pad-Controller/sincoota-005-keys/)
+- Руководство описывает сочетания Bluetooth для темпа и PATTERNS и смену Momentary ↔ Toggle через физические Bluetooth + SHIFT на одном блоке. В протоколе описана метка KEY_NOTE для разделения нот KEYS и программируемых пэдов. [Документация контроллера](https://github.com/djPtrvch/SMC-Pad-Controller/blob/7dabc959db6491c66c16e23fdfbb665a55e2011d/docs/jambo.md) · [Спецификация SysEx](https://github.com/djPtrvch/SMC-Pad-Controller/blob/7dabc959db6491c66c16e23fdfbb665a55e2011d/docs/sysex.md)
+
 ## MIDI Learn в EQ, тень FAT и порядок фильтров Drive
 
 - Ревизия приложения — `3a5b0ab9ccea5ada7204cb50cb845af03e810fb9`, ветка `codex/playgrounds-modular-controls`.
