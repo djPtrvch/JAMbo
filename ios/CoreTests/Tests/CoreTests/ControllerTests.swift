@@ -4,6 +4,11 @@ import XCTest
 /// SysEx в UMP и JAMboPAD (SET_SCALE, SET_MIDI_OUT, ROOT, пресет SMC-PAD ×2).
 final class ControllerTests: XCTestCase {
     /// 5 байт — одно сообщение; 8 — начало и конец; 13 — начало, продолжение, конец; чтение собирает обратно.
+    func testJamboPadCompactBluetoothHelloReportsFirmwareAndSide() {
+        let reply = JamboPad.header + [0x41, 0, 0, 9, 12, 3, 1, 0, 4, 2, 1]
+        XCTAssertEqual(JamboPad().event(reply), .pad(side: 1, thru: 2, controls: true, version: 0x00090C))
+    }
+
     func testJamboPadProjectPacketIncludesChannelOnlyOnSupportedFirmware() {
         let frame = JamboPad.header + [0x13, 2, 0, 0, 0, 0, 127, 16, 0, 0, 0]
         let flashes: [UInt8] = [1, 0, 3]
