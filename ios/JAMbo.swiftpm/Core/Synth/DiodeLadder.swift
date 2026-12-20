@@ -31,6 +31,12 @@ final class DiodeLadder {
         var g = 1.4142135623730951 * tan(Double.pi * min(hz0 / sr, 0.45))
         let g1 = 1.4142135623730951 * tan(Double.pi * min(hz1 / sr, 0.45))
         let dg = (g1 - g) / Double(count)
+        // Меньше сжатия при штатных уровнях генераторов, с прежней формой насыщения в петле.
+        let drive = 0.7
+        // Компенсируем входной множитель и часть потерь от обратной связи.
+        // При нулевой частоте малосигнальное усиление равно (1,18 + 0,38·k) / (1 + k).
+        let gain = 1.18 / drive
+        let resonanceGain = 0.38 / drive
         var w = Double(mix)
         let dw = Double(mixStep)
         var i = 0
@@ -54,7 +60,7 @@ final class DiodeLadder {
             let b1 = (s1 + g * b2) * inv1
             let memory = (b1 * a2 + b2) * a3 + b3
             let dry = Double(buf[i])
-            let x = 1.4 * dry - k * (memory * a4 + b4)
+            let x = drive * dry - k * (memory * a4 + b4)
             let a = k * a4 * a3 * a2 * a1
             // u = softClip(x − a*u), softClip(z) = z / (1 + |z|).
             let mag = abs(x)
@@ -68,8 +74,7 @@ final class DiodeLadder {
             s2 = 2 * y2 - s2
             s3 = 2 * y3 - s3
             s4 = 2 * y4 - s4
-            // Умеренная компенсация уровня оставляет характерное ослабление баса при большом резонансе.
-            let wet = y4 * (0.7142857142857143 + 0.15 * k)
+            let wet = y4 * (gain + resonanceGain * k)
             w += dw
             buf[i] = Float(dry + (wet - dry) * w)
             i += 1
