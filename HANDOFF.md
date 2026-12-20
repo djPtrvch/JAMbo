@@ -39,6 +39,7 @@
 | `0.1` | `codex/button-mode-switching` | `2d0552cfd8a82a4492a9e2a33e6dd379bd99e72e` | Историческая. 719 Core-тестов, подтверждены Bluetooth MIDI и подсветка на iPad. |
 | `0.1` | `integration/jambo-stable` | `643b4b25d09356b4873a35f93e436ffb49ee1628` | Историческая. 723 Core-теста, Debug iOS ARM64; проверка на iPad открыта. |
 | `0.2` | `integration/jambo-stable` | `69cb90d28b4ac9777d4004ed38281564581a7125` | 726 Core-тестов на Linux, разбор UI в Swift 5, стенд Duck с ATTACK 1/3/5 мс. Пользователь подтвердил результат проверки Duck на iPad. |
+| `0.3` | `codex/hypnotic-techno` | `f4f3cec3aea311baa7db6a4053b4a75b693dbcb5` | 730 Core-тестов, совпадение ударных и SLICES на 192 seed, 120 ансамблей со смешанными длинами и скоростями, Debug iOS ARM64. Проверка на iPad и JAMboPAD открыта. |
 
 ## Параллельные ветки
 
