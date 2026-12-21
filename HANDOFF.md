@@ -70,6 +70,7 @@
 | `0.4` | `codex/jambopad-channel-button-modes` | `6ff83ab88d92a782e81c14a4966e194726b14398` | 730 Core-тестов, стенд MIX и MASTER, разбор Swift 5 и Debug iOS ARM64 прошли. Пользователь подтвердил MIX и MASTER на iPad с Factory 005 0.9.13. |
 | `0.5` | `codex/tonal-balance` | `f93eeefb653f2fa5d10ea806eb44c0050f358c6e` | 730 Core-тестов на Linux, разбор UI в Swift 5, стенд сигналов, A/B и сохранения профиля, Debug iOS ARM64. Проверка на физическом iPad открыта. |
 | `0.6` | `codex/tonal-balance` | `cfc971688a25b54791dc72fe79439fc3c5d35b84` | Разбор UI в Swift 5 на Linux, стенд геометрии графиков, git diff --check. Визуальная проверка на iPad открыта. |
+| `0.7` | `codex/granular-pool-on-tonal-balance` | `dec59949816a98b57f531d3755d3fb7915d941df` | 731 Core-тест на Linux, разбор UI в Swift 5, стенд пула из 1024 источников. Проверка iOS ARM64 выполняется. Проверка объединённой сборки на iPad открыта. |
 
 ## Параллельные ветки
 
