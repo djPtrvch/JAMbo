@@ -6,8 +6,8 @@
 |---|---|
 | Рабочая ветка | [integration/jambo-stable](https://github.com/djPtrvch/JAMbo/tree/integration/jambo-stable) |
 | Актуальная ревизия приложения | [`69cb90d28b4ac9777d4004ed38281564581a7125`](https://github.com/djPtrvch/JAMbo/commit/69cb90d28b4ac9777d4004ed38281564581a7125) |
-| Последняя подтверждённая на iPad ревизия (0.3) | [`f4f3cec3aea311baa7db6a4053b4a75b693dbcb5`](https://github.com/djPtrvch/JAMbo/commit/f4f3cec3aea311baa7db6a4053b4a75b693dbcb5). Пользователь подтвердил работу Hypnotic Techno, транспонирования шагов и пула GRANULAR. |
-| Совместимая прошивка JAMboPAD | Factory 005 **0.9.12**, [ревизия прошивки `9d324bfc`](https://github.com/djPtrvch/SMC-Pad-Controller/commit/9d324bfc18a0bdf3ddb2506520d36b2d5bb6b107), [программатор](https://djptrvch.github.io/SMC-Pad-Controller/sincoota-005-buttons/) |
+| Последняя подтверждённая на iPad ревизия (0.4) | [`6ff83ab88d92a782e81c14a4966e194726b14398`](https://github.com/djPtrvch/JAMbo/commit/6ff83ab88d92a782e81c14a4966e194726b14398). Пользователь подтвердил работу MIX и MASTER с подсветкой дорожек в Momentary и Toggle. |
+| Совместимая прошивка JAMboPAD для 0.4 | Factory 005 **0.9.13**, [ревизия прошивки `046aeca`](https://github.com/djPtrvch/SMC-Pad-Controller/commit/046aeca59d9051692794532d2ea793dbff977d12), [программатор](https://djptrvch.github.io/SMC-Pad-Controller/sincoota-005-buttons/) |
 | Стабильная ветка | [swift](https://github.com/djPtrvch/JAMbo/tree/swift) |
 
 - Объединены MIDI-ревизия `2d0552cfd` и HEAD калибровки DIO `98af8bd7` с изменением DSP `43c842dd`. Сверка 570 отслеживаемых файлов под `ios/` подтвердила совпадение с объединением изменений обеих веток. Предыдущий HEAD рабочей ветки `5b04f7d4` входит в историю объединённой ревизии.
@@ -30,11 +30,12 @@
 - Swift 6.0.3 на Linux — 730 Core-тестов. Профильная Debug-сборка iOS ARM64 прошла. Суммарный IR вырос на 4 440 инструкций. Пиковый RSS процесса компилятора — 1125,2 МиБ против 1146,1 МиБ на базе. [GitHub Actions](https://github.com/djPtrvch/JAMbo/actions/runs/50690249841)
 - Пользователь подтвердил, что три изменения в JAMbo 0.3 работают на iPad. Отдельных результатов по USB и Bluetooth для JAMboPAD не указано. [Секвенсор](https://github.com/djPtrvch/JAMbo/blob/codex/hypnotic-techno/docs/ai/sequencer.md#секвенсор) · [GRANULAR](https://github.com/djPtrvch/JAMbo/blob/codex/hypnotic-techno/docs/ai/synth-engines.md#texture-и-granular)
 
-## JAMboPAD MIX и MASTER — кандидат для iPad
+## JAMboPAD MIX и MASTER — подтверждено на iPad
 
 - Ветка [codex/jambopad-channel-button-modes](https://github.com/djPtrvch/JAMbo/tree/codex/jambopad-channel-button-modes), ревизия [`6ff83ab88d92a782e81c14a4966e194726b14398`](https://github.com/djPtrvch/JAMbo/commit/6ff83ab88d92a782e81c14a4966e194726b14398). В историю входят код подтверждённой версии 0.3 и HEAD `integration/jambo-stable`.
 - Momentary показывает MIX или MASTER до отпускания и сохраняет подсветку выбранной дорожки. Toggle выполняет постоянный выбор MIX или MASTER, а повторное нажатие возвращает к дорожке. При выборе другой страницы обе стороны получают её подсветку из JAMbo. Toggle с синхронизацией кнопок требует JAMboPAD Factory 005 0.9.13.
-- Прошли 730 Core-тестов на Swift 6.0.3/Linux, разбор изменённых файлов в режиме Swift 5, стенд переходов Momentary, Toggle и Switch и [Debug-сборка iOS ARM64](https://github.com/djPtrvch/JAMbo/actions/runs/50759065336). Проверка на физическом iPad с Bluetooth и USB MIDI открыта. [Сборка прошивки](https://github.com/djPtrvch/SMC-Pad-Controller/actions/runs/50759254761) · [Конфигуратор](https://djptrvch.github.io/SMC-Pad-Controller/sincoota-005-buttons/)
+- Пользователь подтвердил работу MIX и MASTER в JAMbo 0.4 с Factory 005 0.9.13 на iPad. Отдельные результаты по Bluetooth MIDI и USB MIDI не указаны. [Спецификация управления](https://github.com/djPtrvch/JAMbo/blob/ba7b4b815888b66fa08b429dd5215c3b4e4130b8/docs/ai/settings-midi-sync.md#жесты-и-обратная-связь-jambopad)
+- Прошли 730 Core-тестов на Swift 6.0.3/Linux, разбор изменённых файлов в режиме Swift 5, стенд переходов Momentary, Toggle и Switch и [Debug-сборка iOS ARM64](https://github.com/djPtrvch/JAMbo/actions/runs/50759065336). [Сборка прошивки](https://github.com/djPtrvch/SMC-Pad-Controller/actions/runs/50759254761) · [Конфигуратор](https://djptrvch.github.io/SMC-Pad-Controller/sincoota-005-buttons/)
 
 ## Реестр выдачи
 
@@ -46,7 +47,7 @@
 | `0.1` | `integration/jambo-stable` | `643b4b25d09356b4873a35f93e436ffb49ee1628` | Историческая. 723 Core-теста, Debug iOS ARM64; проверка на iPad открыта. |
 | `0.2` | `integration/jambo-stable` | `69cb90d28b4ac9777d4004ed38281564581a7125` | 726 Core-тестов на Linux, разбор UI в Swift 5, стенд Duck с ATTACK 1/3/5 мс. Пользователь подтвердил результат проверки Duck на iPad. |
 | `0.3` | `codex/hypnotic-techno` | `f4f3cec3aea311baa7db6a4053b4a75b693dbcb5` | 730 Core-тестов, совпадение ударных и SLICES на 192 seed, 120 ансамблей со смешанными длинами и скоростями, Debug iOS ARM64. Пользователь подтвердил работу трёх изменений на iPad. |
-| `0.4` | `codex/jambopad-channel-button-modes` | `6ff83ab88d92a782e81c14a4966e194726b14398` | 730 Core-тестов, стенд MIX и MASTER, разбор Swift 5 и Debug iOS ARM64 прошли. Проверка на iPad с Factory 005 0.9.13 открыта. |
+| `0.4` | `codex/jambopad-channel-button-modes` | `6ff83ab88d92a782e81c14a4966e194726b14398` | 730 Core-тестов, стенд MIX и MASTER, разбор Swift 5 и Debug iOS ARM64 прошли. Пользователь подтвердил MIX и MASTER на iPad с Factory 005 0.9.13. |
 
 ## Параллельные ветки
 
