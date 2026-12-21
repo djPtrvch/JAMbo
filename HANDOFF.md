@@ -5,8 +5,8 @@
 | Сведения | Ревизия или версия |
 |---|---|
 | Рабочая ветка | [integration/jambo-stable](https://github.com/djPtrvch/JAMbo/tree/integration/jambo-stable) |
-| Актуальная ревизия приложения | [`69cb90d28b4ac9777d4004ed38281564581a7125`](https://github.com/djPtrvch/JAMbo/commit/69cb90d28b4ac9777d4004ed38281564581a7125) |
-| Последняя подтверждённая на iPad ревизия (0.4) | [`6ff83ab88d92a782e81c14a4966e194726b14398`](https://github.com/djPtrvch/JAMbo/commit/6ff83ab88d92a782e81c14a4966e194726b14398). Пользователь подтвердил работу MIX и MASTER с подсветкой дорожек в Momentary и Toggle. |
+| Актуальная ревизия приложения (0.9) | [`f951d1d7bd1f7e8e56d49998ffaa1cea6290b6ac`](https://github.com/djPtrvch/JAMbo/commit/f951d1d7bd1f7e8e56d49998ffaa1cea6290b6ac) |
+| Последняя подтверждённая на iPad ревизия (0.9) | [`f951d1d7bd1f7e8e56d49998ffaa1cea6290b6ac`](https://github.com/djPtrvch/JAMbo/commit/f951d1d7bd1f7e8e56d49998ffaa1cea6290b6ac). Пользователь подтвердил работу 0.9 и оставил Tonal Balance без изменений для дальнейшей оценки в обычных сессиях. |
 | Совместимая прошивка JAMboPAD для 0.4 | Factory 005 **0.9.13**, [ревизия прошивки `046aeca`](https://github.com/djPtrvch/SMC-Pad-Controller/commit/046aeca59d9051692794532d2ea793dbff977d12), [программатор](https://djptrvch.github.io/SMC-Pad-Controller/sincoota-005-buttons/) |
 | Стабильная ветка | [swift](https://github.com/djPtrvch/JAMbo/tree/swift) |
 
@@ -68,7 +68,7 @@
 
 - Ветка [codex/jambo-unified](https://github.com/djPtrvch/JAMbo/tree/codex/jambo-unified), ревизия [`f951d1d7bd1f7e8e56d49998ffaa1cea6290b6ac`](https://github.com/djPtrvch/JAMbo/commit/f951d1d7bd1f7e8e56d49998ffaa1cea6290b6ac). Продолжение JAMbo 0.8 в той же ветке, родитель — `1ec6ae14215f87a57cdf5f147c41a07510bc4735`.
 - BROAD и FINE сохраняют естественный разброс 10–90-го процентилей и включают медиану ±2 дБ. Это проверочный допуск в дБ. Шаг профиля — 0,1 дБ. Профиль v2 автоматически пересчитывается в v3 по сохранённому REF. FINE сглаживается в мощности гауссовым ядром с σ 3,25 точки и радиусом 10 точек. Аудиотракт сохранён. [Спецификация](https://github.com/djPtrvch/JAMbo/blob/f951d1d7bd1f7e8e56d49998ffaa1cea6290b6ac/docs/ai/master-chain.md)
-- Сравнение выполнено на рендерах кода рисования панели JAMbo на Linux, в раскладках MIX и MASTER. В BROAD серые зоны LOW и LOW MID видны с обеих сторон жёлтых маркеров. При подъёме баса LOW меняется с −4,32 до −0,84 дБ при верхней границе −2,30 дБ. В FINE на том же сигнале, синтетическом референсе и масштабе −60…0 дБ средняя абсолютная вторая разность снижается с 0,657 до 0,093 дБ у микса и с 0,555/0,603 до 0,097/0,098 дБ у границ. Проверка интерфейса на физическом iPad открыта.
+- Сравнение выполнено на рендерах кода рисования панели JAMbo на Linux, в раскладках MIX и MASTER. В BROAD серые зоны LOW и LOW MID видны с обеих сторон жёлтых маркеров. При подъёме баса LOW меняется с −4,32 до −0,84 дБ при верхней границе −2,30 дБ. В FINE на том же сигнале, синтетическом референсе и масштабе −60…0 дБ средняя абсолютная вторая разность снижается с 0,657 до 0,093 дБ у микса и с 0,555/0,603 до 0,097/0,098 дБ у границ. На физическом iPad пользователь подтвердил работу 0.9 и визуально отметил улучшение FINE; практическая оценка коридора продолжается в обычных сессиях.
 - Swift 6.0.3 на Linux — 736 Core-тестов, разбор UI в режиме Swift 5, стенд миграции сохранённого REF. Debug-сборка iOS ARM64 и проверка ресурсов прошли. [GitHub Actions](https://github.com/djPtrvch/JAMbo/actions/runs/50812384590)
 
 ## Реестр выдачи
@@ -86,7 +86,7 @@
 | `0.6` | `codex/tonal-balance` | `cfc971688a25b54791dc72fe79439fc3c5d35b84` | Разбор UI в Swift 5 на Linux, стенд геометрии графиков, git diff --check. Визуальная проверка на iPad открыта. |
 | `0.7` | `codex/granular-pool-on-tonal-balance` | `dec59949816a98b57f531d3755d3fb7915d941df` | 731 Core-тест на Linux, разбор UI в Swift 5, стенд пула из 1024 источников. Debug-сборка iOS ARM64 и проверка ресурсов прошли. Проверка объединённой сборки на iPad открыта. |
 | `0.8` | `codex/jambo-unified` | `1ec6ae14215f87a57cdf5f147c41a07510bc4735` | 735 Core-тестов на Linux, стенд MIX/MASTER и миграции REF, сравнение графиков FINE и точное совпадение BROAD. Debug-сборка iOS ARM64 и проверка ресурсов прошли. Проверка на iPad открыта. |
-| `0.9` | `codex/jambo-unified` | `f951d1d7bd1f7e8e56d49998ffaa1cea6290b6ac` | 736 Core-тестов на Linux, пересчёт REF и рендеры панелей BROAD/FINE в MIX и MASTER. Debug-сборка iOS ARM64 и проверка ресурсов прошли. Проверка на iPad открыта. |
+| `0.9` | `codex/jambo-unified` | `f951d1d7bd1f7e8e56d49998ffaa1cea6290b6ac` | 736 Core-тестов на Linux, пересчёт REF и рендеры панелей BROAD/FINE в MIX и MASTER. Debug-сборка iOS ARM64 и проверка ресурсов прошли. Пользователь подтвердил работу на iPad; дальнейшая оценка Tonal Balance в обычных сессиях. |
 
 ## Параллельные ветки
 
