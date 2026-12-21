@@ -54,7 +54,7 @@
 
 - Ветка [codex/granular-pool-on-tonal-balance](https://github.com/djPtrvch/JAMbo/tree/codex/granular-pool-on-tonal-balance), ревизия [`dec59949816a98b57f531d3755d3fb7915d941df`](https://github.com/djPtrvch/JAMbo/commit/dec59949816a98b57f531d3755d3fb7915d941df). База — JAMbo 0.6, `cfc971688a25b54791dc72fe79439fc3c5d35b84`. Из ветки JAMbo 0.3 перенесены коммиты пула GRANULAR и его спецификации.
 - SOURCE открывает библиотеку. Удержание сэмпла включает множественный выбор. SELECT ALL отмечает сэмплы открытой папки, LOAD ставит первый и сохраняет пул дорожки. Стрелки звука циклически переключают его сэмплы с сохранением настроек движка. IMPORT принимает несколько аудиофайлов. [Спецификация](https://github.com/djPtrvch/JAMbo/blob/dec59949816a98b57f531d3755d3fb7915d941df/docs/ai/synth-engines.md#texture-и-granular)
-- Swift 6.0.3 на Linux — 731 Core-тест, разбор изменённых UI-файлов в режиме Swift 5. Отдельный стенд проверил порядок, переход через край в обе стороны, сохранение ручек и восстановление пула из 1024 источников после записи проекта. Проверка iOS ARM64 выполняется. [GitHub Actions](https://github.com/djPtrvch/JAMbo/actions/runs/50786524359)
+- Swift 6.0.3 на Linux — 731 Core-тест, разбор изменённых UI-файлов в режиме Swift 5. Отдельный стенд проверил порядок, переход через край в обе стороны, сохранение ручек и восстановление пула из 1024 источников после записи проекта. Debug-сборка iOS ARM64 и проверка ресурсов прошли. [GitHub Actions](https://github.com/djPtrvch/JAMbo/actions/runs/50786524359)
 - На физическом iPad открыты загрузка папки через SOURCE, импорт нескольких файлов и переключение источников в объединённой сборке.
 
 ## Реестр выдачи
@@ -70,7 +70,7 @@
 | `0.4` | `codex/jambopad-channel-button-modes` | `6ff83ab88d92a782e81c14a4966e194726b14398` | 730 Core-тестов, стенд MIX и MASTER, разбор Swift 5 и Debug iOS ARM64 прошли. Пользователь подтвердил MIX и MASTER на iPad с Factory 005 0.9.13. |
 | `0.5` | `codex/tonal-balance` | `f93eeefb653f2fa5d10ea806eb44c0050f358c6e` | 730 Core-тестов на Linux, разбор UI в Swift 5, стенд сигналов, A/B и сохранения профиля, Debug iOS ARM64. Проверка на физическом iPad открыта. |
 | `0.6` | `codex/tonal-balance` | `cfc971688a25b54791dc72fe79439fc3c5d35b84` | Разбор UI в Swift 5 на Linux, стенд геометрии графиков, git diff --check. Визуальная проверка на iPad открыта. |
-| `0.7` | `codex/granular-pool-on-tonal-balance` | `dec59949816a98b57f531d3755d3fb7915d941df` | 731 Core-тест на Linux, разбор UI в Swift 5, стенд пула из 1024 источников. Проверка iOS ARM64 выполняется. Проверка объединённой сборки на iPad открыта. |
+| `0.7` | `codex/granular-pool-on-tonal-balance` | `dec59949816a98b57f531d3755d3fb7915d941df` | 731 Core-тест на Linux, разбор UI в Swift 5, стенд пула из 1024 источников. Debug-сборка iOS ARM64 и проверка ресурсов прошли. Проверка объединённой сборки на iPad открыта. |
 
 ## Параллельные ветки
 
