@@ -37,6 +37,13 @@
 - Пользователь подтвердил работу MIX и MASTER в JAMbo 0.4 с Factory 005 0.9.13 на iPad. Отдельные результаты по Bluetooth MIDI и USB MIDI не указаны. [Спецификация управления](https://github.com/djPtrvch/JAMbo/blob/ba7b4b815888b66fa08b429dd5215c3b4e4130b8/docs/ai/settings-midi-sync.md#жесты-и-обратная-связь-jambopad)
 - Прошли 730 Core-тестов на Swift 6.0.3/Linux, разбор изменённых файлов в режиме Swift 5, стенд переходов Momentary, Toggle и Switch и [Debug-сборка iOS ARM64](https://github.com/djPtrvch/JAMbo/actions/runs/50759065336). [Сборка прошивки](https://github.com/djPtrvch/SMC-Pad-Controller/actions/runs/50759254761) · [Конфигуратор](https://djptrvch.github.io/SMC-Pad-Controller/sincoota-005-buttons/)
 
+## TONAL BALANCE — проверка на iPad
+
+- Ветка [codex/tonal-balance](https://github.com/djPtrvch/JAMbo/tree/codex/tonal-balance), ревизия приложения [`f93eeefb653f2fa5d10ea806eb44c0050f358c6e`](https://github.com/djPtrvch/JAMbo/commit/f93eeefb653f2fa5d10ea806eb44c0050f358c6e). База — `69cb90d28b4ac9777d4004ed38281564581a7125`.
+- MIX показывает BROAD или FINE, при MST то же окно переключается с SCOPE. Точка съёма использует стереокольца гониометра. Профиль REF из ARRANGE строится по 10-му и 90-му процентилям и сохраняется в проекте. Точки с референсом через мастер и хвостом WARP исключаются из анализа микса. [Спецификация](https://github.com/djPtrvch/JAMbo/blob/f93eeefb653f2fa5d10ea806eb44c0050f358c6e/docs/ai/master-chain.md)
+- Swift 6.0.3 на Linux — 730 Core-тестов, разбор изменённых UI-файлов в режиме Swift 5, проверка маршрутов A/B и чтения старого REF. Оптимизированный стенд Linux на 2997 стереокадрах — 0,38 мс CPU на обновление и около 0,7 МиБ дополнительного пикового RSS поверх колец. Кольца гониометра выросли суммарно на 192 КиБ. [Debug-сборка iOS ARM64](https://github.com/djPtrvch/JAMbo/actions/runs/50778813495)
+- На физическом iPad открыты проверка жестов MIX и MASTER, появления и удаления целевых зон, A/B и WARP с посылами, замеры нагрузки во время игры.
+
 ## Реестр выдачи
 
 Формат новых выдач — `0.N`, где `N` также записывается в `bundleVersion`. История манифеста содержит исходную пару `0.1` / `1`, общую для старых ревизий. GitHub Releases и версионных тегов JAMbo на момент перехода нет. Первый номер новой последовательности — `0.2`; строки `0.1` фиксируют известные ревизии прежней схемы.
