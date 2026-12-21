@@ -30,6 +30,12 @@
 - Swift 6.0.3 на Linux — 730 Core-тестов. Профильная Debug-сборка iOS ARM64 прошла. Суммарный IR вырос на 4 440 инструкций. Пиковый RSS процесса компилятора — 1125,2 МиБ против 1146,1 МиБ на базе. [GitHub Actions](https://github.com/djPtrvch/JAMbo/actions/runs/50690249841)
 - Пользователь подтвердил, что три изменения в JAMbo 0.3 работают на iPad. Отдельных результатов по USB и Bluetooth для JAMboPAD не указано. [Секвенсор](https://github.com/djPtrvch/JAMbo/blob/codex/hypnotic-techno/docs/ai/sequencer.md#секвенсор) · [GRANULAR](https://github.com/djPtrvch/JAMbo/blob/codex/hypnotic-techno/docs/ai/synth-engines.md#texture-и-granular)
 
+## JAMboPAD MIX и MASTER — кандидат для iPad
+
+- Ветка [codex/jambopad-channel-button-modes](https://github.com/djPtrvch/JAMbo/tree/codex/jambopad-channel-button-modes), ревизия [`6ff83ab88d92a782e81c14a4966e194726b14398`](https://github.com/djPtrvch/JAMbo/commit/6ff83ab88d92a782e81c14a4966e194726b14398). В историю входят код подтверждённой версии 0.3 и HEAD `integration/jambo-stable`.
+- Momentary показывает MIX или MASTER до отпускания и сохраняет подсветку выбранной дорожки. Toggle выполняет постоянный выбор MIX или MASTER, а повторное нажатие возвращает к дорожке. При выборе другой страницы обе стороны получают её подсветку из JAMbo. Toggle с синхронизацией кнопок требует JAMboPAD Factory 005 0.9.13.
+- Прошли 730 Core-тестов на Swift 6.0.3/Linux, разбор изменённых файлов в режиме Swift 5, стенд переходов Momentary, Toggle и Switch и [Debug-сборка iOS ARM64](https://github.com/djPtrvch/JAMbo/actions/runs/50759065336). Проверка на физическом iPad с Bluetooth и USB MIDI открыта. [Сборка прошивки](https://github.com/djPtrvch/SMC-Pad-Controller/actions/runs/50759254761) · [Конфигуратор](https://djptrvch.github.io/SMC-Pad-Controller/sincoota-005-buttons/)
+
 ## Реестр выдачи
 
 Формат новых выдач — `0.N`, где `N` также записывается в `bundleVersion`. История манифеста содержит исходную пару `0.1` / `1`, общую для старых ревизий. GitHub Releases и версионных тегов JAMbo на момент перехода нет. Первый номер новой последовательности — `0.2`; строки `0.1` фиксируют известные ревизии прежней схемы.
