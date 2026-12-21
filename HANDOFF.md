@@ -62,6 +62,7 @@
 | `0.3` | `codex/hypnotic-techno` | `f4f3cec3aea311baa7db6a4053b4a75b693dbcb5` | 730 Core-тестов, совпадение ударных и SLICES на 192 seed, 120 ансамблей со смешанными длинами и скоростями, Debug iOS ARM64. Пользователь подтвердил работу трёх изменений на iPad. |
 | `0.4` | `codex/jambopad-channel-button-modes` | `6ff83ab88d92a782e81c14a4966e194726b14398` | 730 Core-тестов, стенд MIX и MASTER, разбор Swift 5 и Debug iOS ARM64 прошли. Пользователь подтвердил MIX и MASTER на iPad с Factory 005 0.9.13. |
 | `0.5` | `codex/tonal-balance` | `f93eeefb653f2fa5d10ea806eb44c0050f358c6e` | 730 Core-тестов на Linux, разбор UI в Swift 5, стенд сигналов, A/B и сохранения профиля, Debug iOS ARM64. Проверка на физическом iPad открыта. |
+| `0.6` | `codex/tonal-balance` | `cfc971688a25b54791dc72fe79439fc3c5d35b84` | Разбор UI в Swift 5 на Linux, стенд геометрии графиков, git diff --check. Визуальная проверка на iPad открыта. |
 
 ## Параллельные ветки
 
