@@ -82,7 +82,7 @@ extension AppModel {
 
     private func sendPadProject(_ frame: [UInt8], flashes: [UInt8], projectChanged: Bool, flashChanged: Bool) {
         let light: JamboPad.ChannelLight
-        switch channel {
+        switch channelBeforeHold?.channel ?? channel {
         case .track: light = .track
         case .mix: light = .mix
         case .master: light = .master
@@ -175,10 +175,17 @@ extension AppModel {
                 toggleEqView()
             case .padChannel(let master, let mode, let down, let button):
                 let target: Channel = master ? .master : .mix
-                if mode == .select {
+                switch mode {
+                case .select:
                     tapChannel(target)
-                } else {
-                    if down { _ = closeWindowOnChannelDoubleTap(target) }
+                case .toggle:
+                    // Toggle шлёт одно событие на нажатие. Состояние страницы уже известно JAMbo.
+                    if (channelBeforeHold?.channel ?? channel) == target {
+                        select(track: selectedTrack)
+                    } else {
+                        select(channel: target)
+                    }
+                case .momentary:
                     channelHold(target, source: source, button: button, down: down)
                 }
             case .padTempo(let steps):

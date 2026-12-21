@@ -910,6 +910,7 @@ final class AppModel {
         history.reset()
         refreshHistory()
         lastTrackPage.removeAll()
+        clearPadChannelHolds()
         selectedTrack = 0
         channel = .track
         viewPage = 0
@@ -1057,6 +1058,7 @@ final class AppModel {
 
     func select(track i: Int) {
         guard project.tracks.indices.contains(i) else { return }
+        clearPadChannelHolds()
         let entering = channel != .track || selectedTrack != i
         if entering { rememberTrackPage() }
         finishTrackRename()
@@ -1093,7 +1095,8 @@ final class AppModel {
         spanView = false
     }
 
-    func select(channel c: Channel) {
+    func select(channel c: Channel, temporary: Bool = false) {
+        if !temporary { clearPadChannelHolds() }
         if c != channel {
             rememberTrackPage()
             finishTrackRename()
