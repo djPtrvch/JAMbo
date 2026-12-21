@@ -135,10 +135,6 @@ struct MasterScopeView: View {
                 panel { ctx, size in drawGonio(ctx, size) }.fixedFrame(height: h * 0.6)
                 if taps && model.tonalBalance.showScope {
                     panel { ctx, size in drawOsc(ctx, size) }
-                        .overlay(alignment: .top) {
-                            Text("SCOPE").font(.system(size: 9, weight: .semibold))
-                                .foregroundStyle(theme.dim).padding(.top, 4)
-                        }
                         .contentShape(Rectangle())
                         .onTapGesture { model.tonalBalance.showScope = false }
                         .accessibilityLabel("SCOPE")

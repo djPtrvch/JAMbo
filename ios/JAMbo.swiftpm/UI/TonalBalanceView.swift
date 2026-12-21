@@ -31,7 +31,7 @@ struct TonalBalanceView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     private var fine: Bool { model.tonalBalance.fine }
-    private var title: String { fine ? "TONAL BALANCE · FINE" : "TONAL BALANCE · BROAD" }
+    private var title: String { fine ? "FINE" : "BROAD" }
 
     var body: some View {
         let mix = model.tonalBalance.mix
@@ -78,26 +78,25 @@ struct TonalBalanceView: View {
 
     private func y(_ db: Float, _ g: CGRect) -> CGFloat {
         let value = min(0, max(TonalBalance.floorDB, db))
-        return g.minY + g.height * CGFloat(value / TonalBalance.floorDB)
+        // Штрих и минимальная высота зоны помещаются и у крайних значений.
+        let inset = min(2, g.height / 2)
+        return g.minY + inset + (g.height - 2 * inset) * CGFloat(value / TonalBalance.floorDB)
     }
 
     private func drawGrid(_ ctx: GraphicsContext, _ size: CGSize) {
         let g = graph(size)
         label(ctx, title, at: CGPoint(x: g.midX, y: 9))
         var grid = Path()
-        for db: Float in [0, -20, -40, -60] {
-            let py = y(db, g)
-            grid.move(to: CGPoint(x: g.minX, y: py))
-            grid.addLine(to: CGPoint(x: g.maxX, y: py))
-        }
         if fine {
-            let ticks: [(Double, String)] = [(20, "20"), (100, "100"), (1_000, "1k"), (10_000, "10k"), (20_000, "20k")]
+            for i in 1...2 {
+                let y = g.minY + g.height * CGFloat(i) / 3
+                grid.move(to: CGPoint(x: g.minX, y: y))
+                grid.addLine(to: CGPoint(x: g.maxX, y: y))
+            }
+            let ticks: [(Double, String)] = [(20, "20"), (100, "100"), (1_000, "1k"), (10_000, "10k")]
             for (hz, name) in ticks {
                 let x = g.minX + g.width * CGFloat(TonalBalance.position(at: hz))
-                grid.move(to: CGPoint(x: x, y: g.minY))
-                grid.addLine(to: CGPoint(x: x, y: g.maxY))
-                let anchor: UnitPoint = hz == 20 ? .leading : (hz == 20_000 ? .trailing : .center)
-                label(ctx, name, at: CGPoint(x: x, y: g.maxY + 8), anchor: anchor)
+                label(ctx, name, at: CGPoint(x: x, y: g.maxY + 8), anchor: hz == 20 ? .leading : .center)
             }
         } else {
             for (i, name) in ["LOW", "LOW MID", "HIGH MID", "HIGH"].enumerated() {
@@ -109,11 +108,11 @@ struct TonalBalanceView: View {
                 label(ctx, name, at: CGPoint(x: x + g.width / 8, y: g.maxY + 8))
             }
         }
-        ctx.stroke(grid, with: .color(theme.gridStrong.opacity(0.7)), lineWidth: 0.5)
+        ctx.stroke(grid, with: .color(theme.grid), lineWidth: 1)
     }
 
     private func label(_ ctx: GraphicsContext, _ text: String, at point: CGPoint, anchor: UnitPoint = .center) {
-        ctx.draw(Text(text).font(.system(size: 9, weight: .semibold)).foregroundStyle(theme.dim),
+        ctx.draw(Text(text).font(.system(size: 9)).foregroundColor(theme.dim),
                  at: point, anchor: anchor)
     }
 
@@ -123,25 +122,27 @@ struct TonalBalanceView: View {
                       width: width * 0.76, height: g.height)
     }
 
-    private func finePoint(_ values: [Float], _ i: Int, _ g: CGRect) -> CGPoint {
-        let fraction = CGFloat(i) / CGFloat(TonalBalance.fineCount - 1)
-        return CGPoint(x: g.minX + g.width * fraction, y: y(values[i + 4], g))
+    private func fineCurve(_ values: [Float], _ g: CGRect) -> FineCurve {
+        FineCurve((0..<TonalBalance.fineCount).map { y(values[$0 + 4], g) })
     }
 
     private func drawTarget(_ ctx: GraphicsContext, _ size: CGSize, _ profile: TonalProfile) {
         let g = graph(size)
         var path = Path()
         if fine {
-            path.move(to: finePoint(profile.upper, 0, g))
-            for i in 1..<TonalBalance.fineCount { path.addLine(to: finePoint(profile.upper, i, g)) }
-            for i in (0..<TonalBalance.fineCount).reversed() { path.addLine(to: finePoint(profile.lower, i, g)) }
+            var upper = fineCurve(profile.upper, g)
+            var lower = fineCurve(profile.lower, g)
+            upper.limitGap(to: &lower)
+            upper.append(to: &path, from: g.minX, width: g.width)
+            lower.append(to: &path, from: g.minX, width: g.width, reversed: true)
             path.closeSubpath()
         } else {
             for i in 0..<4 {
                 let b = band(i, g)
                 let top = y(profile.upper[i], g)
                 let bottom = y(profile.lower[i], g)
-                path.addRect(CGRect(x: b.minX, y: min(top, g.maxY - 1), width: b.width, height: max(1, bottom - top)))
+                let height = max(1, bottom - top)
+                path.addRect(CGRect(x: b.minX, y: (top + bottom - height) / 2, width: b.width, height: height))
             }
         }
         let gray = Color.gray.opacity(0.55)
@@ -153,8 +154,7 @@ struct TonalBalanceView: View {
         let g = graph(size)
         var path = Path()
         if fine {
-            path.move(to: finePoint(values, 0, g))
-            for i in 1..<TonalBalance.fineCount { path.addLine(to: finePoint(values, i, g)) }
+            fineCurve(values, g).append(to: &path, from: g.minX, width: g.width)
         } else {
             for i in 0..<4 {
                 let b = band(i, g)
@@ -164,5 +164,53 @@ struct TonalBalanceView: View {
             }
         }
         ctx.stroke(path, with: .color(theme.accent), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+    }
+}
+
+/// Кубическая интерполяция между равноотстоящими точками логарифмической шкалы.
+private struct FineCurve {
+    let levels: [CGFloat]
+    private var offsets: [CGFloat]
+
+    init(_ levels: [CGFloat]) {
+        self.levels = levels
+        offsets = levels.indices.map { i in
+            let before = levels[i] - levels[max(0, i - 1)]
+            let after = levels[min(i + 1, levels.count - 1)] - levels[i]
+            if before > 0 && after > 0 { return min(before, after) / 3 }
+            if before < 0 && after < 0 { return max(before, after) / 3 }
+            return 0
+        }
+    }
+
+    /// Ограничиваем разницу касательных так, чтобы контрольные точки обеих границ сохраняли порядок.
+    mutating func limitGap(to lower: inout FineCurve) {
+        for i in levels.indices {
+            let gap = max(0, lower.levels[i] - levels[i])
+            let delta = abs(lower.offsets[i] - offsets[i])
+            if delta > gap {
+                let factor = gap / delta
+                offsets[i] *= factor
+                lower.offsets[i] *= factor
+            }
+        }
+    }
+
+    func append(to path: inout Path, from x: CGFloat, width: CGFloat, reversed: Bool = false) {
+        let last = levels.count - 1
+        let step = width / CGFloat(last)
+        let direction: CGFloat = reversed ? -1 : 1
+        let start = reversed ? last : 0
+        let first = CGPoint(x: x + CGFloat(start) * step, y: levels[start])
+        if reversed { path.addLine(to: first) } else { path.move(to: first) }
+        for k in 0..<last {
+            let i = reversed ? last - k : k
+            let j = reversed ? i - 1 : i + 1
+            let a = x + CGFloat(i) * step
+            let b = x + CGFloat(j) * step
+            path.addCurve(to: CGPoint(x: b, y: levels[j]),
+                          control1: CGPoint(x: a + direction * step / 3, y: levels[i] + direction * offsets[i]),
+                          control2: CGPoint(x: b - direction * step / 3, y: levels[j] - direction * offsets[j]))
+        }
     }
 }
