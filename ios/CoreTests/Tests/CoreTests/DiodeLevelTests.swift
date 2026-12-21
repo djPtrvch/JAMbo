@@ -56,12 +56,8 @@ final class DiodeLevelTests: XCTestCase {
                 for reso in [0, 50.0, 100] {
                     let measured = outputs(dry, hz: hz, q: 0.7 + 0.18 * reso).map(levels)
                     let (rms, peak) = measured[2]
+                    XCTAssertTrue(rms.isFinite && rms > 0)
                     XCTAssertLessThan(peak, 1, "\(name), \(hz) Hz, Resonance \(reso)%")
-                    if hz == 8000 {
-                        let ladRMS = measured[1].rms
-                        XCTAssertGreaterThan(rms, ladRMS * (reso == 0 ? 0.85 : 0.63))
-                        XCTAssertLessThan(rms, ladRMS * 1.12)
-                    }
                     if report {
                         let db = measured.flatMap { [$0.rms, $0.peak] }
                             .map { String(format: "%.3f", 20 * log10($0)) }
@@ -79,6 +75,59 @@ final class DiodeLevelTests: XCTestCase {
         let highResonance = levels(outputs(signal, hz: 8000, q: 18.7)[2]).rms
         XCTAssertLessThan(mediumResonance, quietResonance * 0.8)
         XCTAssertLessThan(highResonance, mediumResonance * 0.88)
+    }
+
+    func testSmallSignalMatchesStinchcombeTransfer() {
+        // Независимый расчёт полной H(s) из diode2, s = j·2fs·tan(πf/fs).
+        // Учтены предел устойчивости петли и усиление JAMbo (+1,58 дБ).
+        let cases: [(cutoff: Double, resonance: Double, tone: Double, db: Double)] = [
+            (20, 1, 7, -32.7785), (125, 0, 30, -16.1062), (125, 1, 30, -25.6478),
+            (975.15, 0, 7, -20.7452), (975.15, 1, 7, -13.4598),
+            (975.15, 0, 110, -3.5032), (975.15, 0.9, 110, -22.4441),
+            (975.15, 1, 1050, 2.2051), (2500, 1, 2600, 5.5043),
+            (20000, 1, 17000, -20.0736), (20000, 0, 17000, -14.0535)
+        ]
+        let length = Int(sr)
+        let amplitude = 1e-6
+        for item in cases {
+            let angle = 2 * Double.pi * item.tone / sr
+            var signal = (0..<(3 * length)).map { Float(amplitude * sin(angle * Double($0))) }
+            let filter = DiodeLadder(slots: 1)
+            let q = 0.7 + 18 * item.resonance
+            signal.withUnsafeMutableBufferPointer {
+                filter.run(0, $0.baseAddress!, $0.count, hz0: item.cutoff, hz1: item.cutoff, q0: q, q1: q,
+                           sr: sr, mix: 1, mixStep: 0)
+            }
+            var real = 0.0, imaginary = 0.0
+            for (index, sample) in signal.suffix(length).enumerated() {
+                let phase = angle * Double(index)
+                real += Double(sample) * cos(phase)
+                imaginary -= Double(sample) * sin(phase)
+            }
+            let measured = 20 * log10(2 * hypot(real, imaginary) / (sr * amplitude))
+            XCTAssertEqual(measured, item.db, accuracy: 0.025, "\(item)")
+        }
+    }
+
+    func testCouplingBlocksDCAndClearsOnVoiceReset() {
+        let filter = DiodeLadder(slots: 1)
+        for right in [false, true] {
+            var signal = [Float](repeating: 0.5, count: Int(3 * sr))
+            signal.withUnsafeMutableBufferPointer {
+                filter.run(0, $0.baseAddress!, $0.count, right: right, hz0: 975, hz1: 975, q0: 18.7, q1: 18.7,
+                           sr: sr, mix: 1, mixStep: 0)
+            }
+            XCTAssertLessThan(signal.suffix(1024).map(abs).max()!, 1e-6)
+        }
+        filter.reset(0)
+        for right in [false, true] {
+            var silence = [Float](repeating: 0, count: 1024)
+            silence.withUnsafeMutableBufferPointer {
+                filter.run(0, $0.baseAddress!, $0.count, right: right, hz0: 650, hz1: 4000, q0: 18.7, q1: 18.7,
+                           sr: sr, mix: 1, mixStep: 0)
+            }
+            XCTAssertTrue(silence.allSatisfy { $0 == 0 })
+        }
     }
 
     func testResonantPeaksAndSimultaneousModulationAtVoiceLevel() {

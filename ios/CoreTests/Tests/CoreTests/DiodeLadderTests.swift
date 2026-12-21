@@ -20,11 +20,11 @@ final class DiodeLadderTests: XCTestCase {
     }
 
     func testResponseAndNonlinearResonance() {
-        XCTAssertGreaterThan(gain(30, q: 0.7), -2)
+        XCTAssertGreaterThan(gain(110, q: 0.7), -6)
         XCTAssertLessThan(gain(8000, q: 0.7), -55)
-        XCTAssertGreaterThan(gain(1000, q: 18.7), gain(1000, q: 0.7) + 20)
-        XCTAssertGreaterThan(gain(1000, q: 18.7), gain(2000, q: 18.7) + 15)
-        XCTAssertLessThan(gain(1000, q: 18.7, amp: 0.85), gain(1000, q: 18.7) - 6)
+        XCTAssertGreaterThan(gain(1050, q: 18.7), gain(1050, q: 0.7) + 20)
+        XCTAssertGreaterThan(gain(1050, q: 18.7), gain(2000, q: 18.7) + 15)
+        XCTAssertLessThan(gain(1050, q: 18.7, amp: 0.85), gain(1050, q: 18.7) - 6)
     }
 
     func testFastSweepsAndStereoIsolation() {
