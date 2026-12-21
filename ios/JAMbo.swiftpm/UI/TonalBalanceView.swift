@@ -36,8 +36,7 @@ struct TonalBalanceView: View {
     var body: some View {
         let mix = model.tonalBalance.mix
         let ref = model.project.arrange.ref?.tonalProfile
-        let hasRanges = fine ? ref?.hasRanges : ref?.hasBroadRanges
-        let profile = hasRanges == true ? ref : nil
+        let profile = ref?.hasRanges == true ? ref : nil
         ZStack {
             Canvas { ctx, size in drawGrid(ctx, size) }
             if let profile {
@@ -79,7 +78,7 @@ struct TonalBalanceView: View {
 
     private func y(_ db: Float, _ g: CGRect) -> CGFloat {
         let value = min(0, max(TonalBalance.floorDB, db))
-        // Штрих и минимальная высота зоны помещаются и у крайних значений.
+        // Оставляем место для штрихов у крайних значений шкалы.
         let inset = min(2, g.height / 2)
         return g.minY + inset + (g.height - 2 * inset) * CGFloat(value / TonalBalance.floorDB)
     }
@@ -142,8 +141,7 @@ struct TonalBalanceView: View {
                 let b = band(i, g)
                 let top = y(profile.upper[i], g)
                 let bottom = y(profile.lower[i], g)
-                let height = max(1, bottom - top)
-                path.addRect(CGRect(x: b.minX, y: (top + bottom - height) / 2, width: b.width, height: height))
+                path.addRect(CGRect(x: b.minX, y: top, width: b.width, height: bottom - top))
             }
         }
         let gray = Color.gray.opacity(0.55)

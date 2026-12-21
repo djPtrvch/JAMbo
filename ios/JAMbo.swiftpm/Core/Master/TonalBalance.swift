@@ -1,16 +1,15 @@
 import Foundation
 
-/// Границы целевых областей в дБ относительно суммарной энергии 20 Гц…20 кГц.
+/// Границы рабочего коридора в дБ относительно суммарной энергии 20 Гц…20 кГц.
 public struct TonalProfile: Codable, Equatable, Sendable {
     public let version: Int
     public let lower: [Float]
     public let upper: [Float]
 
     public var isCurrent: Bool { version == TonalBalance.profileVersion }
-    public var hasBroadRanges: Bool {
-        (version == 1 || isCurrent) && lower.count == TonalBalance.pointCount && upper.count == TonalBalance.pointCount
+    public var hasRanges: Bool {
+        isCurrent && lower.count == TonalBalance.pointCount && upper.count == TonalBalance.pointCount
     }
-    public var hasRanges: Bool { isCurrent && hasBroadRanges }
 }
 
 /// Один стереоспектр для BROAD и FINE. Каналы складываются по мощности, поэтому противофаза не теряется.
@@ -22,12 +21,13 @@ public final class TonalBalance {
     public static let fineCount = 121
     static let broadCount = broadEdges.count - 1
     public static let pointCount = broadCount + fineCount
-    static let profileVersion = 2
+    static let profileVersion = 3
+    private static let targetToleranceDB: Float = 2
 
-    // Гауссово ядро по логарифмической частоте. При шаге ≈ 1/12 октавы σ = 1,5 точки.
-    private static let fineRadius = 4
+    // Гауссово ядро по логарифмической частоте. При шаге ≈ 1/12 октавы σ = 3,25 точки.
+    private static let fineRadius = 10
     private static let fineWeights: [Float] = (-fineRadius...fineRadius).map {
-        let distance = Double($0) / 1.5
+        let distance = Double($0) / 3.25
         return Float(exp(-0.5 * distance * distance))
     }
 
@@ -152,12 +152,12 @@ public final class TonalBalance {
         power > 0 ? max(floorDB, 10 * log10(power)) : floorDB
     }
 
-    /// 10-й и 90-й процентили сглаженного баланса по времени. Шаг BROAD — 1 дБ, FINE — 0,25 дБ.
+    /// Коридор включает 10–90-й процентили и медиану ± допуск. Шаг гистограммы — 0,1 дБ.
     /// Размер рабочей памяти не зависит от длительности файла.
     public static func reference(_ sample: SampleData) -> TonalProfile? {
         let analyzer = TonalBalance()
-        let fineResolution = 4
-        let buckets = Int(-floorDB) * fineResolution + 1
+        let resolution: Float = 10
+        let buckets = Int(-floorDB * resolution) + 1
         var histogram = [Int](repeating: 0, count: pointCount * buckets)
         let hop = Int(AudioCore.sampleRate * interval)
         let last = max(0, sample.frames - size)
@@ -170,11 +170,7 @@ public final class TonalBalance {
                analyzer.silence == 0 {
                 measured += 1
                 for (i, value) in db.enumerated() {
-                    let dbAboveFloor = value - floorDB
-                    let quantized = i < broadCount
-                        ? Int(dbAboveFloor.rounded()) * fineResolution
-                        : Int((dbAboveFloor * Float(fineResolution)).rounded())
-                    let bin = min(buckets - 1, quantized)
+                    let bin = min(buckets - 1, Int(((value - floorDB) * resolution).rounded()))
                     histogram[i * buckets + bin] += 1
                 }
             }
@@ -187,12 +183,19 @@ public final class TonalBalance {
             var count = 0
             for bin in 0..<buckets {
                 count += histogram[point * buckets + bin]
-                if count >= rank { return floorDB + Float(bin) / Float(fineResolution) }
+                if count >= rank { return floorDB + Float(bin) / resolution }
             }
             return 0
         }
-        return TonalProfile(version: profileVersion,
-                            lower: (0..<pointCount).map { percentile(0.1, at: $0) },
-                            upper: (0..<pointCount).map { percentile(0.9, at: $0) })
+        var lower: [Float] = []
+        var upper: [Float] = []
+        lower.reserveCapacity(pointCount)
+        upper.reserveCapacity(pointCount)
+        for point in 0..<pointCount {
+            let median = percentile(0.5, at: point)
+            lower.append(min(percentile(0.1, at: point), median - targetToleranceDB))
+            upper.append(max(percentile(0.9, at: point), median + targetToleranceDB))
+        }
+        return TonalProfile(version: profileVersion, lower: lower, upper: upper)
     }
 }

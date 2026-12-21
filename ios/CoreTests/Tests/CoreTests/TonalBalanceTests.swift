@@ -46,8 +46,8 @@ final class TonalBalanceTests: XCTestCase {
         let profile = try XCTUnwrap(TonalBalance.reference(sample))
         XCTAssertTrue(profile.hasRanges)
         XCTAssertLessThanOrEqual(profile.lower[0], -10)
-        XCTAssertEqual(profile.upper[0], 0, accuracy: 1)
-        XCTAssertEqual(profile.lower[3], TonalBalance.floorDB)
+        XCTAssertGreaterThanOrEqual(profile.upper[0], 0)
+        XCTAssertLessThanOrEqual(profile.lower[3], TonalBalance.floorDB)
         XCTAssertGreaterThan(profile.upper[3], -2)
         var project = Project()
         project.arrange.ref = ArrRef(key: "ref")
@@ -58,22 +58,42 @@ final class TonalBalanceTests: XCTestCase {
         XCTAssertNil(legacy.tonalProfile)
     }
 
-    func testOldReferenceKeepsBroadRangesDuringReanalysis() throws {
+    func testOldReferenceRequiresNewCorridor() throws {
         let sample = SampleData(left: tone(160), right: nil)
         let updated = try XCTUnwrap(TonalBalance.reference(sample))
         var project = Project()
         project.arrange.ref = ArrRef(key: "saved-ref")
-        project.arrange.ref?.tonalProfile = TonalProfile(version: 1, lower: updated.lower, upper: updated.upper)
+        project.arrange.ref?.tonalProfile = TonalProfile(version: 2, lower: updated.lower, upper: updated.upper)
         let data = try JSONEncoder().encode(project)
         var restored = try JSONDecoder().decode(Project.self, from: data)
         let old = try XCTUnwrap(restored.arrange.ref?.tonalProfile)
-        XCTAssertTrue(old.hasBroadRanges)
         XCTAssertFalse(old.hasRanges)
         XCTAssertFalse(old.isCurrent)
         restored.arrange.ref?.tonalProfile = TonalBalance.reference(sample)
         XCTAssertEqual(restored.arrange.ref?.key, "saved-ref")
         XCTAssertTrue(restored.arrange.ref?.tonalProfile?.hasRanges == true)
         XCTAssertEqual(restored.arrange.ref?.tonalProfile, updated)
+    }
+
+    func testStableReferenceHasFourDBCorridorAndBassBoostExceedsIt() throws {
+        let low = tone(100, gain: sqrt(0.37))
+        let lowMid = tone(630, gain: sqrt(0.31))
+        let highMid = tone(4_100, gain: sqrt(0.19))
+        let high = tone(12_400, gain: sqrt(0.13))
+        let rest = low.indices.map { lowMid[$0] + highMid[$0] + high[$0] }
+        let flat = zip(low, rest).map { $0 + $1 }
+        let boosted = zip(low, rest).map { $0 * 2.82 + $1 }
+        let before = try analyze(flat, flat)
+        let after = try analyze(boosted, boosted)
+        let profile = try XCTUnwrap(TonalBalance.reference(SampleData(left: flat, right: nil)))
+        for i in before.indices {
+            let lower = profile.lower[i]
+            let upper = profile.upper[i]
+            XCTAssertEqual(upper - lower, 4, accuracy: 0.001)
+            XCTAssertEqual((lower + upper) / 2, before[i], accuracy: 0.051)
+        }
+        XCTAssertEqual((profile.lower[0] + profile.upper[0]) / 2, -4.3, accuracy: 0.01)
+        XCTAssertGreaterThan(after[0], profile.upper[0])
     }
 
     func testABTapRejectsThroughMasterAndTransition() {
