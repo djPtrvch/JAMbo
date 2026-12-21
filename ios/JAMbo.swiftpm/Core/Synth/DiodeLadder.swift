@@ -73,7 +73,15 @@ final class DiodeLadder {
         while i < count {
             g += dg
             resonance += dr
-            let k = resonance * min(1, 0.895 + 120 / (180 + cutoffScale * g))
+            let limit = min(1, 0.895 + 120 / (180 + cutoffScale * g))
+            var k = min(resonance, limit)
+            // Плавное колено ограничивает только верх петли. Остальные значения
+            // сохраняют исходный коэффициент k, в том числе при высоком Cutoff.
+            let width = min(0.025, 1 - limit)
+            let overlap = width - abs(resonance - limit)
+            if overlap > 0 {
+                k -= 0.25 * overlap * (overlap / width)
+            }
             let half = 0.5 * g
             let pole = 1 + g
             // Обратная подстановка по лестнице: y_j = gain_j * y_(j-1) + memory_j.
