@@ -78,6 +78,7 @@
 | `0.5` | `codex/tonal-balance` | `f93eeefb653f2fa5d10ea806eb44c0050f358c6e` | 730 Core-тестов на Linux, разбор UI в Swift 5, стенд сигналов, A/B и сохранения профиля, Debug iOS ARM64. Проверка на физическом iPad открыта. |
 | `0.6` | `codex/tonal-balance` | `cfc971688a25b54791dc72fe79439fc3c5d35b84` | Разбор UI в Swift 5 на Linux, стенд геометрии графиков, git diff --check. Визуальная проверка на iPad открыта. |
 | `0.7` | `codex/granular-pool-on-tonal-balance` | `dec59949816a98b57f531d3755d3fb7915d941df` | 731 Core-тест на Linux, разбор UI в Swift 5, стенд пула из 1024 источников. Debug-сборка iOS ARM64 и проверка ресурсов прошли. Проверка объединённой сборки на iPad открыта. |
+| `0.8` | `codex/jambo-unified` | `1ec6ae14215f87a57cdf5f147c41a07510bc4735` | 735 Core-тестов на Linux, стенд MIX/MASTER и миграции REF, сравнение графиков FINE и точное совпадение BROAD. Debug-сборка iOS ARM64 и проверка ресурсов прошли. Проверка на iPad открыта. |
 
 ## Параллельные ветки
 
