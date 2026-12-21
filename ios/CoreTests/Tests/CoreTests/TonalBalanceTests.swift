@@ -73,15 +73,15 @@ final class TonalBalanceTests: XCTestCase {
         }
 
         for _ in 0..<20 { block(true) }
-        XCTAssertEqual(scope.tonalReady.load(), 1, "B мимо мастера")
+        XCTAssertGreaterThan(scope.tonalEnd, 0, "B мимо мастера")
         ref.throughMaster.store(1)
         block(true)
-        XCTAssertEqual(scope.tonalReady.load(), 0, "B через мастер")
+        XCTAssertEqual(scope.tonalEnd, 0, "B через мастер")
         block(false)
-        XCTAssertEqual(scope.tonalReady.load(), 0, "Переход B → A")
+        XCTAssertEqual(scope.tonalEnd, 0, "Переход B → A")
         for _ in 0..<100 { block(false) }
-        XCTAssertEqual(scope.tonalReady.load(), 0, "Окно ещё содержит переход")
+        XCTAssertEqual(scope.tonalEnd, 0, "Окно ещё содержит переход")
         for _ in 0..<20 { block(false) }
-        XCTAssertEqual(scope.tonalReady.load(), 1, "Снова чистое окно A")
+        XCTAssertGreaterThan(scope.tonalEnd, 0, "Снова чистое окно A")
     }
 }

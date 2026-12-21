@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 // Скоп мастера: точки съёма осциллоскопа — после сатуратора, компрессора, клиппера и
 // лимитера (моно (L + R)/2), и конечный выход мастера стерео для гониометра. Колбэк пишет
@@ -12,8 +13,9 @@ public final class MasterScope: @unchecked Sendable {
     public let taps: [SpectrumTap] = [SpectrumTap(), SpectrumTap(), SpectrumTap(), SpectrumTap()]
     public let gonioL = SpectrumTap(capacity: 2 * TonalBalance.size)
     public let gonioR = SpectrumTap(capacity: 2 * TonalBalance.size)
-    /// Последнее полное стереоокно можно читать для TONAL BALANCE.
-    public let tonalReady = AtomicCounter()
+    /// Конец опубликованного чистого стереоокна для TONAL BALANCE (0 — чистого окна ещё нет).
+    private let cleanEnd = Atomic<Int>(0)
+    public var tonalEnd: Int { cleanEnd.load(ordering: .acquiring) }
     private var cleanFrames = 0
     private var auditionTail = 0
     /// Биты 0…3 — точки осциллоскопа, gonioBit — гониометр; 0 — скоп выключен.
@@ -37,22 +39,20 @@ public final class MasterScope: @unchecked Sendable {
     func gonio(_ l: UnsafePointer<Float>, _ r: UnsafePointer<Float>, _ n: Int, refFeedsMaster: Bool,
                warpPreview: Bool = false) {
         // Референс через мастер меняет состояние его фильтров и динамических модулей.
-        if refFeedsMaster { auditionTail = max(auditionTail, Int(2 * AudioCore.sampleRate)) }
-        // WARP звучит голосом дорожки, включая её посылы.
-        if warpPreview { auditionTail = Int(8 * AudioCore.sampleRate) }
+        if refFeedsMaster || warpPreview { auditionTail = Int(2 * AudioCore.sampleRate) }
         let clean = auditionTail == 0
         auditionTail = max(0, auditionTail - n)
         let enabled = mask.load() & MasterScope.gonioBit != 0
         if !enabled || !clean {
             cleanFrames = 0
-            if tonalReady.load() != 0 { tonalReady.store(0) }
+            if tonalEnd != 0 { cleanEnd.store(0, ordering: .releasing) }
         }
         guard enabled else { return }
         gonioL.push(l, n)
         gonioR.push(r, n)
-        if clean && cleanFrames < TonalBalance.size {
-            cleanFrames += n
-            if cleanFrames >= TonalBalance.size { tonalReady.store(1) }
+        if clean {
+            cleanFrames = min(TonalBalance.size, cleanFrames + n)
+            if cleanFrames == TonalBalance.size { cleanEnd.store(gonioR.framesWritten, ordering: .releasing) }
         }
     }
 }

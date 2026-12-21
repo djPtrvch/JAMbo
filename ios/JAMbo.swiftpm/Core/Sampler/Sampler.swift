@@ -161,6 +161,7 @@ public final class Sampler: RenderJobs {
     public static let previewVoice = 99
     /// ▶ WARP (SoundWarp.swift): нота идёт сейчас (весь сэмпл, режим stretch), голос — её (liveId warpLive).
     var warpPv: Bool = false
+    private var warpFXTracks: UInt16 = 0
     private(set) var renderedWarpPreview = false
     static let warpLive = -9
 
@@ -290,7 +291,7 @@ public final class Sampler: RenderJobs {
     public func render(blockStart: Int64, frames: Int, left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>) {
         let n = Swift.min(frames, Sampler.maxFrames)
         guard let d = sound else { return }
-        renderedWarpPreview = false
+        var warpTracks: UInt16 = 0
         vocoder.block = n
         for t in 0..<SoundData.maxTracks { used[t] = 0 }
         for v in 0..<Sampler.slots where active[v] != 0 {
@@ -302,7 +303,7 @@ public final class Sampler: RenderJobs {
                 clearSends(t, n)
                 used[t] = 1
             }
-            if liveId[v] == Sampler.warpLive { renderedWarpPreview = true }
+            if liveId[v] == Sampler.warpLive { warpTracks |= UInt16(1) << t }
             renderVoice(v, d, blockStart, n)
         }
         let pf: RenderProfile? = profile
@@ -317,7 +318,28 @@ public final class Sampler: RenderJobs {
         mix(d, n, left, right)
         pf?.lap(RenderProfile.mix)
         fx?.process(frames: n, bpm: bpm, left: left, right: right)
+        trackWarpPreview(warpTracks, count: d.trackCount)
         pf?.lap(RenderProfile.fx)
+    }
+
+    /// Посылы WARP могут звучать после окончания голоса. Ждём перехода эффектов в штатный режим сна.
+    private func trackWarpPreview(_ tracks: UInt16, count: Int) {
+        warpFXTracks |= tracks
+        renderedWarpPreview = warpFXTracks != 0
+        guard renderedWarpPreview else { return }
+        guard let fx else {
+            warpFXTracks = 0
+            return
+        }
+        var pending = warpFXTracks
+        while pending != 0 {
+            let t = pending.trailingZeroBitCount
+            let bit = UInt16(1) << t
+            if t >= count || (fx.revIdle(t) && fx.dlyIdle(t) && fx.odIdle(t)) {
+                warpFXTracks &= ~bit
+            }
+            pending &= ~bit
+        }
     }
 
     /// Шины посылов дорожки t — с нуля (n отсчётов).

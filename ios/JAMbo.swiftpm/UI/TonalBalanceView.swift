@@ -11,9 +11,8 @@ final class TonalBalanceState {
     @ObservationIgnored private var seen = 0
 
     func tick(_ scope: MasterScope) {
-        guard scope.tonalReady.load() != 0 else { return }
-        let end = scope.gonioR.framesWritten
-        guard end != seen else { return }
+        let end = scope.tonalEnd
+        guard end != 0, end != seen else { return }
         let elapsed = min(0.2, Double(end - seen) / AudioCore.sampleRate)
         seen = end
         if analyzer == nil { analyzer = TonalBalance() }

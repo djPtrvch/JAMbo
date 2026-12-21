@@ -67,7 +67,7 @@ public final class TonalBalance {
         add(readBuffer, count: Self.size)
         scope.gonioR.read(into: readBuffer, count: Self.size, end: end)
         add(readBuffer, count: Self.size)
-        guard scope.tonalReady.load() != 0,
+        guard scope.tonalEnd >= end,
               scope.gonioL.framesWritten - end <= scope.gonioL.capacity - Self.size else { return nil }
         return measure(elapsed)
     }
