@@ -121,23 +121,32 @@ final class ScopeState {
 /// полупрозрачные 60 %, SAT снизу, LIM сверху; COMP, CLIP, LIM по умолчанию выключены).
 struct MasterScopeView: View {
     let model: AppModel
-    /// Формы волны COMP, CLIP, LIM по кнопкам (при MST); false — при MIX: на месте осциллоскопа стерео по полосам.
+    /// При MST окно переключается между осциллоскопом и тональным балансом; при MIX под ним история громкости.
     var taps: Bool = true
 
     var body: some View {
         GeometryReader { geo in
             let gap: CGFloat = 6
-            // При MIX вид выше на место кнопок под ним (две пары и зазоры): гониометр и стерео по полосам — размера
+            // При MIX вид выше на место кнопок под ним (две пары и зазоры): гониометр и тональный баланс — размера
             // гониометра и осциллоскопа при MST (14.11, решение пользователя), под ними — история громкости (16.11).
             let extra: CGFloat = taps ? 0 : 2 * Layout.pairHeight + 2 * Layout.gap
             let h: CGFloat = geo.size.height - extra - gap
             VStack(spacing: gap) {
                 panel { ctx, size in drawGonio(ctx, size) }.fixedFrame(height: h * 0.6)
-                // При MIX на месте осциллоскопа — стерео по полосам (16.11).
-                if taps {
-                    panel { ctx, size in drawOsc(ctx, size) }.fixedFrame(height: h * 0.4)
+                if taps && model.tonalBalance.showScope {
+                    panel { ctx, size in drawOsc(ctx, size) }
+                        .overlay(alignment: .top) {
+                            Text("SCOPE").font(.system(size: 9, weight: .semibold))
+                                .foregroundStyle(theme.dim).padding(.top, 4)
+                        }
+                        .contentShape(Rectangle())
+                        .onTapGesture { model.tonalBalance.showScope = false }
+                        .accessibilityLabel("SCOPE")
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityAction { model.tonalBalance.showScope = false }
+                        .fixedFrame(height: h * 0.4)
                 } else {
-                    BandStereoView(model: model).fixedFrame(height: h * 0.4)
+                    TonalBalanceView(model: model, master: taps).fixedFrame(height: h * 0.4)
                 }
                 // При MIX под ними — история громкости мастера (16.11).
                 if !taps { LoudHistoryView(model: model).fixedFrame(height: max(0, extra - gap)) }

@@ -8,16 +8,20 @@ import Foundation
 /// Кольцевой буфер точки съёма: пишет колбэк, читает интерфейс (без блокировок; разрыв на стыке — только в картинке).
 public final class SpectrumTap: @unchecked Sendable {
     public static let capacity = 8192
-    static let mask = capacity - 1
+    public let capacity: Int
+    private let mask: Int
     let buf: UnsafeMutablePointer<Float>
     /// Всего записано отсчётов.
     let written = AtomicCounter()
 
     public var framesWritten: Int { written.load() }
 
-    public init() {
-        buf = .allocate(capacity: SpectrumTap.capacity)
-        buf.initialize(repeating: 0, count: SpectrumTap.capacity)
+    public init(capacity: Int = SpectrumTap.capacity) {
+        precondition(capacity > 0 && capacity.nonzeroBitCount == 1)
+        self.capacity = capacity
+        mask = capacity - 1
+        buf = .allocate(capacity: capacity)
+        buf.initialize(repeating: 0, count: capacity)
     }
 
     deinit { buf.deallocate() }
@@ -26,7 +30,7 @@ public final class SpectrumTap: @unchecked Sendable {
     @inline(__always)
     public func push(_ l: UnsafePointer<Float>, _ r: UnsafePointer<Float>, _ n: Int) {
         let b = buf
-        let m = SpectrumTap.mask
+        let m = mask
         let w = written.load()
         var i = 0
         while i < n {
@@ -40,7 +44,7 @@ public final class SpectrumTap: @unchecked Sendable {
     @inline(__always)
     public func push(_ x: UnsafePointer<Float>, _ n: Int) {
         let b = buf
-        let m = SpectrumTap.mask
+        let m = mask
         let w = written.load()
         var i = 0
         while i < n {
@@ -54,7 +58,7 @@ public final class SpectrumTap: @unchecked Sendable {
     @inline(__always)
     public func pushSilence(_ n: Int) {
         let b = buf
-        let m = SpectrumTap.mask
+        let m = mask
         let w = written.load()
         var i = 0
         while i < n {
@@ -64,21 +68,21 @@ public final class SpectrumTap: @unchecked Sendable {
         written.store(w + n)
     }
 
-    /// Интерфейс: count отсчётов, кончая отсчётом end (счётчик written; count ≤ 4096).
+    /// Интерфейс: count отсчётов, кончая отсчётом end (счётчик written; count ≤ capacity).
     public func read(into out: UnsafeMutablePointer<Float>, count: Int, end w: Int) {
         var i = 0
         while i < count {
-            out[i] = buf[(w - count + i) & SpectrumTap.mask]
+            out[i] = buf[(w - count + i) & mask]
             i += 1
         }
     }
 
-    /// Интерфейс: последние count отсчётов (count ≤ 4096).
+    /// Интерфейс: последние count отсчётов (count ≤ capacity).
     public func read(into out: UnsafeMutablePointer<Float>, count: Int) {
         let w = written.load()
         var i = 0
         while i < count {
-            out[i] = buf[(w - count + i) & SpectrumTap.mask]
+            out[i] = buf[(w - count + i) & mask]
             i += 1
         }
     }

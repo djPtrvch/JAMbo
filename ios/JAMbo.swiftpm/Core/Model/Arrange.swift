@@ -84,6 +84,7 @@ public struct ArrRef: Codable, Equatable, Sendable {
     public var offset: Double = 0
     public var gain: Double = 0
     public var bpm: Double? = nil
+    public var tonalProfile: TonalProfile? = nil
 
     public init(key: String, name: String = "", offset: Double = 0, gain: Double = 0, bpm: Double? = nil) {
         self.key = key

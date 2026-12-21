@@ -161,6 +161,7 @@ public final class Sampler: RenderJobs {
     public static let previewVoice = 99
     /// ▶ WARP (SoundWarp.swift): нота идёт сейчас (весь сэмпл, режим stretch), голос — её (liveId warpLive).
     var warpPv: Bool = false
+    private(set) var renderedWarpPreview = false
     static let warpLive = -9
 
     // Ноты для retrigger и живых нот.
@@ -289,6 +290,7 @@ public final class Sampler: RenderJobs {
     public func render(blockStart: Int64, frames: Int, left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>) {
         let n = Swift.min(frames, Sampler.maxFrames)
         guard let d = sound else { return }
+        renderedWarpPreview = false
         vocoder.block = n
         for t in 0..<SoundData.maxTracks { used[t] = 0 }
         for v in 0..<Sampler.slots where active[v] != 0 {
@@ -300,6 +302,7 @@ public final class Sampler: RenderJobs {
                 clearSends(t, n)
                 used[t] = 1
             }
+            if liveId[v] == Sampler.warpLive { renderedWarpPreview = true }
             renderVoice(v, d, blockStart, n)
         }
         let pf: RenderProfile? = profile

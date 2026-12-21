@@ -10,8 +10,12 @@ public final class MasterScope: @unchecked Sendable {
     public static let gonioBit = 1 << 4
     /// Точки осциллоскопа: SAT, COMP, CLIP, LIM.
     public let taps: [SpectrumTap] = [SpectrumTap(), SpectrumTap(), SpectrumTap(), SpectrumTap()]
-    public let gonioL = SpectrumTap()
-    public let gonioR = SpectrumTap()
+    public let gonioL = SpectrumTap(capacity: 2 * TonalBalance.size)
+    public let gonioR = SpectrumTap(capacity: 2 * TonalBalance.size)
+    /// Последнее полное стереоокно можно читать для TONAL BALANCE.
+    public let tonalReady = AtomicCounter()
+    private var cleanFrames = 0
+    private var auditionTail = 0
     /// Биты 0…3 — точки осциллоскопа, gonioBit — гониометр; 0 — скоп выключен.
     public let mask = AtomicCounter()
     let t0: SpectrumTap, t1: SpectrumTap, t2: SpectrumTap, t3: SpectrumTap
@@ -30,9 +34,25 @@ public final class MasterScope: @unchecked Sendable {
 
     /// Колбэк: конечный выход мастера (гониометр).
     @inline(__always)
-    func gonio(_ l: UnsafePointer<Float>, _ r: UnsafePointer<Float>, _ n: Int) {
-        if mask.load() & MasterScope.gonioBit == 0 { return }
+    func gonio(_ l: UnsafePointer<Float>, _ r: UnsafePointer<Float>, _ n: Int, refFeedsMaster: Bool,
+               warpPreview: Bool = false) {
+        // Референс через мастер меняет состояние его фильтров и динамических модулей.
+        if refFeedsMaster { auditionTail = max(auditionTail, Int(2 * AudioCore.sampleRate)) }
+        // WARP звучит голосом дорожки, включая её посылы.
+        if warpPreview { auditionTail = Int(8 * AudioCore.sampleRate) }
+        let clean = auditionTail == 0
+        auditionTail = max(0, auditionTail - n)
+        let enabled = mask.load() & MasterScope.gonioBit != 0
+        if !enabled || !clean {
+            cleanFrames = 0
+            if tonalReady.load() != 0 { tonalReady.store(0) }
+        }
+        guard enabled else { return }
         gonioL.push(l, n)
         gonioR.push(r, n)
+        if clean && cleanFrames < TonalBalance.size {
+            cleanFrames += n
+            if cleanFrames >= TonalBalance.size { tonalReady.store(1) }
+        }
     }
 }

@@ -224,13 +224,14 @@ public final class AudioCore: @unchecked Sendable {
             masterL.update(repeating: 0, count: n)
             masterR.update(repeating: 0, count: n)
             sampler.render(blockStart: sampleTime, frames: n, left: masterL, right: masterR)
-            renderRef(d, n)
+            let refFeedsMaster = renderRef(d, n)
             master.process(left: masterL, right: masterR, frames: n, params: d.master,
                            eqParams: d.eq + EqSpec.masterChannel * EqSpec.stride)
             profile.lap(RenderProfile.master)
             if sampler.stemGate != nil { captureStems(ring, n, masterL, masterR) }
             meterMaster(n)
-            master.scope.gonio(masterL, masterR, n)
+            master.scope.gonio(masterL, masterR, n, refFeedsMaster: refFeedsMaster,
+                               warpPreview: sampler.renderedWarpPreview)
             // UNITY — только слышимый звук (метры, LUFS, скоп и стемы — без него, как Unity Gain в Pro-L 2).
             master.applyUnity(masterL, masterR, n)
             ref.mixPost(masterL, masterR, n: n)
@@ -264,7 +265,7 @@ public final class AudioCore: @unchecked Sendable {
     /// Референс (S15g): место — по курсору таймлайна в конце блока (после шагов блока) минус блок; в вход мастера —
     /// по A/B и пути через мастер (остальное — после мастера, mixPost).
     @inline(__always)
-    private func renderRef(_ d: SoundData, _ n: Int) {
+    private func renderRef(_ d: SoundData, _ n: Int) -> Bool {
         let seq: Sequencer = sequencer
         let play: Bool = seq.playing && seq.launcher.arrangeMode
         var x: Double = 0
@@ -274,7 +275,7 @@ public final class AudioCore: @unchecked Sendable {
             x = end - back
         }
         ref.render(d, play: play, x: x, bpm: seq.bpm, n: n)
-        ref.mixPre(refB: d.refB, masterL, masterR, n: n, levels: levels)
+        return ref.mixPre(refB: d.refB, masterL, masterR, n: n, levels: levels)
     }
 
     /// Стемы блока: выходы дорожек после громкости · гейт mute/solo (без посылов), мастер — конечный выход.

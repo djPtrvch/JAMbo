@@ -452,7 +452,9 @@ final class AppModel {
     @ObservationIgnored let dynMeters = MasterMeters()
     /// История громкости мастера (окно под осциллоскопом при MIX).
     @ObservationIgnored let loudHist = LoudHistory()
-    @ObservationIgnored let bandStereo = BandStereo()
+    @ObservationIgnored let tonalBalance = TonalBalanceState()
+    @ObservationIgnored var tonalRefTask: Task<Void, Never>?
+    @ObservationIgnored var tonalRefPending: (key: String, token: UUID)?
     /// Скоп мастера: точки съёма SAT (всегда), COMP, CLIP, LIM (по умолчанию выключены; в проекте
     /// не хранится).
     @ObservationIgnored let scope = ScopeState()
@@ -880,6 +882,8 @@ final class AppModel {
 
     /// Другой проект (LOAD, NEW, MIX): окна и меню закрываются, UNDO сбрасывается, выбрана первая дорожка.
     func resetForProject() {
+        cancelTonalReference()
+        tonalBalance.reset()
         resetMidiProject()
         endRecTake()
         morphGlide = nil

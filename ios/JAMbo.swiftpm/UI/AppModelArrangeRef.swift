@@ -68,6 +68,7 @@ extension AppModel {
     func arrLoadRef(_ key: String, name: String) {
         // Темп файла — заново (и у того же файла).
         refBpmKey = ""
+        cancelTonalReference()
         edit { p in
             p.arrange.ref = ArrRef(key: key, name: name)
             p.arrange.showRef = true
@@ -78,6 +79,7 @@ extension AppModel {
 
     /// Меню REF → DELETE: референса нет, строка скрыта.
     func arrDeleteRef() {
+        cancelTonalReference()
         arrRefB = false
         edit { p in
             p.arrange.ref = nil
@@ -129,6 +131,33 @@ extension AppModel {
                 }
             }
         }
+    }
+
+    /// Профиль привязан к текущему REF и строится по уже загруженному SampleData, даже если ARRANGE закрыт.
+    func ensureTonalReference() {
+        let ref = project.arrange.ref
+        if let pending = tonalRefPending, pending.key != ref?.key { cancelTonalReference() }
+        guard let ref, ref.tonalProfile?.isCurrent != true, tonalRefPending == nil,
+              let sample = store.data(ref.key) else { return }
+        let key = ref.key
+        let token = UUID()
+        tonalRefPending = (key, token)
+        tonalRefTask = Task.detached(priority: .utility) { [weak self] in
+            guard let profile = TonalBalance.reference(sample) else { return }
+            await MainActor.run { [weak self] in
+                guard let self, self.tonalRefPending?.token == token else { return }
+                self.tonalRefPending = nil
+                self.tonalRefTask = nil
+                guard self.project.arrange.ref?.key == key else { return }
+                self.mutatePlay({ $0.arrange.ref?.tonalProfile = profile }, publish: false)
+            }
+        }
+    }
+
+    func cancelTonalReference() {
+        tonalRefTask?.cancel()
+        tonalRefTask = nil
+        tonalRefPending = nil
     }
 
     /// Темп референса для заголовка: «126 BPM», дробный — с десятыми; не определён — пусто.

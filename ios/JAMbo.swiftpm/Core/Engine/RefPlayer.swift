@@ -155,10 +155,12 @@ public final class RefPlayer: @unchecked Sendable {
     /// после мастера (mixPost) — выход · (1 − p) + референс · p, p = a·(1 − m) (при m = 0 — как прежде: микс уходит
     /// после мастера). Пики и LUFS референса — в Levels.ref, до подгонки громкости (rawL, rawR).
     @inline(__always)
+    @discardableResult
     public func mixPre(refB: Bool, _ left: UnsafeMutablePointer<Float>, _ right: UnsafeMutablePointer<Float>, n: Int,
-                       levels: Levels) {
+                       levels: Levels) -> Bool {
         let target: Float = refB ? 1 : 0
         let thruTarget: Float = throughMaster.load() != 0 ? 1 : 0
+        let feedsMaster = (ab > 0 || target > 0) && (thru > 0 || thruTarget > 0)
         let step: Float = 1 / RefPlayer.abFrames
         let ol = outL, or = outR, pp = post, ql = rawL, qr = rawR
         var a: Float = ab
@@ -201,6 +203,7 @@ public final class RefPlayer: @unchecked Sendable {
         lv[0] = pl
         lv[1] = pr
         if levels.loudness.listens(Levels.ref) { levels.loudness.process(UnsafePointer(ql), UnsafePointer(qr), n) }
+        return feedsMaster
     }
 
     /// После мастера: референс мимо мастера (доля post), выход мастера — на остальное.
