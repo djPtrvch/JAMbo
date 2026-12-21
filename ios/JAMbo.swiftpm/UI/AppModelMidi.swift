@@ -298,6 +298,9 @@ extension AppModel {
 
     /// Значение на ручку — как палец: с зажатым шагом p-lock (внутри setKnob), с зажатым LFO/ENV — степень назначения.
     func midiKnob(_ s: Int, _ m: MidiMapping, _ input: MidiInput) {
+        // Поворот поглощает нажатие с SHIFT, даже если энкодер работает по GLOBAL.
+        midiRun.pressShift[s]?.gesture.cancel()
+        midiRun.pressTap[s] = nil
         // GLOBAL — параметр своего места, что бы ни было на экране.
         if !morph && heldSteps.isEmpty, let place = m.place, !place.matches(midiContext) {
             ensureAudio()
@@ -312,9 +315,6 @@ extension AppModel {
         }
         guard param(s) != nil else { return }
         ensureAudio()
-        // Поворот нажатого с SHIFT энкодера — не тап и не запоминание значения по умолчанию.
-        midiRun.pressShift[s] = nil
-        midiRun.pressTap[s] = nil
         if heldSteps.isEmpty, canAssign, let src = heldSource, let p = param(s) {
             guard let cur = midiAssignmentNorm(s) else { return }
             let n = input.knobValue(m, cur: cur)
@@ -368,46 +368,32 @@ extension AppModel {
 
     /// Касание ручки с MIDI, как палец (KnobGrid): нажатие — ручка «под пальцем» (тап по LFO/ENV переносит
     /// назначение), двойное нажатие за 0,35 с — двойной тап (снять назначение, снять p-lock, меню дорожки в MIX).
-    /// С SHIFT — как пальцем (18.11): отпустили без поворота — SHIFT + тап (тип фильтра, Dly Time и Speed LFO по
-    /// темпу…), держат 1 с — значение ручки своё по умолчанию; двойное — сначала отменяет переключение первого.
+    /// С SHIFT действие определяется при отпускании. Поворот поглощает нажатие.
     private func midiTouch(_ s: Int, _ down: Bool) {
         guard down else {
-            if midiRun.pressShift.removeValue(forKey: s) != nil && knobShift { knobShiftTap(s) }
+            if let press = midiRun.pressShift.removeValue(forKey: s) {
+                let previous = midiRun.pressTap[s]
+                midiRun.pressTap[s] = finishKnobShiftPress(s, press, previous: previous)
+            }
             knobFingers.remove(s)
             knobTouch(s, false)
             return
         }
         ensureAudio()
         let tap = KnobTap(time: ProcessInfo.processInfo.systemUptime, shifted: knobShift)
-        let cyclesSubShape = tap.shifted && isSubLevelKnob(s)
-        if !cyclesSubShape, let previous = midiRun.pressTap[s], tap.pairs(with: previous) {
-            midiRun.pressTap[s] = nil
-            if knobShift { knobShiftTap(s, undo: true) }
-            if heldSteps.isEmpty && canAssign, let src = heldSource {
-                clearAssign(s, lfo: src)
-            } else {
-                knobDoubleTap(s)
+        if tap.shifted && channel != .mix {
+            if midiRun.pressShift[s] == nil {
+                midiRun.pressShift[s] = KnobShiftPress(model: self, slot: s, time: tap.time)
             }
+        } else if let previous = midiRun.pressTap[s], tap.pairs(with: previous) {
+            midiRun.pressTap[s] = nil
+            performKnobDoubleTap(s)
         } else {
-            midiRun.pressTap[s] = cyclesSubShape ? nil : tap
-            if knobShift && channel != .mix { armPressSave(s) }
+            midiRun.pressTap[s] = tap
         }
         if channel != .mix {
             knobFingers.insert(s)
             knobTouch(s, true)
-        }
-    }
-
-    /// SHIFT + нажатие ручки: через 1 с, если не отпустили и не повернули, — её значение по умолчанию.
-    private func armPressSave(_ s: Int) {
-        midiRun.pressSerial += 1
-        let n: Int = midiRun.pressSerial
-        midiRun.pressShift[s] = n
-        Later.run(1.0) { [weak self] in
-            guard let self = self, self.midiRun.pressShift[s] == n, self.knobShift else { return }
-            self.midiRun.pressShift[s] = nil
-            self.midiRun.pressTap[s] = nil
-            self.saveKnobDefault(s)
         }
     }
 

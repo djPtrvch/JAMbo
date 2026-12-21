@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Сетка ручек 4×4: палец вверх-вниз (240 px — весь ход), мультитач. С зажатым шагом — p-lock (жёлтый),
 /// двойной тап с зажатым шагом — снять p-lock, без шага — сброс к своему значению по умолчанию (уже на нём — к
-/// заводскому), SHIFT + удержание — запомнить значение по умолчанию, SHIFT + двойной тап — снять все p-lock дорожки.
+/// заводскому), SHIFT + удержание без движения — запомнить значение при отпускании, SHIFT + двойной тап — снять все p-lock дорожки.
 /// MST: параметры мастера (без p-lock). MIX: громкости дорожек (с зажатым шагом — p-lock на шагах MIX); справа от
 /// ручки — M, S, ● (стем — S11); двойной тап — меню дорожки (по серой — ADD TRACK), с зажатым шагом — снять p-lock;
 /// удержание ручки 0,5 с без движения и протягивание — перестановка дорожек.
@@ -99,14 +99,14 @@ struct KnobGrid: View {
                     case .active:
                         if turns[e.id] == nil { down(e.id, at: e.location, size: size) } else { move(e.id, at: e.location) }
                     case .ended, .cancelled:
-                        up(e.id)
+                        up(e.id, at: e.location, cancelled: e.phase == .cancelled)
                     @unknown default:
                         break
                     }
                 }
             }
             .onEnded { events in
-                for e in events { up(e.id) }
+                for e in events { up(e.id, at: e.location, cancelled: e.phase != .ended) }
             }
     }
 
@@ -114,7 +114,7 @@ struct KnobGrid: View {
         model.ensureAudio()
         gridSize = size
         let s: Int = slot(p, size: size)
-        var turn = KnobTurn(slot: s, startY: p.y, lastY: p.y, acc: model.knobStart(s))
+        var turn = KnobTurn(slot: s, start: p, lastY: p.y, acc: model.knobStart(s))
         turn.width = model.param(s)?.id == Params.width.id
         // MIDI LEARN: тап выбирает цель — ручку (TURN / PRESS) или кнопку M, S, ● в MIX; действие не выполняется.
         if model.midiLearn.on {
@@ -139,35 +139,15 @@ struct KnobGrid: View {
             model.beginGesture()
             return
         }
-        // SHIFT + тап переключает ручку. Повторный тап не снимает p-lock дорожки.
-        if model.knobShift && model.isTrigConditionKnob(s) {
-            lastTap[s] = nil
-            model.knobShiftTap(s)
-            turn.consumed = true
-            turns[id] = turn
-            model.beginGesture()
-            return
-        }
         let tap = KnobTap(time: ProcessInfo.processInfo.systemUptime, shifted: model.knobShift)
-        let cyclesSubShape = tap.shifted && model.isSubLevelKnob(s)
-        if !cyclesSubShape, let previous = lastTap[s], tap.pairs(with: previous) {
+        if tap.shifted && model.channel != .mix {
+            turn.shiftPress = KnobShiftPress(model: model, slot: s, time: tap.time)
+        } else if let previous = lastTap[s], tap.pairs(with: previous) {
             lastTap[s] = nil
-            // SHIFT + двойной тап снимает p-lock: синхронизацию, переключённую первым тапом, — обратно.
-            if model.knobShift { model.knobShiftTap(s, undo: true) }
-            if model.heldSteps.isEmpty && model.canAssign, let src = model.heldSource {
-                model.clearAssign(s, lfo: src)
-            } else {
-                model.knobDoubleTap(s)
-            }
+            model.performKnobDoubleTap(s)
             turn.consumed = true
         } else {
-            lastTap[s] = cyclesSubShape ? nil : tap
-            // SHIFT: короткий тап (при отпускании) — Dly Time и Speed LFO по темпу / свободно; удержание 1 с —
-            // значение ручки — своё по умолчанию.
-            if model.knobShift && model.channel != .mix {
-                turn.shiftTap = true
-                armSave(id, s)
-            }
+            lastTap[s] = tap
         }
         // С зажатой SHIFT ручки не крутятся; Pitch, Start и End сэмпла — крутятся с шагом (AppModel.setKnob).
         if model.knobShift && !model.shiftTurns(s) { turn.consumed = true }
@@ -190,18 +170,6 @@ struct KnobGrid: View {
         }
     }
 
-    /// SHIFT + удержание ручки 1 с (решение пользователя) — запомнить её значение по умолчанию (тап при отпускании тогда
-    /// не считается).
-    private func armSave(_ id: SpatialEventCollection.Event.ID, _ s: Int) {
-        Later.run(1.0) {
-            guard var t = turns[id], t.shiftTap, model.knobShift else { return }
-            t.shiftTap = false
-            turns[id] = t
-            lastTap[s] = nil
-            model.saveKnobDefault(s)
-        }
-    }
-
     /// Удержание ручки громкости 0,5 с без движения — она поднимается (перестановка дорожек).
     private func armLift(_ id: SpatialEventCollection.Event.ID, _ s: Int, _ p: CGPoint) {
         Later.run(0.5) {
@@ -220,12 +188,15 @@ struct KnobGrid: View {
             return
         }
         let y: CGFloat = p.y
-        guard var t = turns[id], !t.consumed else { return }
+        guard var t = turns[id] else { return }
+        if t.shiftPress != nil && !t.moved {
+            t.updateShiftMovement(p)
+            turns[id] = t
+        }
+        guard !t.consumed else { return }
         if !t.moved {
-            if abs(y - t.startY) < KnobGrid.dead { return }
+            if abs(y - t.start.y) < KnobGrid.dead { return }
             t.moved = true
-            // Поворот с SHIFT — не тап и не запоминание значения по умолчанию.
-            t.shiftTap = false
             lastTap[t.slot] = nil
             t.lastY = y
             turns[id] = t
@@ -266,9 +237,17 @@ struct KnobGrid: View {
         return best
     }
 
-    private func up(_ id: SpatialEventCollection.Event.ID) {
-        guard let turn = turns.removeValue(forKey: id) else { return }
-        if turn.shiftTap && model.knobShift { model.knobShiftTap(turn.slot) }
+    private func up(_ id: SpatialEventCollection.Event.ID, at p: CGPoint, cancelled: Bool) {
+        guard var turn = turns.removeValue(forKey: id) else { return }
+        if cancelled {
+            lastTap[turn.slot] = nil
+        } else {
+            turn.updateShiftMovement(p)
+            if let press = turn.shiftPress {
+                let previous = lastTap[turn.slot]
+                lastTap[turn.slot] = model.finishKnobShiftPress(turn.slot, press, previous: previous)
+            }
+        }
         if !turns.values.contains(where: { $0.slot == turn.slot }) {
             model.knobFingers.remove(turn.slot)
             model.knobTouch(turn.slot, false)
@@ -276,7 +255,7 @@ struct KnobGrid: View {
         model.endGesture()
         if let l = lift, l.id == id {
             lift = nil
-            if l.to != l.from { model.moveTrack(l.from, l.to) }
+            if !cancelled && l.to != l.from { model.moveTrack(l.from, l.to) }
         }
     }
 }
@@ -290,20 +269,21 @@ struct TrackLift {
     var cur: CGPoint
 }
 
-/// A normal tap and a SHIFT tap have separate double-tap sequences on screen and over MIDI.
+/// У обычного тапа и SHIFT + тапа свои последовательности двойных тапов, на экране и по MIDI.
 struct KnobTap {
     let time: Double
     let shifted: Bool
+    var shiftTarget: KnobShiftTarget? = nil
 
     func pairs(with previous: KnobTap) -> Bool {
-        return shifted == previous.shifted && time - previous.time < 0.35
+        return shifted == previous.shifted && shiftTarget == previous.shiftTarget && time - previous.time < 0.35
     }
 }
 
 /// Поворот ручки одним пальцем.
 struct KnobTurn {
     let slot: Int
-    let startY: CGFloat
+    let start: CGPoint
     var lastY: CGFloat
     /// Накопитель положения 0…1.
     var acc: Double
@@ -312,8 +292,12 @@ struct KnobTurn {
     var consumed: Bool = false
     /// Назначение источника (1–4): накопитель — степень −1…+1.
     var lfo: Int? = nil
-    /// SHIFT + касание: при отпускании до 1 с — тап (по темпу / свободно).
-    var shiftTap: Bool = false
+    var shiftPress: KnobShiftPress? = nil
+
+    mutating func updateShiftMovement(_ p: CGPoint) {
+        shiftPress?.gesture.moved(x: Double(p.x - start.x), y: Double(p.y - start.y),
+                                  tolerance: Double(KnobGrid.dead))
+    }
 }
 
 /// Ручка сетки: с назначенным LFO/ENV — перерисовка каждый кадр, до 60 в секунду (кольцо модуляции идёт за

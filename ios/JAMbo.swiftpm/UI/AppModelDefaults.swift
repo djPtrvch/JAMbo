@@ -63,7 +63,7 @@ extension AppModel {
         UserDefaults.standard.set(knobDefaults.encode(), forKey: AppModel.knobDefaultsKey)
     }
 
-    /// SHIFT + удержание: значение ручки — своё по умолчанию (на ручке на секунду SAVED).
+    /// SHIFT + неподвижное удержание: после отпускания значение становится своим по умолчанию.
     func saveKnobDefault(_ slot: Int) {
         guard let scope = defaultScope(slot), let p = param(slot, shiftAlternate: false), !p.id.isEmpty else { return }
         let v: Double = baseValue(p)
@@ -128,5 +128,66 @@ extension AppModel {
 
     func clearKnobDefaults() {
         storeDefaults { d in d = KnobDefaults() }
+    }
+}
+
+/// Цель и состояние SHIFT в начале касания.
+struct KnobShiftTarget: Equatable {
+    let generation: UInt64
+    let context: MidiContext
+    let trackID: Int
+    let projectID: String
+    let parameter: String?
+
+    init(model: AppModel, slot: Int) {
+        generation = model.knobShiftGeneration
+        context = model.midiContext
+        trackID = model.track.id
+        projectID = model._session.id
+        parameter = model.param(slot, shiftAlternate: false)?.id
+    }
+}
+
+struct KnobShiftPress {
+    var gesture: KnobShiftGesture
+    let target: KnobShiftTarget
+
+    init(model: AppModel, slot: Int, time: Double) {
+        gesture = KnobShiftGesture(beganAt: time)
+        target = KnobShiftTarget(model: model, slot: slot)
+    }
+}
+
+extension AppModel {
+    func finishKnobShiftPress(_ slot: Int, _ press: KnobShiftPress, previous: KnobTap?) -> KnobTap? {
+        guard knobShift, press.target == KnobShiftTarget(model: self, slot: slot) else { return nil }
+
+        let tapOnly = isTrigConditionKnob(slot)
+        let tap = KnobTap(time: ProcessInfo.processInfo.systemUptime, shifted: true, shiftTarget: press.target)
+        switch press.gesture.release(at: tap.time, canSaveDefault: !tapOnly) {
+        case .saveDefault:
+            saveKnobDefault(slot)
+        case .tap:
+            if tapOnly || isSubLevelKnob(slot) {
+                knobShiftTap(slot)
+            } else if let previous, tap.pairs(with: previous) {
+                knobShiftTap(slot, undo: true)
+                performKnobDoubleTap(slot)
+            } else {
+                knobShiftTap(slot)
+                return tap
+            }
+        case nil:
+            break
+        }
+        return nil
+    }
+
+    func performKnobDoubleTap(_ slot: Int) {
+        if heldSteps.isEmpty && canAssign, let src = heldSource {
+            clearAssign(slot, lfo: src)
+        } else {
+            knobDoubleTap(slot)
+        }
     }
 }

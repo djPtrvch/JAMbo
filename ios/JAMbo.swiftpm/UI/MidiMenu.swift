@@ -89,7 +89,7 @@ struct MidiMenuPage: View {
             .label("KNOB PRESS"),
             .choices([MenuChoice(title: "TOUCH", current: touch) { m.setMidi { $0.pressTouch = true } },
                       MenuChoice(title: "MIDI MAP", current: !touch) { m.setMidi { $0.pressTouch = false } }]),
-            .note("TOUCH: a knob’s push button works like a finger on the knob — press to touch, press twice for a double tap; with SHIFT held, a press is SHIFT + tap and holding it 1 s saves the knob’s default. MIDI MAP: each push button runs its own Action set in MIDI MAP — Reset, Param or any button."),
+            .note("TOUCH: a knob’s push button works like a finger on the knob — press to touch, press twice for a double tap; with SHIFT held, a short press is SHIFT + tap. Hold the button without turning for 1 s, then release it to save the knob’s default. MIDI MAP: each push button runs its own Action set in MIDI MAP — Reset, Param or any button."),
             .note("Note input and output are set on each track: sound menu → MIDI. By default tracks do not receive notes."),
             // BLUETOOTH MIDI (S13f): CONNECT и ADVERTISE — системные окна; без capability Bluetooth — неактивны.
             .label("BLUETOOTH MIDI"),

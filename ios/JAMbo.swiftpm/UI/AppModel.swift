@@ -85,6 +85,7 @@ final class AppModel {
     @ObservationIgnored var usedSteps: Set<Int> = []
     /// Зажата SHIFT.
     @ObservationIgnored var _shiftHeld: Bool = false
+    @ObservationIgnored var knobShiftGeneration: UInt64 = 0
     /// Зажата FX: ручки — общие эффекты; MOD — LFO1–3 и ENV дорожки; из двух — нажатая последней.
     @ObservationIgnored var _fxHeld: Bool = false
     @ObservationIgnored var _modHeld: Bool = false

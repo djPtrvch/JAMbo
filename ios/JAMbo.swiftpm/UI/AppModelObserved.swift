@@ -58,7 +58,10 @@ extension AppModel {
     }
     var shiftHeld: Bool {
         get { access(keyPath: \._shiftHeld); return _shiftHeld }
-        set { put(\._shiftHeld, newValue, observedChanged(_shiftHeld, newValue)) }
+        set {
+            if _shiftHeld != newValue { knobShiftGeneration &+= 1 }
+            put(\._shiftHeld, newValue, observedChanged(_shiftHeld, newValue))
+        }
     }
     var fxHeld: Bool {
         get { access(keyPath: \._fxHeld); return _fxHeld }
@@ -98,7 +101,10 @@ extension AppModel {
     }
     var morphAllHeld: Bool {
         get { access(keyPath: \._morphAllHeld); return _morphAllHeld }
-        set { put(\._morphAllHeld, newValue, observedChanged(_morphAllHeld, newValue)) }
+        set {
+            if _morphAllHeld != newValue { knobShiftGeneration &+= 1 }
+            put(\._morphAllHeld, newValue, observedChanged(_morphAllHeld, newValue))
+        }
     }
     var pageMenu: PageMenuState? {
         get { access(keyPath: \._pageMenu); return _pageMenu }
