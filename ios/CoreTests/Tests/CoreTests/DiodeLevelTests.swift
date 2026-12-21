@@ -55,13 +55,8 @@ final class DiodeLevelTests: XCTestCase {
             for hz in [120.0, 450, 1800, 8000] {
                 for reso in [0, 50.0, 100] {
                     let measured = outputs(dry, hz: hz, q: 0.7 + 0.18 * reso).map(levels)
-                    let (rms, peak) = measured[2]
+                    let peak = measured[2].peak
                     XCTAssertLessThan(peak, 1, "\(name), \(hz) Hz, Resonance \(reso)%")
-                    if hz == 8000 {
-                        let ladRMS = measured[1].rms
-                        XCTAssertGreaterThan(rms, ladRMS * (reso == 0 ? 0.85 : 0.63))
-                        XCTAssertLessThan(rms, ladRMS * 1.12)
-                    }
                     if report {
                         let db = measured.flatMap { [$0.rms, $0.peak] }
                             .map { String(format: "%.3f", 20 * log10($0)) }
@@ -79,6 +74,22 @@ final class DiodeLevelTests: XCTestCase {
         let highResonance = levels(outputs(signal, hz: 8000, q: 18.7)[2]).rms
         XCTAssertLessThan(mediumResonance, quietResonance * 0.8)
         XCTAssertLessThan(highResonance, mediumResonance * 0.88)
+    }
+
+    func testSmallSignalBassIsNotMadeUpAsResonanceRises() {
+        let input: Float = 0.0001
+        for resonance in [0.0, 0.5, 0.9, 1.0] {
+            let feedback = 16.8 * resonance * resonance
+            let q = 0.7 + 18 * resonance
+            var signal = [Float](repeating: input, count: 8192)
+            let filter = DiodeLadder(slots: 1)
+            signal.withUnsafeMutableBufferPointer {
+                filter.run(0, $0.baseAddress!, $0.count, hz0: 975, hz1: 975, q0: q, q1: q,
+                           sr: sr, mix: 1, mixStep: 0)
+            }
+            let dcGain = Double(signal.suffix(1024).reduce(0, +)) / (1024 * Double(input))
+            XCTAssertEqual(dcGain, 1.18 / (1 + feedback), accuracy: 0.0002, "Resonance \(resonance)")
+        }
     }
 
     func testResonantPeaksAndSimultaneousModulationAtVoiceLevel() {

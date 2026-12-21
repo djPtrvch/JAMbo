@@ -33,10 +33,9 @@ final class DiodeLadder {
         let dg = (g1 - g) / Double(count)
         // Меньше сжатия при штатных уровнях генераторов, с прежней формой насыщения в петле.
         let drive = 0.7
-        // Компенсируем входной множитель и часть потерь от обратной связи.
-        // При нулевой частоте малосигнальное усиление равно (1,18 + 0,38·k) / (1 + k).
+        // Постоянное выходное усиление сохраняет уровень при нулевом резонансе.
+        // Обратная связь естественно ослабляет низ: усиление при DC равно 1,18 / (1 + k).
         let gain = 1.18 / drive
-        let resonanceGain = 0.38 / drive
         var w = Double(mix)
         let dw = Double(mixStep)
         var i = 0
@@ -74,7 +73,7 @@ final class DiodeLadder {
             s2 = 2 * y2 - s2
             s3 = 2 * y3 - s3
             s4 = 2 * y4 - s4
-            let wet = y4 * (gain + resonanceGain * k)
+            let wet = y4 * gain
             w += dw
             buf[i] = Float(dry + (wet - dry) * w)
             i += 1
