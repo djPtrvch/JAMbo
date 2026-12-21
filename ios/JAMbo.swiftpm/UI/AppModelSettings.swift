@@ -31,11 +31,10 @@ extension AppModel {
         if down {
             guard index == nil else { return }
             if channelHolds.isEmpty {
-                channelBeforeHold = (channel == target ? .track : channel, PagePreviewContext(padPage),
-                                     viewPage, spanView, midiPreviewRange)
+                channelBeforeHold = (channel, PagePreviewContext(padPage), viewPage, spanView, midiPreviewRange)
             }
             channelHolds.append((target, source, button))
-            select(channel: target)
+            if channel != target { select(channel: target, temporary: true) }
         } else if let index {
             let wasLast = index == channelHolds.count - 1
             channelHolds.remove(at: index)
@@ -43,7 +42,7 @@ extension AppModel {
             let previous = channelHolds.last?.channel ?? origin?.channel ?? .track
             if channelHolds.isEmpty { channelBeforeHold = nil }
             if wasLast && channel == target && previous != target {
-                select(channel: previous)
+                select(channel: previous, temporary: true)
                 if channelHolds.isEmpty, let origin, origin.context == PagePreviewContext(padPage) {
                     viewPage = min(origin.page, seq.pages.count - 1)
                     spanView = origin.span
@@ -53,6 +52,11 @@ extension AppModel {
         }
     }
 
+    func clearPadChannelHolds() {
+        channelHolds.removeAll()
+        channelBeforeHold = nil
+    }
+
     func releasePadChannels(except active: Set<Int32>) {
         for held in channelHolds.reversed() where !active.contains(held.source) {
             channelHold(held.channel, source: held.source, button: held.button, down: false)
@@ -60,7 +64,10 @@ extension AppModel {
     }
 
     func tapChannel(_ target: Channel) {
-        if closeWindowOnChannelDoubleTap(target), channel == target { return }
+        if closeWindowOnChannelDoubleTap(target), channel == target {
+            clearPadChannelHolds()
+            return
+        }
         select(channel: target)
     }
 

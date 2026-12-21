@@ -423,6 +423,17 @@ extension AppModel {
         editTrack { t in t.withOpen { c in c.rate = r == 0 ? nil : r } }
     }
 
+    /// Общий жест экранных стрелок и MIDI. Использованный шаг при отпускании не переключает триг.
+    func transposeHeldSteps(_ direction: Int) -> Bool {
+        let held = heldSteps
+        guard channel == .track, !held.isEmpty else { return false }
+        usedSteps.formUnion(held)
+        let scale: Int? = shiftHeld ? project.scale : nil
+        let root = project.root
+        editTrack { _ = $0.transposeSteps(held, direction: direction, scale: scale, root: root) }
+        return true
+    }
+
     func pageAction(_ action: PageAction, page i: Int) {
         switch action {
         case .left: editSeq { t in _ = t.nudgePages(i, .left) }

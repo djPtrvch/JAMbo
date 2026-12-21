@@ -29,6 +29,7 @@ extension TechnoGeneration {
                 out = SliceRhythm.breakPattern(unassigned, lens: lens, using: &rng)
             }
             var local = self
+            local.hypnoticParts = false
             let count = lens.count * 16
             if local.context.frames.count < count {
                 local.context.frames += Array(repeating: TechnoContext.Frame(), count: count - local.context.frames.count)
@@ -183,13 +184,21 @@ extension Project {
             return x == y ? a.0 < b.0 : x < y
         }
         let profile = TechnoProfile.choose(using: &rng)
+        let rngBeforeProgression = rng
         var degrees = profile.progression(using: &rng)
+        // Пользуемся той же долей статичной гармонии, что и в одиночной партии.
+        // KIT и ударные сохраняют исходную гармонию и выборы генератора.
+        var harmonicRng = rngBeforeProgression
+        var melodicDegrees = profile.progression(slow: true, using: &harmonicRng)
         if ordered.contains(where: { job in
             let clip = tracks[job.0].openClip
             let local = clip.playLen(from: job.1.lowerBound, to: job.1.upperBound)
             // Гармония из двух аккордов требует, чтобы проход повторялся в фазе общей четырёхтактовой фразы.
             return SeqData.passTicks(local, clip.speed) % 64 != 0
-        }) { degrees = [1] }
+        }) {
+            degrees = [1]
+            melodicDegrees = [1]
+        }
         let kind = rng.integer(0, MelodyRhythm.technoKinds.count - 1)
         let swing = autoSwing ? Double(rng.integer(profile.swing.lowerBound, profile.swing.upperBound)) : nil
         let turn = rng.chance(0.55) ? ordered.randomElement(using: &rng)?.0 : nil
@@ -211,6 +220,7 @@ extension Project {
             let kept = technoContext(target: reference.0, pages: reference.1, sources: sources, excluding: pending)
             if let tonic = kept.degree(at: 0, length: kept.frames.count, scale: scale, root: root) {
                 degrees = [tonic]
+                melodicDegrees = degrees
             }
         }
         for (i, range, job) in ordered {
@@ -223,11 +233,17 @@ extension Project {
                 generation.splitParadiddle = true
                 generation.turnaround = false
             }
-            writeTechnoJob(job, track: i, pages: range, degrees: degrees,
+            let progression: [Int]
+            if case .part = job { progression = melodicDegrees } else { progression = degrees }
+            writeTechnoJob(job, track: i, pages: range, degrees: progression,
                            kind: kind, octave: octaves[i], generation: generation, shared: true,
                            swing: swing, results: &results, using: &rng)
         }
-        return degrees
+        let hasParts = ordered.contains { job in
+            if case .part = job.2 { return true }
+            return false
+        }
+        return hasParts ? melodicDegrees : degrees
     }
 }
 

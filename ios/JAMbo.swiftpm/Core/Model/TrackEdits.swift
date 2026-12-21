@@ -194,17 +194,41 @@ extension Track {
         let notes: [Int] = r.flatMap { pages[$0] }.flatMap { $0.notes }
         if notes.isEmpty || d == 0 { return false }
         let steps: [Int] = Scales.all[Scales.wrap(scale, Scales.all.count)].steps
-        func inScale(_ n: Int) -> Bool { return steps.contains(Scales.wrap(n - root, 12)) }
-        func move(_ n: Int) -> Int {
-            var m: Int = n
-            repeat { m += d > 0 ? 1 : -1 } while !inScale(m) && abs(m - n) < 12
-            return m
-        }
+        func move(_ n: Int) -> Int { Self.nextScaleNote(n, direction: d, steps: steps, root: root) }
         if notes.contains(where: { move($0) < 0 || move($0) > 127 }) { return false }
         for p in r {
             for k in 0..<pages[p].count { pages[p][k].notes = pages[p][k].notes.map { move($0) } }
         }
         return true
+    }
+
+    private static func nextScaleNote(_ note: Int, direction: Int, steps: [Int], root: Int) -> Int {
+        var next = note
+        repeat { next += direction > 0 ? 1 : -1 }
+        while !steps.contains(Scales.wrap(next - root, 12)) && abs(next - note) < 12
+        return next
+    }
+
+    /// Меняем высоты активных шагов, сохраняя соответствие нот их длинам и Velocity.
+    @discardableResult
+    public mutating func transposeSteps(_ indices: Set<Int>, direction: Int, scale: Int?, root: Int) -> Bool {
+        guard direction != 0 else { return false }
+        let intervals = scale.map { Scales.all[Scales.wrap($0, Scales.all.count)].steps }
+        let octave = direction > 0 ? 12 : -12
+        var changes: [(Int, [Int])] = []
+        for i in indices where i >= 0 && i < length {
+            guard let step = step(i), step.on, !step.notes.isEmpty else { continue }
+            let notes = step.notes.map { note in
+                guard let intervals = intervals else { return note + octave }
+                return Self.nextScaleNote(note, direction: direction, steps: intervals, root: root)
+            }
+            // Сохраняем обе ноты аккорда, если диатонический сдвиг свёл бы их к одной высоте.
+            guard notes.allSatisfy({ (0...127).contains($0) }),
+                  Set(notes).count == Set(step.notes).count else { return false }
+            changes.append((i, notes))
+        }
+        for (i, notes) in changes { withStep(i) { $0.notes = notes } }
+        return !changes.isEmpty
     }
 
     // MARK: — шаги и p-lock

@@ -23,7 +23,7 @@ extension MelodyRhythm {
     }
 
     /// Ячейка старого гипнотического рисунка: тактовый евклид или короткий независимый цикл.
-    static func technoMask(perBar: Int, dense: Bool, using g: inout TechnoRandom) -> [Bool] {
+    static func technoMask(perBar: Int, dense: Bool, leaveSpace: Bool = false, using g: inout TechnoRandom) -> [Bool] {
         let width = max(1, perBar)
         let r = Double.random(in: 0..<1, using: &g)
         if width < 4 || (dense && r < 0.2) { return Array(repeating: true, count: width) }
@@ -34,7 +34,7 @@ extension MelodyRhythm {
             return euclidCell(k, width, rot: g.integer(0, width - 1))
         }
         let n = [3, 5, 6, 7].filter { $0 < width }.randomElement(using: &g) ?? 3
-        let k = g.integer(max(2, (n + 1) / 2), n - 1)
+        let k = g.integer(max(2, (n + 1) / 2), leaveSpace ? n * 2 / 3 : n - 1)
         return euclidCell(k, n, rot: g.integer(0, n - 1))
     }
 
@@ -62,14 +62,14 @@ extension MelodyRhythm {
     static func technoRun(lens: [Int], limits: [Int], positions: [Int], pitches: TechnoPitchPlan, role: TechnoRole,
                           rhythm: TechnoRhythm, family: TechnoPitch, harmony: TechnoHarmony, context: TechnoContext,
                           contour: TechnoContour, gates: [Int], turnaround: Bool, timbre: TechnoTimbre, gear: Int,
-                          using rng: inout TechnoRandom) -> TechnoGeneration.Pattern {
+                          hypnotic: Bool, using rng: inout TechnoRandom) -> TechnoGeneration.Pattern {
         var out = TechnoGeneration.Pattern(repeating: [], count: lens.count)
         let last = lens.lastIndex { $0 > 0 }
-        let mutation = rng.pick([2, 1, 1, 1])
+        let mutation = hypnotic ? 0 : rng.pick([2, 1, 1, 1])
         for (i, s) in positions.enumerated() {
             let page = s / 16
             let st = s % 16
-            let marker = i == 0 || (page % 4 == 0 && st <= 2 && rng.chance(0.48))
+            let marker = i == 0 || (!hypnotic && page % 4 == 0 && st <= 2 && rng.chance(0.48))
             let ending = turnaround && page == last && st >= lens[page] - 4
             var notes: [Int]
             if role.percussive {
@@ -81,22 +81,22 @@ extension MelodyRhythm {
                 if row.isEmpty { continue }
                 let f = pitches.figure
                 var index = f[i % f.count] % row.count
-                if role != .keys && (family == .response || rhythm == .response) && page % 2 == 1 {
+                if !hypnotic && role != .keys && (family == .response || rhythm == .response) && page % 2 == 1 {
                     index = f[(i + 1) % f.count] % row.count
                 }
-                if role == .lead && page % 4 == 2 && i % f.count == f.count - 1 && row.count > 1 {
+                if !hypnotic && role == .lead && page % 4 == 2 && i % f.count == f.count - 1 && row.count > 1 {
                     if mutation == 0 { index = (index + 1) % row.count }
                     if mutation == 1 { index = f[(i + f.count - 1) % f.count] % row.count }
                 }
                 notes = row[index]
-                if role == .lead && page % 4 == 2 && i % f.count == f.count - 1 && mutation == 2 {
+                if !hypnotic && role == .lead && page % 4 == 2 && i % f.count == f.count - 1 && mutation == 2 {
                     let pivot = row[0].first ?? notes[0]
                     notes = notes.map { harmony.fit(2 * pivot - $0) }
                 }
-                if role == .lead && (ending || page % 4 == 2 && i % f.count == f.count - 1 && mutation == 3) {
+                if !hypnotic && role == .lead && (ending || page % 4 == 2 && i % f.count == f.count - 1 && mutation == 3) {
                     notes = notes.map { harmony.fit($0 + ($0 <= 115 ? 12 : -12)) }
                 }
-                if (role == .lead || role == .keys) && rng.chance(0.25), let low = notes.min(), low < 116 {
+                if !hypnotic && (role == .lead || role == .keys) && rng.chance(0.25), let low = notes.min(), low < 116 {
                     let overlap = context.frame(s).registers.filter { abs($0 - low) <= 3 }
                     if !overlap.isEmpty { notes = notes.map { harmony.fit($0 + 12) } }
                 }
@@ -104,12 +104,21 @@ extension MelodyRhythm {
             let boundary = limits[page]
             let next = i + 1 < positions.count ? positions[i + 1] : boundary
             let baseGate = gates[i % gates.count]
-            let change = ending && role != .arp && !role.percussive && rng.chance(0.3) ? 1 : 0
+            var gate = baseGate
+            if hypnotic {
+                if rhythm != .rolling && i == positions.count - 1 && ending &&
+                    (role == .bass || role == .lead) && boundary - s >= 3 {
+                    gate = 3
+                }
+            } else if ending && role != .arp && !role.percussive && rng.chance(0.3) {
+                gate += 1
+            }
             let grace = (role == .snare || role == .clap) && st != 4 && st != 12 && st != 6
             let ghost = grace || (role == .perc && contour.values[i % contour.values.count] <= 3 && rng.chance(0.45))
             let velocity = contour.velocity(role, index: i, marker: marker || ending && i % 2 == 0,
-                                            ghost: ghost, using: &rng)
-            let len = max(1, min(next - s, boundary - s, baseGate + change))
+                                            ghost: ghost, hypnotic: hypnotic, using: &rng)
+            let spacing = hypnotic && role == .lead && i + 1 < positions.count ? 1 : 0
+            let len = max(1, min(next - s - spacing, boundary - s, gate))
             var ratchet: Int?
             if role.percussive && role != .kick && timbre != .openHat && timbre != .ride && (st % 2 == 1 || ending) {
                 let chance = ending ? 0.25 : gear == 4 ? 0.15 : rhythm == .gears ? 0 : 0.08
@@ -127,7 +136,8 @@ extension MelodyRhythm {
     static func technoBass(lens: [Int], degrees: [Int], scale: Int, root: Int, octave: Int,
                            kicks: [Set<Int>]?, using g: inout Rng) -> [[SliceRhythm.Event]] {
         let h = TechnoHarmony(scale: scale, root: root, octave: octave, degrees: degrees, kind: 0)
-        let generation = TechnoGeneration(profile: .hypnotic, context: TechnoContext(kicks: kicks))
+        var generation = TechnoGeneration(profile: .hypnotic, context: TechnoContext(kicks: kicks))
+        generation.hypnoticParts = false
         var rng = TechnoRandom(seed: g.next())
         return generation.pattern(role: .bass, lens: lens, harmony: h, rhythm: .legacy, pitch: .legacy, using: &rng)
     }
@@ -135,7 +145,8 @@ extension MelodyRhythm {
     static func hypnoticLead(lens: [Int], degrees: [Int], scale: Int, root: Int, octave: Int,
                              kicks: [Set<Int>]? = nil, using g: inout Rng) -> [[SliceRhythm.Event]] {
         let h = TechnoHarmony(scale: scale, root: root, octave: octave, degrees: degrees, kind: 0)
-        let generation = TechnoGeneration(profile: .hypnotic, context: TechnoContext(kicks: kicks))
+        var generation = TechnoGeneration(profile: .hypnotic, context: TechnoContext(kicks: kicks))
+        generation.hypnoticParts = false
         var rng = TechnoRandom(seed: g.next())
         return generation.pattern(role: .lead, lens: lens, harmony: h, rhythm: .legacy, pitch: .legacy, using: &rng)
     }
@@ -143,7 +154,8 @@ extension MelodyRhythm {
     static func technoKeys(lens: [Int], degrees: [Int], kind: Int, scale: Int, root: Int, octave: Int,
                            kicks: [Set<Int>]?, using g: inout Rng) -> [[SliceRhythm.Event]] {
         let h = TechnoHarmony(scale: scale, root: root, octave: octave, degrees: degrees, kind: kind)
-        let generation = TechnoGeneration(profile: .hypnotic, context: TechnoContext(kicks: kicks))
+        var generation = TechnoGeneration(profile: .hypnotic, context: TechnoContext(kicks: kicks))
+        generation.hypnoticParts = false
         var rng = TechnoRandom(seed: g.next())
         return generation.pattern(role: .keys, lens: lens, harmony: h, rhythm: .legacy, pitch: .rootless, using: &rng)
     }
@@ -160,7 +172,8 @@ extension Arp {
         arp.rate = rate
         arp.gate = gate
         let h = TechnoHarmony(scale: scale, root: root, octave: octave, degrees: degrees, kind: kind)
-        let generation = TechnoGeneration(profile: .hypnotic, context: TechnoContext(kicks: kicks))
+        var generation = TechnoGeneration(profile: .hypnotic, context: TechnoContext(kicks: kicks))
+        generation.hypnoticParts = false
         var rng = TechnoRandom(seed: g.next())
         let pattern = generation.pattern(role: .arp, lens: lens, harmony: h, arp: arp,
                                          rhythm: .legacy, pitch: .legacy, using: &rng)

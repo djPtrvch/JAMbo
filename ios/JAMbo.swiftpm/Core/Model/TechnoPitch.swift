@@ -5,9 +5,10 @@ enum TechnoPitch: CaseIterable {
     case rootless, diatonicPlaning, parallelPlaning, sustained, drone, pedalDrone, slow, clone
     case arpOrder, arpPedal, arpInterval
 
-    static func families(_ role: TechnoRole) -> [Self] {
+    static func families(_ role: TechnoRole, hypnotic: Bool = true) -> [Self] {
         switch role {
-        case .bass: return [.legacy, .single, .pedal, .moroder, .acid]
+        case .bass: return hypnotic ? [.legacy, .single, .pedal, .moroder, .acid, .ostinato]
+            : [.legacy, .single, .pedal, .moroder, .acid]
         case .lead: return [.legacy, .single, .pedal, .ostinato, .interval, .dissonant, .response]
         case .keys: return [.rootless, .diatonicPlaning, .parallelPlaning]
         case .pad: return [.sustained, .drone, .pedalDrone, .slow, .clone]
@@ -16,8 +17,9 @@ enum TechnoPitch: CaseIterable {
         }
     }
 
-    static func choose(_ role: TechnoRole, profile: TechnoProfile, using rng: inout TechnoRandom) -> Self {
-        let options = families(role)
+    static func choose(_ role: TechnoRole, profile: TechnoProfile, rhythm: TechnoRhythm? = nil,
+                       hypnotic: Bool = true, using rng: inout TechnoRandom) -> Self {
+        let options = families(role, hypnotic: hypnotic)
         let preferred: [Self]
         switch profile {
         case .hypnotic: preferred = [.legacy, .ostinato, .pedal, .drone, .arpPedal]
@@ -27,7 +29,22 @@ enum TechnoPitch: CaseIterable {
         case .broken: preferred = [.response, .interval, .dissonant, .arpInterval]
         case .acid: preferred = [.acid, .pedal, .ostinato, .arpPedal]
         }
-        let weights = options.map { preferred.contains($0) ? ($0 == .acid ? 12.0 : 4.0) : 1.0 }
+        let weights = options.map { family -> Double in
+            let bonus = preferred.contains(family) ? (family == .acid ? 11.0 : 3.0) : 0
+            guard hypnotic && !role.percussive else { return 1 + bonus }
+            switch (role, family) {
+            case (.bass, .moroder) where rhythm == .sustained: return 0
+            case (.bass, .acid) where rhythm == .sustained: return 0
+            case (.bass, .single), (.lead, .single), (.bass, .pedal), (.lead, .pedal):
+                return (rhythm == .sustained ? 10 : 5) + bonus
+            case (.bass, .moroder): return (rhythm == .rolling || rhythm == .offbeat ? 8 : 4) + bonus
+            case (_, .ostinato), (.lead, .interval), (.lead, .dissonant),
+                 (.pad, .drone), (.pad, .pedalDrone), (.pad, .clone),
+                 (.arp, .arpOrder), (.arp, .arpPedal):
+                return 5 + bonus
+            default: return 1 + bonus
+            }
+        }
         return options[rng.pick(weights)]
     }
 }
@@ -77,7 +94,7 @@ struct TechnoHarmony {
         return fit(Scales.note(scale: scale, root: root, octave: octave, degree: index))
     }
 
-    func pageDegrees(lens: [Int], context: TechnoContext) -> [Int] {
+    func pageDegrees(lens: [Int], context: TechnoContext, slow: Bool = false) -> [Int] {
         let progress = degrees.isEmpty ? [1] : degrees
         let playing = lens.indices.filter { lens[$0] > 0 }
         return lens.indices.map { p in
@@ -86,8 +103,12 @@ struct TechnoHarmony {
             let time = context.transport.indices.contains(offset) ? context.transport[offset] : offset * 2
             let segment = shared ? (max(0, time) / 64) % progress.count
                 : MelodyRhythm.technoChord(page: pi, pages: playing.count, chords: progress.count)
-            let degree = shared ? progress[segment]
-                : context.degree(at: offset, length: lens[p], scale: scale, root: root) ?? progress[segment]
+            let first = playing.isEmpty ? p : playing[pi - pi % 2]
+            let next = first + 1
+            let length = lens[first] + (lens[first] == 16 && lens.indices.contains(next) ? lens[next] : 0)
+            let degree = shared ? progress[segment] : context.degree(
+                at: slow ? first * 16 : offset, length: slow ? length : lens[p], scale: scale, root: root
+            ) ?? progress[segment]
             return Chords.degreeIndex(degree, scale: scale)
         }
     }
@@ -117,7 +138,7 @@ struct TechnoPitchPlan {
     var figure: [Int] = [0]
 
     static func build(role: TechnoRole, family: TechnoPitch, harmony h: TechnoHarmony, pageDegrees: [Int],
-                      arp: TrackArp, using rng: inout TechnoRandom) -> Self {
+                      arp: TrackArp, hypnotic: Bool = true, using rng: inout TechnoRandom) -> Self {
         var plan = Self()
         let n = h.intervals.count
         switch role {
@@ -127,7 +148,8 @@ struct TechnoPitchPlan {
             case .single: plan.figure = [0]
             case .moroder: plan.figure = pickFigure("01 001 0100 00101", using: &rng)
             case .pedal: plan.figure = pickFigure("0030 0102 00030", using: &rng)
-            case .acid: plan.figure = pickFigure("001023 001 000120 0301002", using: &rng)
+            case .acid: plan.figure = pickFigure(hypnotic ? "00102 001 000120 03010" : "001023 001 000120 0301002", using: &rng)
+            case .ostinato: plan.figure = pickFigure("00100 00023 0300010", using: &rng)
             default:
                 plan.figure = Array(repeating: 0, count: 8)
                 if rng.chance(0.5) { plan.figure[rng.integer(1, 8 - 1)] = rng.chance(0.5) ? 1 : 2 }
@@ -154,6 +176,20 @@ struct TechnoPitchPlan {
                 if !plan.figure.contains(where: { $0 > 0 }) { plan.figure[length - 1] = 1 }
                 return plan
             default: offsets = [0, 2, 5, 7, 12]
+            }
+            if hypnotic {
+                let tones = Array(offsets.dropFirst().shuffled(using: &rng).prefix(2))
+                let row = [offsets[0]] + tones
+                plan.rows = pageDegrees.map { d in row.map { [h.fit(h.note(d) + $0)] } }
+                switch family {
+                case .single: break
+                case .pedal: plan.figure = pickFigure("01020 0001002 0100100", using: &rng)
+                case .interval: plan.figure = pickFigure("012 00121 01210", using: &rng)
+                case .dissonant: plan.figure = pickFigure("001 01002 0010012", using: &rng)
+                case .response: plan.figure = pickFigure("01002 0010020", using: &rng)
+                default: plan.figure = pickFigure("0010 01002 0200100", using: &rng)
+                }
+                return plan
             }
             plan.rows = pageDegrees.map { d in
                 let base = h.note(d)
@@ -193,6 +229,33 @@ struct TechnoPitchPlan {
         default: break
         }
         return plan
+    }
+
+    mutating func place(positions: [Int], context: TechnoContext, role: TechnoRole) {
+        guard !positions.isEmpty, !context.frames.isEmpty else { return }
+        let notes = rows.flatMap { row in row.flatMap { $0 } }
+        let low = notes.min() ?? 0
+        let high = notes.max() ?? 127
+        // Октавный перенос един для всей фразы, включая голосоведение KEYS.
+        let shifts = (role == .bass ? [0, -12] : [0, 12, -12]).filter {
+            (0...127).contains(low + $0) && (0...127).contains(high + $0)
+        }
+        let scores = shifts.map { shift in
+            var clashes = 0
+            for (i, step) in positions.enumerated() {
+                let row = rows[step / 16]
+                guard !row.isEmpty else { continue }
+                let chord = row[figure[i % figure.count] % row.count]
+                let neighbors = context.frame(step).registers
+                for note in chord where neighbors.contains(where: { abs($0 - note - shift) <= 3 }) {
+                    clashes += 1
+                }
+            }
+            return clashes * 4 + (shift == 0 ? 0 : positions.count)
+        }
+        guard let index = scores.indices.min(by: { scores[$0] < scores[$1] }), shifts[index] != 0 else { return }
+        let shift = shifts[index]
+        rows = rows.map { $0.map { $0.map { $0 + shift } } }
     }
 
     private static func pickFigure(_ table: String, using rng: inout TechnoRandom) -> [Int] {

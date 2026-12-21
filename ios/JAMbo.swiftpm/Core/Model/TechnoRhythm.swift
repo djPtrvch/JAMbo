@@ -31,7 +31,7 @@ enum TechnoRhythm: Int, CaseIterable {
     }
 
     static func choose(_ role: TechnoRole, profile: TechnoProfile, timbre: TechnoTimbre,
-                       using rng: inout TechnoRandom) -> Self {
+                       hypnotic: Bool = true, using rng: inout TechnoRandom) -> Self {
         let options = families(role, timbre: timbre)
         let preferred: [Self]
         switch profile {
@@ -45,7 +45,19 @@ enum TechnoRhythm: Int, CaseIterable {
         let weights = options.map { family -> Double in
             if role == .kick && family == .broken { return profile == .broken ? 12 : 0.3 }
             if role == .kick && (family == .straight || family == .legacy) && profile != .broken { return 7 }
-            return preferred.contains(family) ? 4 : 1
+            let bonus = preferred.contains(family) ? 3.0 : 0
+            guard hypnotic && !role.percussive else { return 1 + bonus }
+            switch (role, family) {
+            case (.bass, .rolling), (.bass, .dotted), (.bass, .offbeat), (.bass, .polymeter),
+                 (.lead, .euclidean), (.lead, .polymeter), (.lead, .syncopated),
+                 (.keys, .legacy), (.keys, .offbeat), (.keys, .syncopated),
+                 (.arp, .euclidean), (.arp, .polymeter), (.arp, .grouping):
+                return 6 + bonus
+            case (.keys, .sustained): return profile == .dub ? 7 : 1
+            case (_, .sustained): return 1
+            case (_, .response): return 1 + bonus / 2
+            default: return 2 + bonus
+            }
         }
         return options[rng.pick(weights)]
     }
@@ -60,6 +72,7 @@ struct TechnoRhythmPlan {
     var turnaround: Bool = false
     var splitParadiddle: Bool = false
     var gear = 0
+    var hypnotic = true
 
     static func hatGear(profile: TechnoProfile, timbre: TechnoTimbre, context: TechnoContext,
                         using rng: inout TechnoRandom) -> Int {
@@ -78,6 +91,10 @@ struct TechnoRhythmPlan {
         }
         guard let first = valid.first, let last = valid.last else { return [] }
         let cell = cell(every: every, context: context, using: &rng)
+        if hypnotic && !role.percussive {
+            return cyclicPositions(valid: valid, first: first, every: every, cell: cell,
+                                   context: context, using: &rng)
+        }
         var chosen: [Int] = []
         let phrase = rng.pick([2, 3, 2, 2])
         let twoPages = lens.filter { $0 > 0 }.count == 2
@@ -118,6 +135,39 @@ struct TechnoRhythmPlan {
             chosen += weighted(backup, count: max(1, target - chosen.count), context: context, using: &rng)
         }
         return chosen.sorted()
+    }
+
+    private func cyclicPositions(valid: [Int], first: Int, every: Int, cell: [Bool],
+                                 context: TechnoContext, using rng: inout TechnoRandom) -> [Int] {
+        let primary = valid.filter { cell[(($0 - first) / every) % cell.count] }
+        let hasConflict = primary.contains { context.frame($0).has(.kick) || context.weight(role, step: $0) < 1 }
+        if !primary.isEmpty && !hasConflict { return primary }
+        // Оцениваем всю фазу ячейки по дорожкам. Сохраняем плотность и избегаем случайных дыр в повторе.
+        let minimum = max(1, primary.count * 3 / 4)
+        let candidates = cell.indices.compactMap { phase -> (steps: [Int], weight: Double)? in
+            // Rolling оставляет паузы на долях, остальные ячейки можно сместить целиком.
+            if family == .rolling && phase % 4 != 0 { return nil }
+            let steps = valid.filter { cell[(($0 - first) / every + phase) % cell.count] }
+            guard steps.count >= minimum else { return nil }
+            var score = 0.0
+            for s in steps {
+                let f = context.frame(s)
+                if f.has(.kick) {
+                    if family == .offbeat && role == .bass { score += 4 }
+                    else { score += role == .bass ? 2 : 1 }
+                }
+                score += 1 - context.weight(role, step: s)
+            }
+            let cost = score / Double(steps.count)
+            let preference = phase == 0 ? 3.0 : family == .offbeat && phase % 2 != 0 ? 0.25 : 1
+            return (steps, preference / pow(1 + cost, family == .sustained ? 3 : 5))
+        }
+        if candidates.isEmpty { return [first] }
+        if role == .bass && family == .offbeat {
+            let free = candidates.filter { $0.steps.allSatisfy { !context.frame($0).has(.kick) } }
+            if !free.isEmpty { return free[rng.pick(free.map(\.weight))].steps }
+        }
+        return candidates[rng.pick(candidates.map(\.weight))].steps
     }
 
     private func vary(_ events: inout [Int], pool: [Int], page: Int, phrase: Int, last: Int, twoPages: Bool,
@@ -207,7 +257,8 @@ struct TechnoRhythmPlan {
             } else if role == .perc {
                 steps = DrumRhythm.euclid(rng.integer(3, 5), cycle, rot: rng.integer(0, cycle - 1))
             } else {
-                return MelodyRhythm.technoMask(perBar: width, dense: role == .arp, using: &rng)
+                return MelodyRhythm.technoMask(perBar: width, dense: role == .arp,
+                                               leaveSpace: hypnotic && role == .lead, using: &rng)
             }
         case .straight: steps = [0, 4, 8, 12]
         case .playful: steps = [0, 4, 8, 12, [3, 6, 10, 15].randomElement(using: &rng) ?? 15]
@@ -234,6 +285,11 @@ struct TechnoRhythmPlan {
         case .eighths: steps = Array(stride(from: 0, to: 16, by: 2))
         case .sixteenths: steps = Array(0..<16)
         case .rolling:
+            if hypnotic && role == .bass {
+                cycle = 8
+                steps = MelodyRhythm.hexRows("123567 12367 12567 23567").randomElement(using: &rng) ?? [1, 2, 3, 5, 6, 7]
+                break
+            }
             steps = (0..<16).filter { i in i % 4 != 0 && (i % 4 == 2 || rng.chance(0.86)) }
         case .dotted:
             cycle = 3
@@ -266,7 +322,8 @@ struct TechnoRhythmPlan {
             else { steps = Array(0..<16) }
         case .euclidean, .polymeter:
             if family == .polymeter {
-                cycle = [3, 5, 6, 7, 8, 9, 12, 15].filter { $0 <= width }.randomElement(using: &rng) ?? width
+                let lengths = hypnotic && !role.percussive ? [3, 5, 6, 7, 9, 12, 15] : [3, 5, 6, 7, 8, 9, 12, 15]
+                cycle = lengths.filter { $0 <= width }.randomElement(using: &rng) ?? width
             }
             let k = max(1, min(cycle, (density(using: &rng) * cycle + 8) / 16))
             return MelodyRhythm.euclidCell(k, cycle, rot: rng.integer(0, cycle - 1))

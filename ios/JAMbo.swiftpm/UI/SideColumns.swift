@@ -132,6 +132,7 @@ struct PageArrows: View {
 extension AppModel {
     /// Стрелка страниц (экран и MIDI PAGE ◀ ▶ ▲ ▼): открытая страница; ▲ ▼ с SHIFT — на ноту гаммы.
     func pageArrow(_ arrow: PageAction) {
+        if (arrow == .up || arrow == .down) && transposeHeldSteps(arrow == .up ? 1 : -1) { return }
         var action: PageAction = arrow
         if shiftHeld && arrow == .up { action = .noteUp }
         if shiftHeld && arrow == .down { action = .noteDown }
