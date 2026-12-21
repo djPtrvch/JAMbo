@@ -279,6 +279,7 @@ extension ArrRef {
         offset = try c.read(Double.self, "offset")
         gain = try c.read(Double.self, "gain")
         bpm = try c.readOptional(Double.self, "bpm")
+        tonalProfile = c.optional("tonalProfile")
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -288,6 +289,7 @@ extension ArrRef {
         try c.write(offset, "offset")
         try c.write(gain, "gain")
         try c.writeOptional(bpm, "bpm")
+        try c.writeOptional(tonalProfile, "tonalProfile")
     }
 }
 

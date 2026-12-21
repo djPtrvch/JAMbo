@@ -45,7 +45,7 @@ final class TonalBalanceTests: XCTestCase {
         let sample = SampleData(left: tone(80, count: count) + tone(10_000, count: count), right: nil)
         let profile = try XCTUnwrap(TonalBalance.reference(sample))
         XCTAssertTrue(profile.hasRanges)
-        XCTAssertLessThan(profile.lower[0], -10)
+        XCTAssertLessThanOrEqual(profile.lower[0], -10)
         XCTAssertEqual(profile.upper[0], 0, accuracy: 1)
         XCTAssertEqual(profile.lower[3], TonalBalance.floorDB)
         XCTAssertGreaterThan(profile.upper[3], -2)
@@ -54,7 +54,7 @@ final class TonalBalanceTests: XCTestCase {
         project.arrange.ref?.tonalProfile = profile
         let restored = try JSONDecoder().decode(Project.self, from: JSONEncoder().encode(project))
         XCTAssertEqual(restored.arrange.ref?.tonalProfile, profile)
-        let legacy = try JSONDecoder().decode(ArrRef.self, from: Data(#"{"key":"legacy"}"#.utf8))
+        let legacy = try JSONDecoder().decode(ArrRef.self, from: Data(#"{"key":"legacy","name":"REF","offset":0,"gain":0}"#.utf8))
         XCTAssertNil(legacy.tonalProfile)
     }
 

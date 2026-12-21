@@ -134,6 +134,7 @@ final class ProjectFileTests: XCTestCase {
         check(ModAssign(lfo: 1, amount: 0), ["lfo", "amount", "track"])
         check(Eq(), ["on", "bands"])
         check(EqBand(type: 0, freq: 100, gain: 0, q: 1), ["on", "type", "freq", "gain", "q", "slope", "ms", "dyn", "thr", "range"])
+        check(ArrRef(key: "ref"), ["key", "name", "offset", "gain", "bpm", "tonalProfile"])
         check(Folder(), ["items", "index"])
         check(SliceMark(at: 0), ["at", "note", "role", "free"])
     }
