@@ -58,6 +58,24 @@ final class TonalBalanceTests: XCTestCase {
         XCTAssertNil(legacy.tonalProfile)
     }
 
+    func testOldReferenceKeepsBroadRangesDuringReanalysis() throws {
+        let sample = SampleData(left: tone(160), right: nil)
+        let updated = try XCTUnwrap(TonalBalance.reference(sample))
+        var project = Project()
+        project.arrange.ref = ArrRef(key: "saved-ref")
+        project.arrange.ref?.tonalProfile = TonalProfile(version: 1, lower: updated.lower, upper: updated.upper)
+        let data = try JSONEncoder().encode(project)
+        var restored = try JSONDecoder().decode(Project.self, from: data)
+        let old = try XCTUnwrap(restored.arrange.ref?.tonalProfile)
+        XCTAssertTrue(old.hasBroadRanges)
+        XCTAssertFalse(old.hasRanges)
+        XCTAssertFalse(old.isCurrent)
+        restored.arrange.ref?.tonalProfile = TonalBalance.reference(sample)
+        XCTAssertEqual(restored.arrange.ref?.key, "saved-ref")
+        XCTAssertTrue(restored.arrange.ref?.tonalProfile?.hasRanges == true)
+        XCTAssertEqual(restored.arrange.ref?.tonalProfile, updated)
+    }
+
     func testABTapRejectsThroughMasterAndTransition() {
         let scope = MasterScope()
         scope.mask.store(MasterScope.gonioBit)

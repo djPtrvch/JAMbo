@@ -36,7 +36,8 @@ struct TonalBalanceView: View {
     var body: some View {
         let mix = model.tonalBalance.mix
         let ref = model.project.arrange.ref?.tonalProfile
-        let profile = ref?.hasRanges == true ? ref : nil
+        let hasRanges = fine ? ref?.hasRanges : ref?.hasBroadRanges
+        let profile = hasRanges == true ? ref : nil
         ZStack {
             Canvas { ctx, size in drawGrid(ctx, size) }
             if let profile {

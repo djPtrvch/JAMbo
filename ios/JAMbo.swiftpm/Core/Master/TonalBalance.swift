@@ -7,9 +7,10 @@ public struct TonalProfile: Codable, Equatable, Sendable {
     public let upper: [Float]
 
     public var isCurrent: Bool { version == TonalBalance.profileVersion }
-    public var hasRanges: Bool {
-        isCurrent && lower.count == TonalBalance.pointCount && upper.count == TonalBalance.pointCount
+    public var hasBroadRanges: Bool {
+        (version == 1 || isCurrent) && lower.count == TonalBalance.pointCount && upper.count == TonalBalance.pointCount
     }
+    public var hasRanges: Bool { isCurrent && hasBroadRanges }
 }
 
 /// Один стереоспектр для BROAD и FINE. Каналы складываются по мощности, поэтому противофаза не теряется.
@@ -19,8 +20,16 @@ public final class TonalBalance {
     public static let floorDB: Float = -60
     public static let broadEdges: [Double] = [20, 250, 2_000, 8_000, 20_000]
     public static let fineCount = 121
-    public static let pointCount = broadEdges.count - 1 + fineCount
-    static let profileVersion = 1
+    static let broadCount = broadEdges.count - 1
+    public static let pointCount = broadCount + fineCount
+    static let profileVersion = 2
+
+    // Гауссово ядро по логарифмической частоте. При шаге ≈ 1/12 октавы σ = 1,5 точки.
+    private static let fineRadius = 4
+    private static let fineWeights: [Float] = (-fineRadius...fineRadius).map {
+        let distance = Double($0) / 1.5
+        return Float(exp(-0.5 * distance * distance))
+    }
 
     public static func frequency(at fraction: Double) -> Double { 20 * pow(1_000, fraction) }
     public static func position(at frequency: Double) -> Double { log10(frequency / 20) / 3 }
@@ -104,7 +113,7 @@ public final class TonalBalance {
         guard total.isFinite, total > quiet else {
             silence += elapsed
             if silence >= 6 { hasAverage = false }
-            return hasAverage ? average.map(Self.decibels) : nil
+            return hasAverage ? displayedBalance() : nil
         }
         silence = 0
         // EMA в долях мощности, τ = 2 с (95 % нового значения за 6 с).
@@ -115,18 +124,40 @@ public final class TonalBalance {
             average[i] += weight * (part - average[i])
         }
         hasAverage = true
-        return average.map(Self.decibels)
+        return displayedBalance()
+    }
+
+    /// BROAD — исходные доли мощности. FINE сглаживается до перевода в дБ и расчёта процентилей.
+    private func displayedBalance() -> [Float] {
+        var displayed = average.prefix(Self.broadCount).map(Self.decibels)
+        displayed.reserveCapacity(Self.pointCount)
+        let radius = Self.fineRadius
+        let weights = Self.fineWeights
+        for i in Self.broadCount..<Self.pointCount {
+            let first = max(Self.broadCount, i - radius)
+            let last = min(Self.pointCount - 1, i + radius)
+            var sum: Float = 0
+            var weight: Float = 0
+            for j in first...last {
+                let w = weights[j - i + radius]
+                sum += average[j] * w
+                weight += w
+            }
+            displayed.append(Self.decibels(sum / weight))
+        }
+        return displayed
     }
 
     private static func decibels(_ power: Float) -> Float {
         power > 0 ? max(floorDB, 10 * log10(power)) : floorDB
     }
 
-    /// 10-й и 90-й процентили сглаженного баланса по времени, гистограмма с шагом 1 дБ.
+    /// 10-й и 90-й процентили сглаженного баланса по времени. Шаг BROAD — 1 дБ, FINE — 0,25 дБ.
     /// Размер рабочей памяти не зависит от длительности файла.
     public static func reference(_ sample: SampleData) -> TonalProfile? {
         let analyzer = TonalBalance()
-        let buckets = Int(-floorDB) + 1
+        let fineResolution = 4
+        let buckets = Int(-floorDB) * fineResolution + 1
         var histogram = [Int](repeating: 0, count: pointCount * buckets)
         let hop = Int(AudioCore.sampleRate * interval)
         let last = max(0, sample.frames - size)
@@ -139,7 +170,11 @@ public final class TonalBalance {
                analyzer.silence == 0 {
                 measured += 1
                 for (i, value) in db.enumerated() {
-                    let bin = min(buckets - 1, Int((value - floorDB).rounded()))
+                    let dbAboveFloor = value - floorDB
+                    let quantized = i < broadCount
+                        ? Int(dbAboveFloor.rounded()) * fineResolution
+                        : Int((dbAboveFloor * Float(fineResolution)).rounded())
+                    let bin = min(buckets - 1, quantized)
                     histogram[i * buckets + bin] += 1
                 }
             }
@@ -152,7 +187,7 @@ public final class TonalBalance {
             var count = 0
             for bin in 0..<buckets {
                 count += histogram[point * buckets + bin]
-                if count >= rank { return floorDB + Float(bin) }
+                if count >= rank { return floorDB + Float(bin) / Float(fineResolution) }
             }
             return 0
         }
