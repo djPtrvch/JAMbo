@@ -65,8 +65,7 @@ final class DiodeLadder {
         // Частота аналогового прототипа следует преобразованию Тастина.
         let cutoffScale = sr / (Double.pi * 1.681792830507429)
         let drive = 0.7
-        // Усиление после цепей связи, вне замкнутой петли.
-        let gain = 1.06 * 1.2 / drive
+        let outputGain = 1.06 * 1.2 / drive
         var w = Double(mix)
         let dw = Double(mixStep)
         var i = 0
@@ -126,7 +125,13 @@ final class DiodeLadder {
             cap4 += step4 * (out3 - cap4)
             inputCaps += capStep * (dry - inputCaps)
             feedbackCaps += capStep * (out4 - feedbackCaps)
-            var wet = gain * out3
+            // Компенсация использует уже сглаженные Cutoff и Resonance. При
+            // закрытом фильтре подъём мал, при большом Resonance выход на плато плавный.
+            let cutoff = cutoffScale * g
+            let cutoffWeight = cutoff / (cutoff + 300)
+            let resonanceWeight = resonance * (1.8 - 0.8 * resonance)
+            let makeup = 1 + 1.35 * cutoffWeight * resonanceWeight
+            var wet = (outputGain * makeup) * out3
             // Мягкое колено только для пиков выше 0,85 FS при глубокой модуляции.
             // Вне петли, с единичным наклоном в точке входа и потолком 0,99 FS.
             let excess = abs(wet) - 0.85

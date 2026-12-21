@@ -79,13 +79,15 @@ final class DiodeLevelTests: XCTestCase {
 
     func testSmallSignalMatchesStinchcombeTransfer() {
         // Независимый расчёт полной H(s) из diode2, s = j·2fs·tan(πf/fs).
-        // Учтены предел устойчивости петли и усиление JAMbo (+1,58 дБ).
-        let cases: [(cutoff: Double, resonance: Double, tone: Double, db: Double)] = [
-            (20, 1, 7, -32.7785), (125, 0, 30, -16.1062), (125, 1, 30, -25.6478),
-            (975.15, 0, 7, -20.7452), (975.15, 1, 7, -13.4598),
-            (975.15, 0, 110, -3.5032), (975.15, 0.9, 110, -22.4441),
-            (975.15, 1, 1050, 2.2051), (2500, 1, 2600, 5.5043),
-            (20000, 1, 17000, -20.0736), (20000, 0, 17000, -14.0535)
+        // Эталон RC2 включает предел устойчивости петли и базовый выходной gain.
+        // Отдельно задан ожидаемый подъём, в том числе на 110 и 1050 Гц при том же Cutoff.
+        let cases: [(cutoff: Double, resonance: Double, tone: Double, rc2DB: Double, makeupDB: Double)] = [
+            (20, 1, 7, -32.7785, 0.6012), (125, 0, 30, -16.1062, 0), (125, 1, 30, -25.6478, 2.6085),
+            (975.15, 0, 7, -20.7452, 0), (975.15, 1, 7, -13.4598, 5.9718),
+            (975.15, 0, 110, -3.5032, 0), (975.15, 0.9, 110, -22.4441, 5.6780),
+            (975.15, 1, 110, -24.0883, 5.9718), (975.15, 1, 1050, 2.2051, 5.9718),
+            (2500, 1, 2600, 5.5043, 6.7800), (20000, 1, 17000, -20.0736, 7.3903),
+            (20000, 0, 17000, -14.0535, 0)
         ]
         let length = Int(sr)
         let amplitude = 1e-6
@@ -105,7 +107,7 @@ final class DiodeLevelTests: XCTestCase {
                 imaginary -= Double(sample) * sin(phase)
             }
             let measured = 20 * log10(2 * hypot(real, imaginary) / (sr * amplitude))
-            XCTAssertEqual(measured, item.db, accuracy: 0.025, "\(item)")
+            XCTAssertEqual(measured, item.rc2DB + item.makeupDB, accuracy: 0.025, "\(item)")
         }
     }
 
