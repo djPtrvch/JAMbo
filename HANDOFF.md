@@ -5,11 +5,16 @@
 | Сведения | Ревизия или версия |
 |---|---|
 | Рабочая ветка | [integration/jambo-stable](https://github.com/djPtrvch/JAMbo/tree/integration/jambo-stable) |
-| Актуальная ревизия приложения (0.9) | [`f951d1d7bd1f7e8e56d49998ffaa1cea6290b6ac`](https://github.com/djPtrvch/JAMbo/commit/f951d1d7bd1f7e8e56d49998ffaa1cea6290b6ac) |
-| Последняя подтверждённая на iPad ревизия (0.9) | [`f951d1d7bd1f7e8e56d49998ffaa1cea6290b6ac`](https://github.com/djPtrvch/JAMbo/commit/f951d1d7bd1f7e8e56d49998ffaa1cea6290b6ac). Пользователь подтвердил работу 0.9 и оставил Tonal Balance без изменений для дальнейшей оценки в обычных сессиях. |
-| Последняя подтверждённая на iPad ревизия DIO и жестов SHIFT (0.10 RC3) | [`6cef99b4d8eeb3e23d6a61f319efb9bd7a70b2d4`](https://github.com/djPtrvch/JAMbo/commit/6cef99b4d8eeb3e23d6a61f319efb9bd7a70b2d4) в [`codex/dio-output-compensation`](https://github.com/djPtrvch/JAMbo/tree/codex/dio-output-compensation). Пользователь подтвердил работу кандидата. Дальнейшая настройка DIO отложена. |
+| Актуальная ревизия приложения (0.10 RC3) | [`6cef99b4d8eeb3e23d6a61f319efb9bd7a70b2d4`](https://github.com/djPtrvch/JAMbo/commit/6cef99b4d8eeb3e23d6a61f319efb9bd7a70b2d4) |
+| HEAD общей рабочей ветки | [`89b9c0198bab23bc23fbf7b9c0079389688e1a3e`](https://github.com/djPtrvch/JAMbo/commit/89b9c0198bab23bc23fbf7b9c0079389688e1a3e) — код 0.10 RC3 без изменений, плюс документация. Начинать новые задачи от HEAD `integration/jambo-stable` после сверки. |
+| Предыдущая подтверждённая на iPad ревизия Tonal Balance (0.9) | [`f951d1d7bd1f7e8e56d49998ffaa1cea6290b6ac`](https://github.com/djPtrvch/JAMbo/commit/f951d1d7bd1f7e8e56d49998ffaa1cea6290b6ac). Пользователь подтвердил работу 0.9 и оставил Tonal Balance без изменений для дальнейшей оценки в обычных сессиях. |
+| Последняя подтверждённая на iPad ревизия приложения (0.10 RC3) | [`6cef99b4d8eeb3e23d6a61f319efb9bd7a70b2d4`](https://github.com/djPtrvch/JAMbo/commit/6cef99b4d8eeb3e23d6a61f319efb9bd7a70b2d4) в [`codex/dio-output-compensation`](https://github.com/djPtrvch/JAMbo/tree/codex/dio-output-compensation). Пользователь подтвердил работу кандидата, затем 22.12.2026 утвердил его как общую рабочую базу. Дальнейшая настройка DIO отложена. |
 | Совместимая прошивка JAMboPAD для 0.4 | Factory 005 **0.9.13**, [ревизия прошивки `046aeca`](https://github.com/djPtrvch/SMC-Pad-Controller/commit/046aeca59d9051692794532d2ea793dbff977d12), [программатор](https://djptrvch.github.io/SMC-Pad-Controller/sincoota-005-buttons/) |
 | Стабильная ветка | [swift](https://github.com/djPtrvch/JAMbo/tree/swift) |
+
+- 22.12.2026 общая рабочая ветка продвинута fast-forward от 0.9 до HEAD 0.10 RC3 с документацией. Проверка истории показала 5 коммитов впереди, 0 позади; Tonal Balance из 0.9 сохранён. Новая сборка не выполнялась.
+
+### Историческая интеграция MIDI и DIO (до 0.9)
 
 - Объединены MIDI-ревизия `2d0552cfd` и HEAD калибровки DIO `98af8bd7` с изменением DSP `43c842dd`. Сверка 570 отслеживаемых файлов под `ios/` подтвердила совпадение с объединением изменений обеих веток. Предыдущий HEAD рабочей ветки `5b04f7d4` входит в историю объединённой ревизии.
 - На Linux со Swift 6.0.3 прошли все 723 Core-теста, включая MIDI, контроллеры и уровни DIO.
@@ -21,7 +26,7 @@
 - У DIO сохранена модель RC2, а плавная компенсация Cutoff и Resonance применяется после фильтра. В рабочем диапазоне 450–8000 Гц при Resonance 50–100% медианный подъём к RC2 составил 4,94 дБ RMS. В A/B с одинаковым входом подъём составил 3,48 дБ RMS. Максимальный пик при глубокой модуляции составил −0,45 dBFS. Согласованный вариант DIO остаётся на уровне RC3. [Спецификация фильтра](https://github.com/djPtrvch/JAMbo/blob/89b9c0198bab23bc23fbf7b9c0079389688e1a3e/docs/ai/synth-engines.md)
 - Короткий SHIFT + тап переключает поддерживаемый параметр при отпускании. SAVE выполняется после неподвижного удержания от секунды и отпускания ручки с зажатым SHIFT. Движение отменяет обе команды. В MIDI TOUCH поворот нажатого энкодера также отменяет обе команды. [Жесты на экране](https://github.com/djPtrvch/JAMbo/blob/89b9c0198bab23bc23fbf7b9c0079389688e1a3e/docs/ai/ui-layout.md#основная-сетка-ручек-44) · [MIDI TOUCH](https://github.com/djPtrvch/JAMbo/blob/89b9c0198bab23bc23fbf7b9c0079389688e1a3e/docs/ai/settings-midi-sync.md)
 - Прошёл 741 Core-тест со Swift 6.0.3 на Linux. Xcode 26.6 собрал Debug для iOS ARM64 и проверил ресурсы. Пользователь подтвердил, что кандидат работает на iPad. Отдельных результатов по MIDI TOUCH и замера CPU на iPad в подтверждении нет. [GitHub Actions](https://github.com/djPtrvch/JAMbo/actions/runs/50838846799)
-- RC3 выдан как кандидат. Общая рабочая база остаётся на версии 0.9.
+- RC3 первоначально выдан как кандидат, 22.12.2026 утверждён пользователем как общая рабочая база. Код приложения соответствует указанному SHA, HEAD дополнительно включает документы. Новая правка Shift + SAVE (сохранение во время удержания с однократной индикацией, исключение пересечения с коротким тапом и поворотом) не реализована: отложена до восстановления лимита Codex.
 
 ## Duck — проверка на iPad
 
@@ -95,6 +100,7 @@
 | `0.7` | `codex/granular-pool-on-tonal-balance` | `dec59949816a98b57f531d3755d3fb7915d941df` | 731 Core-тест на Linux, разбор UI в Swift 5, стенд пула из 1024 источников. Debug-сборка iOS ARM64 и проверка ресурсов прошли. Проверка объединённой сборки на iPad открыта. |
 | `0.8` | `codex/jambo-unified` | `1ec6ae14215f87a57cdf5f147c41a07510bc4735` | 735 Core-тестов на Linux, стенд MIX/MASTER и миграции REF, сравнение графиков FINE и точное совпадение BROAD. Debug-сборка iOS ARM64 и проверка ресурсов прошли. Проверка на iPad открыта. |
 | `0.9` | `codex/jambo-unified` | `f951d1d7bd1f7e8e56d49998ffaa1cea6290b6ac` | 736 Core-тестов на Linux, пересчёт REF и рендеры панелей BROAD/FINE в MIX и MASTER. Debug-сборка iOS ARM64 и проверка ресурсов прошли. Пользователь подтвердил работу на iPad; дальнейшая оценка Tonal Balance в обычных сессиях. |
+| `0.10` | `codex/dio-output-compensation` | `6cef99b4d8eeb3e23d6a61f319efb9bd7a70b2d4` | Историческая выдача 0.10 RC3. 741 Core-тест, Debug iOS ARM64; пользователь подтвердил работу на iPad и утвердил её как общую рабочую базу 22.12.2026. |
 
 ## Параллельные ветки
 
