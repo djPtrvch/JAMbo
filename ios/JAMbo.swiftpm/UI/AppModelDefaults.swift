@@ -63,7 +63,7 @@ extension AppModel {
         UserDefaults.standard.set(knobDefaults.encode(), forKey: AppModel.knobDefaultsKey)
     }
 
-    /// SHIFT + неподвижное удержание: после отпускания значение становится своим по умолчанию.
+    /// SHIFT + неподвижное удержание: через секунду значение становится своим по умолчанию.
     func saveKnobDefault(_ slot: Int) {
         guard let scope = defaultScope(slot), let p = param(slot, shiftAlternate: false), !p.id.isEmpty else { return }
         let v: Double = baseValue(p)
@@ -151,15 +151,31 @@ struct KnobShiftTarget: Equatable {
 struct KnobShiftPress {
     var gesture: KnobShiftGesture
     let target: KnobShiftTarget
+    var holdTask: LaterTask? = nil
 
     init(model: AppModel, slot: Int, time: Double) {
         gesture = KnobShiftGesture(beganAt: time)
         target = KnobShiftTarget(model: model, slot: slot)
     }
+
+    mutating func cancel() {
+        holdTask?.cancel()
+        gesture.cancel()
+    }
 }
 
 extension AppModel {
+    func holdKnobShiftPress(_ slot: Int, _ press: inout KnobShiftPress) -> Bool {
+        guard knobShift, press.target == KnobShiftTarget(model: self, slot: slot) else { return false }
+        let canSave = !isTrigConditionKnob(slot)
+        let now = max(ProcessInfo.processInfo.systemUptime, press.gesture.beganAt + 1)
+        guard press.gesture.hold(at: now, canSaveDefault: canSave) == .saveDefault else { return false }
+        saveKnobDefault(slot)
+        return true
+    }
+
     func finishKnobShiftPress(_ slot: Int, _ press: KnobShiftPress, previous: KnobTap?) -> KnobTap? {
+        press.holdTask?.cancel()
         guard knobShift, press.target == KnobShiftTarget(model: self, slot: slot) else { return nil }
 
         let tapOnly = isTrigConditionKnob(slot)
