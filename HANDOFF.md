@@ -138,6 +138,7 @@
 | `0.13` | `codex/jambo-011-012` | `6d53065f759197eee2f1cbf86562a9d0110e807f` | 747 Core-тестов на Linux (Swift 6.0.3), разбор Swift 5, точный diff обеих правок, Debug iOS ARM64 (Xcode 26.6) и проверка ресурсов прошли. Пользователь принял сборку. Устройство и объём проверки не уточнены. [GitHub Actions](https://github.com/djPtrvch/JAMbo/actions/runs/51921650905) |
 | `0.14` | `codex/ui-controllers-routing-sync` | `c9f819aa86677fe1ca3cffdf2c8afe79b357ee4e` | 750 Core-тестов, разбор Swift 5, iOS ARM64 и ресурсная проверка прошли. Стенды: 72 сценария смены фильтров SUB без обнаруженных скачков и сохранение выделения при создании паттерна. Проверка на iPad открыта. https://github.com/djPtrvch/JAMbo/actions/runs/51948258453 |
 | `0.15` | `codex/sampler-live-fades` | `c917679869d2e862234886d16a2195bfd90aec2d` | 751 Core-тест, разбор Swift 5, iOS ARM64 и сверка ресурсов прошли. Стенд фейдов на четырёх ширинах, двунаправленное воспроизведение и предпрослушка Warp прошли. Проверка на iPad открыта. https://github.com/djPtrvch/JAMbo/actions/runs/51952466477 |
+| `0.16` | `codex/sampler-live-fades` | `55415399c4d8fdfc67b7add364c000d8f1d27430` | 23 теста сэмплера, стенд геометрии и амплитуды, разбор Swift 5, iOS ARM64 и ресурсы проверены. Проверка на физическом iPad открыта. [GitHub Actions](https://github.com/djPtrvch/JAMbo/actions/runs/51985501091) |
 
 ## Параллельные ветки
 
