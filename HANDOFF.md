@@ -4,16 +4,17 @@
 
 | Сведения | Ревизия или версия |
 |---|---|
-| Последняя зарегистрированная выдача | **0.12**, [`34f0e8fb6403976d392edf0065cdad5e4dda8a13`](https://github.com/djPtrvch/JAMbo/commit/34f0e8fb6403976d392edf0065cdad5e4dda8a13), отдельная ветка DIO; не объединённая рабочая база. |
+| Последняя зарегистрированная выдача | **0.13**, [`6d53065f759197eee2f1cbf86562a9d0110e807f`](https://github.com/djPtrvch/JAMbo/commit/6d53065f759197eee2f1cbf86562a9d0110e807f), ветка [`codex/jambo-011-012`](https://github.com/djPtrvch/JAMbo/tree/codex/jambo-011-012). |
 | Рабочая ветка | [integration/jambo-stable](https://github.com/djPtrvch/JAMbo/tree/integration/jambo-stable) |
-| Ревизия общей рабочей базы (0.10 RC3) | [`6cef99b4d8eeb3e23d6a61f319efb9bd7a70b2d4`](https://github.com/djPtrvch/JAMbo/commit/6cef99b4d8eeb3e23d6a61f319efb9bd7a70b2d4) |
-| HEAD общей рабочей ветки | [`89b9c0198bab23bc23fbf7b9c0079389688e1a3e`](https://github.com/djPtrvch/JAMbo/commit/89b9c0198bab23bc23fbf7b9c0079389688e1a3e) — код 0.10 RC3 без изменений, плюс документация. Начинать новые задачи от HEAD `integration/jambo-stable` после сверки. |
+| Ревизия общей рабочей базы (0.13) | [`6d53065f759197eee2f1cbf86562a9d0110e807f`](https://github.com/djPtrvch/JAMbo/commit/6d53065f759197eee2f1cbf86562a9d0110e807f) — принятая пользователем сборка с Shift + SAVE и калибровкой DIO. |
+| HEAD общей рабочей ветки | [`6d53065f759197eee2f1cbf86562a9d0110e807f`](https://github.com/djPtrvch/JAMbo/commit/6d53065f759197eee2f1cbf86562a9d0110e807f) — исходники 0.13 и профильная документация. Новые задачи начинать с проверенного HEAD `integration/jambo-stable`. |
+| Неинтегрированные изменения 0.11 и 0.12 | Обе правки вошли в общую базу 0.13. |
 | Предыдущая подтверждённая на iPad ревизия Tonal Balance (0.9) | [`f951d1d7bd1f7e8e56d49998ffaa1cea6290b6ac`](https://github.com/djPtrvch/JAMbo/commit/f951d1d7bd1f7e8e56d49998ffaa1cea6290b6ac). Пользователь подтвердил работу 0.9 и оставил Tonal Balance без изменений для дальнейшей оценки в обычных сессиях. |
 | Последняя подтверждённая на iPad ревизия приложения (0.10 RC3) | [`6cef99b4d8eeb3e23d6a61f319efb9bd7a70b2d4`](https://github.com/djPtrvch/JAMbo/commit/6cef99b4d8eeb3e23d6a61f319efb9bd7a70b2d4) в [`codex/dio-output-compensation`](https://github.com/djPtrvch/JAMbo/tree/codex/dio-output-compensation). Пользователь подтвердил работу кандидата, затем 22.12.2026 утвердил его как общую рабочую базу. Дальнейшая калибровка описана в разделе 0.12 ниже. |
 | Совместимая прошивка JAMboPAD для 0.4 | Factory 005 **0.9.13**, [ревизия прошивки `046aeca`](https://github.com/djPtrvch/SMC-Pad-Controller/commit/046aeca59d9051692794532d2ea793dbff977d12), [программатор](https://djptrvch.github.io/SMC-Pad-Controller/sincoota-005-buttons/) |
 | Стабильная ветка | [swift](https://github.com/djPtrvch/JAMbo/tree/swift) |
 
-**26.12.2026 — требуется сверка и интеграция перед новыми задачами.** Выдачи 0.11 (SHIFT + SAVE, `f3652345d7feb9860d6129d0fdfd4b3ff0e39459`) и 0.12 (DIO, `34f0e8fb6403976d392edf0065cdad5e4dda8a13`) созданы независимо от HEAD `89b9c019`. В 0.12 нет правки 0.11. Пользователь принял текущую калибровку DIO, но код ещё не перенесён в общую базу. Проверка 0.11 на iPad и её принятие не зафиксированы. Следующий шаг: единая кандидатная ревизия с обеими правками поверх общей базы, целевые проверки и регистрация одного ZIP; после принятия результата обновить общую ветку и HANDOFF по AGENTS.md. Не начинать несвязанные правки до разрешения расхождения. Не объявлять 0.12 объединённой и не обновлять отметку подтверждения на iPad без фактической проверки.
+**JAMbo 0.13 — общая рабочая база.** Пользователь сообщил «всё работает, продолжаем» и принял объединённую сборку [`6d53065f759197eee2f1cbf86562a9d0110e807f`](https://github.com/djPtrvch/JAMbo/commit/6d53065f759197eee2f1cbf86562a9d0110e807f). Устройство и объём проверки пользователь не уточнил. В историю вошли 0.11 (`f3652345`) и 0.12 (`34f0e8fb`). Прошли 747 Core-тестов на Swift 6.0.3/Linux, целевые повторные тесты Shift + SAVE и DIO, разбор Swift 5, Debug-сборка iOS ARM64 и проверка ресурсов. [GitHub Actions](https://github.com/djPtrvch/JAMbo/actions/runs/51921650905)
 
 - 22.12.2026 общая рабочая ветка продвинута fast-forward от 0.9 до HEAD 0.10 RC3 с документацией. Проверка истории показала 5 коммитов впереди, 0 позади; Tonal Balance из 0.9 сохранён. Новая сборка не выполнялась.
 
@@ -26,7 +27,7 @@
 
 ## DIO и жесты SHIFT — 0.10 RC3 подтверждён на iPad
 
-- У DIO сохранена модель RC2, а плавная компенсация Cutoff и Resonance применяется после фильтра. В рабочем диапазоне 450–8000 Гц при Resonance 50–100% медианный подъём к RC2 составил 4,94 дБ RMS. В A/B с одинаковым входом подъём составил 3,48 дБ RMS. Максимальный пик при глубокой модуляции составил −0,45 dBFS. RC3 остаётся текущей общей базой; принятая калибровка 0.12 описана ниже и ещё не интегрирована. [Спецификация фильтра](https://github.com/djPtrvch/JAMbo/blob/89b9c0198bab23bc23fbf7b9c0079389688e1a3e/docs/ai/synth-engines.md)
+- У DIO сохранена модель RC2, а плавная компенсация Cutoff и Resonance применяется после фильтра. В рабочем диапазоне 450–8000 Гц при Resonance 50–100% медианный подъём к RC2 составил 4,94 дБ RMS. В A/B с одинаковым входом подъём составил 3,48 дБ RMS. Максимальный пик при глубокой модуляции составил −0,45 dBFS. RC3 был общей базой до выпуска 0.13. Калибровка 0.12 вошла в 0.13. [Спецификация фильтра](https://github.com/djPtrvch/JAMbo/blob/89b9c0198bab23bc23fbf7b9c0079389688e1a3e/docs/ai/synth-engines.md)
 - Короткий SHIFT + тап переключает поддерживаемый параметр при отпускании. SAVE выполняется после неподвижного удержания от секунды и отпускания ручки с зажатым SHIFT. Движение отменяет обе команды. В MIDI TOUCH поворот нажатого энкодера также отменяет обе команды. [Жесты на экране](https://github.com/djPtrvch/JAMbo/blob/89b9c0198bab23bc23fbf7b9c0079389688e1a3e/docs/ai/ui-layout.md#основная-сетка-ручек-44) · [MIDI TOUCH](https://github.com/djPtrvch/JAMbo/blob/89b9c0198bab23bc23fbf7b9c0079389688e1a3e/docs/ai/settings-midi-sync.md)
 - Прошёл 741 Core-тест со Swift 6.0.3 на Linux. Xcode 26.6 собрал Debug для iOS ARM64 и проверил ресурсы. Пользователь подтвердил, что кандидат работает на iPad. Отдельных результатов по MIDI TOUCH и замера CPU на iPad в подтверждении нет. [GitHub Actions](https://github.com/djPtrvch/JAMbo/actions/runs/50838846799)
 - RC3 первоначально выдан как кандидат, 22.12.2026 утверждён пользователем как общая рабочая база. Код приложения соответствует указанному SHA, HEAD дополнительно включает документы.
@@ -36,14 +37,14 @@
 - Ветка [codex/dio-loudness-calibration](https://github.com/djPtrvch/JAMbo/tree/codex/dio-loudness-calibration), ревизия [`34f0e8fb6403976d392edf0065cdad5e4dda8a13`](https://github.com/djPtrvch/JAMbo/commit/34f0e8fb6403976d392edf0065cdad5e4dda8a13). База — `integration/jambo-stable` на `89b9c019` (0.10 RC3).
 - Пользователь решил оставить калибровку 0.12 в текущем виде и отложить дальнейшую настройку. Архив 0.12 выдан. [Спецификация выходной компенсации](https://github.com/djPtrvch/JAMbo/blob/9a5b00f9ca060ea18e9ee47e05b7e027c6a77b96/docs/ai/synth-engines.md)
 - Статика, 1760 условий при 48 кГц — пик −1,53 dBFS до колена, 0 срабатываний. В усиленном sweep Cutoff/Resonance срабатывания сократились с 1900 до 278 отсчётов из 1 128 600, пик после колена −0,72 dBFS. В A/B/C разница с LP составила 3,0 LU на пиле и 4,3 LU на басовом паттерне. С LAD в паттерне — 0,9 LU.
-- На Linux со Swift 6.0.3 прошли 744 Core-теста. Медианное время CPU на блоках 24 и 128 отсчётов сопоставимо с RC3. Проверки сборки iOS, прослушивания и CPU на iPad открыты. Кандидат ожидает проверки перед интеграцией.
+- На Linux со Swift 6.0.3 прошли 744 Core-теста. Медианное время CPU на блоках 24 и 128 отсчётов сопоставимо с RC3. Сборка iOS прошла в составе 0.13. Отдельные результаты прослушивания и замеров CPU на iPad не зафиксированы.
 
-## Shift + SAVE во время удержания — проверка на iPad
+## Shift + SAVE во время удержания — 0.11
 
 - Ветка [codex/shift-save-hold](https://github.com/djPtrvch/JAMbo/tree/codex/shift-save-hold), ревизия приложения [`f3652345d7feb9860d6129d0fdfd4b3ff0e39459`](https://github.com/djPtrvch/JAMbo/commit/f3652345d7feb9860d6129d0fdfd4b3ff0e39459). База — HEAD `integration/jambo-stable` (`89b9c0198bab23bc23fbf7b9c0079389688e1a3e`).
 - Неподвижное удержание ручки с `SHIFT` от 1 с сохраняет значение по умолчанию один раз во время удержания (`KnobShiftGesture.hold`, `Later.run(1.0)` в `KnobGrid` и `AppModelMidi.midiTouch`). Последующее отпускание или поворот не вызывают повторного сохранения и не запускают `SHIFT + тап`. Сдвиг пальца (от 4 pt) или поворот энкодера до истечения 1 с отменяют таймер и блокируют сохранение и `SHIFT + тап`. Короткое отпускание до 1 с без движения по-прежнему выполняет `SHIFT + тап`.
 - Проверки: `git diff --check` и разбор изменённых файлов. Локальная сборка и `swift test` недоступны (Swift не установлен в среде VM); сборка iOS ARM64 и проверка на физическом iPad открыты.
-- Предложена правка формулировок в `docs/ai/sequencer.md` и `docs/ai/settings-midi-sync.md` (ожидает подтверждения пользователя).
+- Правка и её профильная документация вошли в общую базу 0.13.
 
 ## Duck — проверка на iPad
 
@@ -120,7 +121,7 @@
 | `0.10` | `codex/dio-output-compensation` | `6cef99b4d8eeb3e23d6a61f319efb9bd7a70b2d4` | Историческая выдача 0.10 RC3. 741 Core-тест, Debug iOS ARM64; пользователь подтвердил работу на iPad и утвердил её как общую рабочую базу 22.12.2026. |
 | `0.11` | `codex/shift-save-hold` | `f3652345d7feb9860d6129d0fdfd4b3ff0e39459` | git diff --check и разбор изменённых файлов; Core-тесты, сборка iOS ARM64 и проверка на iPad открыты. |
 | `0.12` | `codex/dio-loudness-calibration` | `34f0e8fb6403976d392edf0065cdad5e4dda8a13` | 744 Core-теста на Linux, разбор Swift 5, DSP-замеры и A/B/C. Сборка iOS ARM64 и проверка на iPad открыты. |
-| `0.13` | `codex/jambo-011-012` | `6d53065f759197eee2f1cbf86562a9d0110e807f` | 747 Core-тестов на Linux (Swift 6.0.3), разбор Swift 5, точный diff обеих правок, Debug iOS ARM64 (Xcode 26.6) и проверка ресурсов прошли. Сборка ожидает принятия, проверка на физическом iPad открыта. https://github.com/djPtrvch/JAMbo/actions/runs/51921650905 |
+| `0.13` | `codex/jambo-011-012` | `6d53065f759197eee2f1cbf86562a9d0110e807f` | 747 Core-тестов на Linux (Swift 6.0.3), разбор Swift 5, точный diff обеих правок, Debug iOS ARM64 (Xcode 26.6) и проверка ресурсов прошли. Пользователь принял сборку. Устройство и объём проверки не уточнены. [GitHub Actions](https://github.com/djPtrvch/JAMbo/actions/runs/51921650905) |
 
 ## Параллельные ветки
 
