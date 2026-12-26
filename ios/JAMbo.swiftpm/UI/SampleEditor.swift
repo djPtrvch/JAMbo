@@ -147,7 +147,8 @@ struct SampleEditor: View {
         let v = view
         return Canvas { ctx, sz in
             let g = EditorGeometry(size: sz, view: v)
-            EditorDraw.lanes(ctx, g, lanes, colors)
+            let gains = EditorDraw.fadeGains(v, columns: w, fades: fades, frames: d.frames)
+            EditorDraw.lanes(ctx, g, lanes, colors, gains: gains)
             EditorDraw.trim(ctx, g, s, colors)
             EditorDraw.fadeCurve(ctx, g, fades, frames: d.frames, colors)
             EditorWarpDraw.ghosts(ctx, g, warp, colors)
@@ -223,8 +224,11 @@ struct SampleEditor: View {
         if p.y < Self.flagY + Self.flagH / 2 && flagAt(p, g) >= 0 { return nil }
         let fades = previewFades(model.editorKey, frames: d.frames)
         let points = EditorDraw.fadePoints(g, fades, frames: d.frames)
-        let hits = points.filter { abs(p.x - $0.x) <= 20 }
-        return hits.min { abs($0.x - p.x) < abs($1.x - p.x) }?.out
+        let hits = points.filter { abs(p.x - $0.center) <= 20 }
+        let overlap = hits.count == 2 && abs(hits[0].center - hits[1].center) < 8 && abs(hits[0].x - hits[1].x) >= 2
+        return hits.min {
+            abs((overlap ? $0.x : $0.center) - p.x) < abs((overlap ? $1.x : $1.center) - p.x)
+        }?.out
     }
 
     private func down(_ id: SpatialEventCollection.Event.ID, _ p: CGPoint, _ d: SampleData, _ size: CGSize) {

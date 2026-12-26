@@ -280,7 +280,8 @@ enum EditorDraw {
         return CGRect(x: x - w / 2, y: SampleEditor.flagY, width: w, height: SampleEditor.flagH)
     }
 
-    static func lanes(_ ctx: GraphicsContext, _ g: EditorGeometry, _ lanes: [[(Float, Float)]], _ c: EditorColors) {
+    static func lanes(_ ctx: GraphicsContext, _ g: EditorGeometry, _ lanes: [[(Float, Float)]], _ c: EditorColors,
+                      gains: [Float]? = nil) {
         let top: CGFloat = SampleEditor.top
         let w: CGFloat = g.size.width
         let h: CGFloat = g.size.height
@@ -294,8 +295,9 @@ enum EditorDraw {
             let n: Int = lane.count
             for (i, v) in lane.enumerated() {
                 let x: CGFloat = CGFloat(i) / CGFloat(max(1, n)) * w
-                let y0: CGFloat = mid - CGFloat(v.1) * amp
-                let y1: CGFloat = mid - CGFloat(v.0) * amp
+                let scaledAmp = amp * CGFloat(gains?[i] ?? 1)
+                let y0: CGFloat = mid - CGFloat(v.1) * scaledAmp
+                let y1: CGFloat = mid - CGFloat(v.0) * scaledAmp
                 path.addRect(CGRect(x: x, y: y0, width: 1, height: max(1, y1 - y0)))
             }
             ctx.fill(path, with: .color(c.ink))
@@ -327,41 +329,42 @@ enum EditorDraw {
         }
     }
 
-    /// Координаты треугольников в полосе слайсов; отступ сохраняет скруглённые края.
-    static func fadePoints(_ g: EditorGeometry, _ fades: SampleFades, frames: Int) -> [(x: CGFloat, out: Bool)] {
-        let last = Double(max(1, frames - 1))
-        let inX = g.x(Double(fades.fadeIn) / last)
-        let outX = g.x(1 - Double(fades.fadeOut) / last)
-        let inset: CGFloat = 11
-        var points: [(x: CGFloat, out: Bool)] = []
-        if inX >= -1 && inX <= g.size.width + 1 { points.append((inX, false)) }
-        if outX >= -1 && outX <= g.size.width + 1 { points.append((outX, true)) }
-        if points.count == 2 && abs(inX - outX) < 20 && g.size.width >= 2 * (inset + 10) {
-            let center = max(inset + 10, min(g.size.width - inset - 10, (inX + outX) / 2))
-            return [(center - 10, false), (center + 10, true)]
+    /// Рисуем ослабление поверх кэша пиков: одно значение огибающей на столбец для всех каналов.
+    static func fadeGains(_ view: EditorWindow, columns: Int, fades: SampleFades, frames: Int) -> [Float]? {
+        guard !fades.isEmpty, columns > 0 else { return nil }
+        let last = Double(max(0, frames - 1))
+        let first = view.a * last
+        let step = view.span * last / Double(columns)
+        return (0..<columns).map { fades.gain(at: first + (Double($0) + 0.5) * step, frames: frames) }
+    }
+
+    private static func fadeBoundaryX(_ g: EditorGeometry, frames: Int, length: Int, out: Bool) -> CGFloat {
+        let fraction = Double(length) / Double(max(1, frames - 1))
+        let x = g.x(out ? 1 - fraction : fraction)
+        guard x >= -1, x <= g.size.width + 1 else { return x }
+        let inset = min(3, g.size.width / 2)
+        return min(g.size.width - inset, max(inset, x))
+    }
+
+    /// Вертикальная грань стрелки стоит на границе фейда, острие обращено к полной амплитуде.
+    static func fadePoints(_ g: EditorGeometry, _ fades: SampleFades, frames: Int)
+        -> [(x: CGFloat, tip: CGFloat, center: CGFloat, out: Bool)] {
+        return [false, true].compactMap { out in
+            let x = fadeBoundaryX(g, frames: frames, length: out ? fades.fadeOut : fades.fadeIn, out: out)
+            guard x >= 0, x <= g.size.width else { return nil }
+            let tip = min(g.size.width, max(0, x + (out ? -16 : 16)))
+            return (x, tip, (x + tip) / 2, out)
         }
-        return points.map { (max(inset, min(g.size.width - inset, $0.x)), $0.out) }
     }
 
     static func fadeFlags(_ ctx: GraphicsContext, _ g: EditorGeometry, _ fades: SampleFades, frames: Int, _ c: EditorColors) {
-        let y = SampleEditor.flagY
-        let h = SampleEditor.top - 2 - y
-        let last = Double(max(1, frames - 1))
+        let y = SampleEditor.flagY + 2
+        let h = SampleEditor.top - y
         for point in fadePoints(g, fades, frames: frames) {
-            let direction: CGFloat = point.out ? -1 : 1
-            let length = point.out ? fades.fadeOut : fades.fadeIn
-            if length > 0 {
-                let fraction = Double(length) / last
-                let end = g.x(point.out ? 1 - fraction : fraction)
-                var connector = Path()
-                connector.move(to: CGPoint(x: end, y: SampleEditor.top))
-                connector.addLine(to: CGPoint(x: point.x, y: y + h))
-                ctx.stroke(connector, with: .color(c.accent.opacity(0.85)), lineWidth: 1)
-            }
             var triangle = Path()
-            triangle.move(to: CGPoint(x: point.x - 8 * direction, y: y))
-            triangle.addLine(to: CGPoint(x: point.x - 8 * direction, y: y + h))
-            triangle.addLine(to: CGPoint(x: point.x + 8 * direction, y: y + h / 2))
+            triangle.move(to: CGPoint(x: point.x, y: y))
+            triangle.addLine(to: CGPoint(x: point.x, y: SampleEditor.top))
+            triangle.addLine(to: CGPoint(x: point.tip, y: y + h / 2))
             triangle.closeSubpath()
             ctx.fill(triangle, with: .color(c.accent))
         }
@@ -369,16 +372,15 @@ enum EditorDraw {
 
     static func fadeCurve(_ ctx: GraphicsContext, _ g: EditorGeometry, _ fades: SampleFades, frames: Int, _ c: EditorColors) {
         guard !fades.isEmpty else { return }
-        let last = Double(max(1, frames - 1))
         let top = SampleEditor.top
         let bottom = g.size.height - 5
         var wave = ctx
         wave.clip(to: Path(CGRect(x: 0, y: top, width: g.size.width, height: max(0, bottom - top))))
         for out in [false, true] {
-            let length = Double(out ? fades.fadeOut : fades.fadeIn) / last
+            let length = out ? fades.fadeOut : fades.fadeIn
             guard length > 0 else { continue }
             let start = g.x(out ? 1 : 0)
-            let end = g.x(out ? 1 - length : length)
+            let end = fadeBoundaryX(g, frames: frames, length: length, out: out)
             let dx = end - start
             var curve = Path()
             curve.move(to: CGPoint(x: start, y: bottom))
