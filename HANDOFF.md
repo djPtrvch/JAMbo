@@ -116,6 +116,7 @@
 | `0.9` | `codex/jambo-unified` | `f951d1d7bd1f7e8e56d49998ffaa1cea6290b6ac` | 736 Core-тестов на Linux, пересчёт REF и рендеры панелей BROAD/FINE в MIX и MASTER. Debug-сборка iOS ARM64 и проверка ресурсов прошли. Пользователь подтвердил работу на iPad; дальнейшая оценка Tonal Balance в обычных сессиях. |
 | `0.10` | `codex/dio-output-compensation` | `6cef99b4d8eeb3e23d6a61f319efb9bd7a70b2d4` | Историческая выдача 0.10 RC3. 741 Core-тест, Debug iOS ARM64; пользователь подтвердил работу на iPad и утвердил её как общую рабочую базу 22.12.2026. |
 | `0.11` | `codex/shift-save-hold` | `f3652345d7feb9860d6129d0fdfd4b3ff0e39459` | git diff --check и разбор изменённых файлов; Core-тесты, сборка iOS ARM64 и проверка на iPad открыты. |
+| `0.12` | `codex/dio-loudness-calibration` | `34f0e8fb6403976d392edf0065cdad5e4dda8a13` | 744 Core-теста на Linux, разбор Swift 5, DSP-замеры и A/B/C. Сборка iOS ARM64 и проверка на iPad открыты. |
 
 ## Параллельные ветки
 
