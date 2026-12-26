@@ -271,7 +271,7 @@ struct MidiRuntime {
     /// MIDI-клок (S13e): SEND — планировщик; RECEIVE — входящий клок, шаг последней поправки фазы, игра на
     /// прошлом кадре (старт своей кнопкой — шаг 0 на ближайшем тике).
     var clockPlan = ClockPlan()
-    var clockSentOffset: Double = 0
+    var clockLastTickSent: Double?
     var clockPending: [ClockPlan.Event] = []
     var clockFollowOffset: Double?
     var follower = ClockFollower()

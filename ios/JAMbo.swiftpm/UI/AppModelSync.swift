@@ -14,6 +14,7 @@ extension AppModel {
         guard s.clock && s.send && midi.started else {
             if midiRun.clockPlan.last != nil { midiRun.clockPlan.reset() }
             midiRun.clockPending.removeAll()
+            midiRun.clockLastTickSent = nil
             return
         }
         let clock = HostClock()
@@ -26,26 +27,33 @@ extension AppModel {
         let r = midiRun.clockPlan.update(now: now, bpm: bpm, play: clockGrid(), startStop: s.midiStartStop,
                                          lookahead: ahead)
         let dsts: [Int32] = clockDestinations(s)
-        let oldOffset = midiRun.clockSentOffset
-        midiRun.clockPending.removeAll { $0.time + oldOffset <= now }
-        var events = r.events
-        if r.flush || oldOffset != offset {
+        if r.flush {
             midi.flush(dsts)
-            if !r.flush {
-                // Сохраняем ещё не отправленные команды транспорта при перепланировании тиков.
-                events.insert(contentsOf: midiRun.clockPending, at: 0)
-            }
             midiRun.clockPending.removeAll(keepingCapacity: true)
+            midiRun.clockLastTickSent = nil
         }
-        midiRun.clockSentOffset = offset
+        midiRun.clockPending.append(contentsOf: r.events)
+        if r.events.contains(where: { $0.kind == .stop }) {
+            midiRun.clockPending.sort { $0.time < $1.time }
+        }
+        // CoreMIDI получает только ближайшие тики. При смене OFFSET ещё не отправленная очередь
+        // сразу меняет время. При сдвиге назад догоняем сетку без пачки тиков и без сброса MIDI-нот.
+        let deadline = now + 0.02
+        let minTickSpacing = 60 / (max(1, bpm) * 24) / 4
+        var sent = 0
         var out: [(at: UInt64, word: UInt32)] = []
-        for e in events {
-            let time = e.time + offset
-            if time < now && oldOffset != offset && e.kind == .tick { continue }
-            let word: UInt32 = MidiMessage.ump(status: e.kind.status, 0, 0)
-            out.append((at: clock.ticks(seconds: max(now, time)), word: word))
-            if time > now { midiRun.clockPending.append(e) }
+        for e in midiRun.clockPending {
+            var time = max(now, e.time + offset)
+            if e.kind == .tick, let last = midiRun.clockLastTickSent {
+                time = max(time, last + minTickSpacing)
+            }
+            if time > deadline { break }
+            let word = MidiMessage.ump(status: e.kind.status, 0, 0)
+            out.append((at: clock.ticks(seconds: time), word: word))
+            if e.kind == .tick { midiRun.clockLastTickSent = time }
+            sent += 1
         }
+        midiRun.clockPending.removeFirst(sent)
         if !out.isEmpty { midi.sendTimed(out, to: dsts) }
     }
 

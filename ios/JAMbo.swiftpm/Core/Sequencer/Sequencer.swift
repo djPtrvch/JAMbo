@@ -171,7 +171,11 @@ public final class Sequencer {
     public func shiftClock(seconds: Double, earliestFrame: Double) {
         guard playing else { return }
         let next = stepFrame(tick)
-        tempo.shift(max(seconds, (earliestFrame - next) / sampleRate))
+        // Отбрасывание дробной части при триге не должно поставить шаг на кадр раньше блока.
+        let shift = next + seconds * sampleRate < earliestFrame
+            ? (earliestFrame + 0.5 - next) / sampleRate
+            : seconds
+        tempo.shift(shift)
     }
 
     /// Ведомый по MIDI-клоку: следующий шаг step должен звучать в кадре frame — фаза сдвигается на 25 % ошибки
