@@ -148,10 +148,11 @@ extension AppModel {
                 return k == eqBand ? 2 : (eq.on && band.on ? 1 : 0)
             }
         }
-        guard force || lights != midiRun.padEqLights else { return }
-        midiRun.padEqLights = lights
-        midi.sendSysEx(JamboPad.header + [JamboPad.eqPads] + (enabled ? lights : [127]),
-                       to: padOutputs(JamboPad.sideRight))
+        let version = midiLearn.pads[JamboPad.sideRight]?.version ?? 0
+        let message = JamboPad.eqPadsMessage(lights, master: channel == .master, version: version)
+        guard force || message != midiRun.padEqLights else { return }
+        midiRun.padEqLights = message
+        midi.sendSysEx(message, to: padOutputs(JamboPad.sideRight))
     }
 
     func padInputSide(_ source: Int32) -> Int? {
@@ -203,7 +204,7 @@ extension AppModel {
             case .padArp:
                 guard padInputSide(source) == JamboPad.sideLeft else { return }
                 consumePadBluetooth()
-                toggleArp()
+                togglePadArp()
             case .padEqBand(let band):
                 guard padInputSide(source) == JamboPad.sideRight else { return }
                 selectPadEqBand(band)

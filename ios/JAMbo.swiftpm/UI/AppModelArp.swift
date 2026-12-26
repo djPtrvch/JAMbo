@@ -15,7 +15,10 @@ extension AppModel {
     /// Правка настроек арпеджиатора выбранной дорожки (в проекте, без записи UNDO); сразу — в колбэк.
     func editArp(_ change: (inout TrackArp) -> Void) {
         guard channel == .track else { return }
-        let i: Int = selectedTrack
+        editArp(track: selectedTrack, change)
+    }
+
+    private func editArp(track i: Int, _ change: (inout TrackArp) -> Void) {
         mutatePlay({ p in
             if i < p.tracks.count { change(&p.tracks[i].arp) }
         }, publish: false)
@@ -46,6 +49,15 @@ extension AppModel {
     /// Тап по CHORD в режиме ARP: вкл./выкл. арпеджио.
     func toggleArp() {
         editArp { a in a.on.toggle() }
+    }
+
+    /// Сочетание JAMboPAD включает ARP и с дорожки, где кнопка ещё в режиме CHORD.
+    func togglePadArp() {
+        chordMode[selectedTrack] = false
+        editArp(track: selectedTrack) { a in
+            a.on = !a.active
+            a.mode = true
+        }
     }
 
     func setArpDir(_ d: Int) { editArp { a in a.dir = Arp.clampDir(d) } }

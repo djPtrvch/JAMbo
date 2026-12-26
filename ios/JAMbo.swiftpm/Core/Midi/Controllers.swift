@@ -96,6 +96,7 @@ public struct JamboPad: MidiController {
     public static let scaleEvent: UInt8 = 0x67
     public static let bluetoothShortcut: UInt8 = 0x15
     public static let eqPads: UInt8 = 0x16
+    public static let masterEqPadsVersion: Int = 0x00090F
     public static let bluetoothShortcutEvent: UInt8 = 0x6C
     public enum ChannelMode: UInt8, Sendable { case momentary, toggle, select }
 
@@ -108,6 +109,13 @@ public struct JamboPad: MidiController {
     /// SET_SCALE — на все выходы (по протоколу; другие устройства SysEx с ID 7D пропускают).
     public var stateToAll: Bool { return true }
     public var mappings: [MidiMapping] { return JamboPad.mappings() }
+
+    /// В EQ мастера нижние пэды выключены. Прежние прошивки принимают только восемь цветов.
+    public static func eqPadsMessage(_ colors: [UInt8], master: Bool, version: Int) -> [UInt8] {
+        let payload: [UInt8] = colors.isEmpty ? [127] : colors
+        let exclusive: [UInt8] = !colors.isEmpty && master && version >= masterEqPadsVersion ? [0] : []
+        return header + [eqPads] + payload + exclusive
+    }
 
     /// Маска гаммы: бит k — нота на k полутонов выше корня (Major — 0xAB5).
     public static func mask(scale: Int) -> Int {

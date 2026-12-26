@@ -2,6 +2,15 @@ import XCTest
 @testable import Core
 
 final class MidiTests: XCTestCase {
+    func testMasterEQPadPacketKeepsLegacyFirmwareCompatible() {
+        let prefix = JamboPad.header + [JamboPad.eqPads]
+        let colors: [UInt8] = [2, 1, 0, 0, 1, 0, 0, 0]
+        XCTAssertEqual(JamboPad.eqPadsMessage(colors, master: true, version: 0x00090E), prefix + colors)
+        XCTAssertEqual(JamboPad.eqPadsMessage(colors, master: true, version: 0x00090F), prefix + colors + [0])
+        XCTAssertEqual(JamboPad.eqPadsMessage(colors, master: false, version: 0x00090F), prefix + colors)
+        XCTAssertEqual(JamboPad.eqPadsMessage([], master: true, version: 0x00090F), prefix + [127])
+    }
+
     func testJamboPadBluetoothShortcutEvents() {
         let pad = JamboPad()
         let prefix = JamboPad.header + [JamboPad.bluetoothShortcutEvent]
