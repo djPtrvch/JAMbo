@@ -33,6 +33,16 @@ final class DiodeLadder {
         (state + voice * 2).update(repeating: Channel(), count: 2)
     }
 
+    // Относительно выходного каскада RC2. Частота — предыскажённая частота
+    // прототипа; Resonance — квадрат нормализованного положения ручки.
+    @inline(__always)
+    static func outputMakeup(cutoff: Double, resonance: Double) -> Double {
+        let c2 = cutoff * cutoff
+        let cutoffGain = 2.15 * 722_500 * c2 / ((c2 + 10_000) * (c2 + 722_500))
+        let resonanceGain = (2.95 * c2 / (c2 + 62_500)) * resonance * (2 - resonance)
+        return 0.83 + cutoffGain + resonanceGain
+    }
+
     func run(_ voice: Int, _ buf: UnsafeMutablePointer<Float>, _ count: Int, right: Bool = false,
              hz0: Double, hz1: Double, q0: Double, q1: Double, sr: Double, mix: Float, mixStep: Float) {
         let channel = state + voice * 2 + (right ? 1 : 0)
@@ -125,12 +135,9 @@ final class DiodeLadder {
             cap4 += step4 * (out3 - cap4)
             inputCaps += capStep * (dry - inputCaps)
             feedbackCaps += capStep * (out4 - feedbackCaps)
-            // Компенсация использует уже сглаженные Cutoff и Resonance. При
-            // закрытом фильтре подъём мал, при большом Resonance выход на плато плавный.
-            let cutoff = cutoffScale * g
-            let cutoffWeight = cutoff / (cutoff + 300)
-            let resonanceWeight = resonance * (1.8 - 0.8 * resonance)
-            let makeup = 1 + 1.35 * cutoffWeight * resonanceWeight
+            // Непрерывная кривая от Cutoff и Resonance, интерполируемых по
+            // отсчётам. Узел компенсации не участвует в обратной связи.
+            let makeup = Self.outputMakeup(cutoff: cutoffScale * g, resonance: resonance)
             var wet = (outputGain * makeup) * out3
             // Мягкое колено только для пиков выше 0,85 FS при глубокой модуляции.
             // Вне петли, с единичным наклоном в точке входа и потолком 0,99 FS.
