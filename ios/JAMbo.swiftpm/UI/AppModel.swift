@@ -505,7 +505,7 @@ final class AppModel {
         publishAudio()
         publishMonitor()
         syncRoom()
-        audio.core.events.push(.tempo(project.bpm))
+        publishTempo(project.bpm)
         audio.core.events.push(.metronomeGain(Float(settings.metronomeVol / 100)))
         let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
             self?.drain()
@@ -723,7 +723,7 @@ final class AppModel {
         if bpm == project.bpm { return }
         bpmHold = nil
         edit { p in p.bpm = bpm }
-        audio.core.events.push(.tempo(bpm))
+        publishTempo(bpm)
     }
 
     // MARK: — правки и UNDO
@@ -834,7 +834,7 @@ final class AppModel {
         heldSteps.removeAll()
         selectedTrack = min(selectedTrack, project.tracks.count - 1)
         viewPage = min(viewPage, seq.pages.count - 1)
-        if bpmChanged { audio.core.events.push(.tempo(project.bpm)) }
+        if bpmChanged { publishTempo(project.bpm) }
         changed()
     }
 
@@ -876,7 +876,7 @@ final class AppModel {
         // Прежние проекты: блоки аранжировки — со своей копией клипа сетки на момент открытия.
         own.ownArrPatterns()
         project = own
-        audio.core.events.push(.tempo(p.bpm))
+        publishTempo(p.bpm)
         publishAudio()
         loadSamples(p.sampleKeys)
     }

@@ -29,7 +29,8 @@ extension AppModel {
             p.start()
             midiOutPump = p
         }
-        midiOutPump?.update(routes: routes, latency: audio.outputLatency, offset: Double(settings.sync.midiOffset) / 1000)
+        midiOutPump?.update(routes: routes, latency: audio.outputLatency,
+                            offset: Double(settings.sync.midiOffset) / 1000, playing: playing)
     }
 
     /// Нота с входа source (не назначенная): как клавиша на каждой дорожке, вход которой её принимает.

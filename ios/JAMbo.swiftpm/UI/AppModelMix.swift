@@ -87,7 +87,7 @@ extension AppModel {
         mutatePlay({ p in b.globals.apply(to: &p) }, publish: false)
         mixMaster = pos >= 1 || held ? nil : b.master
         publishAudio()
-        if project.bpm != bpm0 { audio.core.events.push(.tempo(project.bpm)) }
+        if project.bpm != bpm0 { publishTempo(project.bpm) }
     }
 
     /// Каждый кадр: конец перехода — строка PREV уступает место последней строке нового проекта.
@@ -148,7 +148,7 @@ extension AppModel {
         bpmHold = nil
         if project.bpm != b {
             mutatePlay({ p in p.bpm = b }, publish: true)
-            audio.core.events.push(.tempo(b))
+            publishTempo(b)
         }
     }
 

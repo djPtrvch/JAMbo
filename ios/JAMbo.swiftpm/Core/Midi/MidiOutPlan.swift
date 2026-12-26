@@ -38,6 +38,8 @@ public struct MidiOutPlan {
     /// Note Off секвенсора, ещё не отправленные.
     public var pending: Int { return offs.count }
 
+    public var hasNotes: Bool { !offs.isEmpty || !held.isEmpty }
+
     /// Событие колбэка; time — когда слышен его кадр; route — выход дорожки (nil — у дорожки выхода нет).
     public mutating func add(_ e: MidiNoteOut, time: Double, route: MidiOutRoute?, sampleRate: Double) -> [Send] {
         var out: [Send] = []

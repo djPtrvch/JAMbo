@@ -17,6 +17,7 @@ extension AppModel {
     func setMidi(_ change: (inout MidiSettings) -> Void) {
         updateSettings { s in change(&s.midi) }
         midiRun.toggles.reset()
+        midiRun.absoluteCC = nil
         midiRun.eqPickup.removeAll()
     }
 
@@ -120,7 +121,8 @@ extension AppModel {
         let padEnabled = fromPad && ms.isOn(pad.name)
         var owners = ms.owners(port)
         if padEnabled && !owners.contains(pad.name) { owners.append(pad.name) }
-        let r = ms.resolve(src, input: source, owners: owners, midiContext)
+        let context = midiContext
+        let r = ms.resolve(src, input: source, owners: owners, context)
         if let m = r.active.first {
             midiRun.feedbackHold[src] = Date.timeIntervalSinceReferenceDate
             if case .button(let name) = m.target, !midiContinuous(m.target) {
@@ -145,6 +147,15 @@ extension AppModel {
                 }
                 applyMapping(m, isCc: isCc, value: msg.data2, press: down)
                 return
+            }
+            if isCc, m.control == .abs, midiContinuous(m.target) {
+                let now = Date.timeIntervalSinceReferenceDate
+                if let last = midiRun.absoluteCC, last.key == key, last.mapping == m,
+                   last.context == context, last.value == msg.data2,
+                   now >= last.at, now - last.at < 0.008 { return }
+                midiRun.absoluteCC = (key, m, context, msg.data2, now)
+            } else {
+                midiRun.absoluteCC = nil
             }
             applyMapping(m, isCc: isCc, value: msg.data2, press: press)
             return
@@ -231,6 +242,7 @@ extension AppModel {
         for name in down { midiButtonRelease(name, cancelled: true) }
         midiRun.down.removeAll()
         midiRun.toggles.reset()
+        midiRun.absoluteCC = nil
         midiRun.pressTap.removeAll()
         for press in midiRun.pressShift.values { press.holdTask?.cancel() }
         midiRun.pressShift.removeAll()

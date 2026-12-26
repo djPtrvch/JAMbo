@@ -87,8 +87,12 @@ extension AppModel {
         setSync { $0.clockIn = id }
         if midiRun.follower.last > 0 {
             midiRun.follower.lose()
-            audio.core.events.push(.tempo(project.bpm))
+            publishTempo(project.bpm)
         }
+    }
+
+    func publishTempo(_ bpm: Double) {
+        if audio.core.events.push(.tempo(bpm)) { midiRun.publishedTempo = bpm }
     }
 
     /// Сообщение реального времени с входа (время прихода at).
@@ -101,7 +105,10 @@ extension AppModel {
             action = midiRun.follower.tick(at: at)
             if let b = midiRun.follower.tempo {
                 // Звук — по точному темпу клока, BPM проекта — округлённый.
-                audio.core.events.push(.tempo(b))
+                // Тики по-прежнему идут в ClockFollower, а субсотые колебания не грузят очередь звука.
+                if midiRun.publishedTempo.map({ abs($0 - b) >= 0.01 }) ?? true {
+                    publishTempo(b)
+                }
                 setClockBpm(b)
             }
         } else if s.midiStartStop {
@@ -130,7 +137,7 @@ extension AppModel {
             // Звук шёл по точному темпу клока — вернуть темп проекта.
             if f.last > 0 {
                 midiRun.follower.lose()
-                audio.core.events.push(.tempo(project.bpm))
+                publishTempo(project.bpm)
             }
             return
         }
@@ -138,7 +145,7 @@ extension AppModel {
         if f.last > 0 && now - f.last > ClockFollower.timeout {
             midiRun.follower.lose()
             midiRun.clockSource = 0
-            audio.core.events.push(.tempo(project.bpm))
+            publishTempo(project.bpm)
             return
         }
         let offset: Double = Double(s.midiOffset) / 1000

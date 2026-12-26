@@ -227,6 +227,9 @@ struct MidiAssignmentInput: Hashable {
 struct MidiRuntime {
     var eqPickup: [MidiSource: (scope: EqMidiScope, target: MidiTarget, pickup: MidiPickup)] = [:]
     var toggles = MidiToggles()
+    /// Последний применённый абсолютный CC для подавления коротких пачек дублей.
+    var absoluteCC: (key: MidiButtonInput, mapping: MidiMapping, context: MidiContext, value: Int, at: Double)?
+    var publishedTempo: Double?
     var down: Set<String> = []
     var noteInputs: Set<MidiButtonInput> = []
     var heldInputs: [MidiButtonInput: String] = [:]
