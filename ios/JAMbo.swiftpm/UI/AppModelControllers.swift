@@ -209,8 +209,8 @@ extension AppModel {
                 guard padInputSide(source) == JamboPad.sideRight else { return }
                 selectPadEqBand(band)
             case .padEqualizer:
-                consumePadBluetooth()
-                toggleEqView()
+                // Старый код сочетания совпадает с физической UNDO правого блока.
+                return
             case .padChannel(let master, let mode, let down, let button):
                 if down && !midiRun.padBluetoothInputs.isEmpty {
                     consumePadBluetooth()

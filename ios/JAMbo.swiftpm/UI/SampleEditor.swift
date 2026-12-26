@@ -302,7 +302,7 @@ struct SampleEditor: View {
         let dur: Double = d.duration
         switch t.kind {
         case .fade:
-            guard t.moved || abs(p.x - t.p0.x) >= 2 else { return }
+            guard t.moved || abs(p.x - t.p0.x) >= 4 else { return }
             t.moved = true
             let direction: Double = t.trimB ? -1 : 1
             let delta = direction * Double(p.x - t.p0.x) / Double(max(1, size.width)) * t.span0
@@ -413,12 +413,24 @@ struct SampleEditor: View {
         }
         guard let t = touches.removeValue(forKey: id) else { return }
         if t.kind == .fade {
-            if !cancelled, let d = model.sample(t.fadeKey), model.editorKey == t.fadeKey {
-                var fades = previewFades(t.fadeKey, frames: d.frames)
-                if t.trimB { fades.fadeOut = t.fadeFrames } else { fades.fadeIn = t.fadeFrames }
-                model.setSampleFades(fades, key: t.fadeKey)
+            guard !cancelled, model.editorKey == t.fadeKey, let d = model.sample(t.fadeKey) else {
+                lastTap = (.distantPast, 0, -1)
+                return
             }
-            lastTap = (.distantPast, 0, -1)
+            let now = Date()
+            let flag = t.trimB ? EditorTouch.fadeOutTap : EditorTouch.fadeInTap
+            if t.moved {
+                lastTap = (.distantPast, 0, -1)
+            } else if now.timeIntervalSince(t.downAt) >= 0.35 || abs(p.y - t.p0.y) >= Self.slop {
+                lastTap = (.distantPast, 0, -1)
+                return
+            } else if !doubleTap(flag, at: p.x, now: now) {
+                return
+            }
+            var fades = previewFades(t.fadeKey, frames: d.frames)
+            let frames = t.moved ? t.fadeFrames : 0
+            if t.trimB { fades.fadeOut = frames } else { fades.fadeIn = frames }
+            model.setSampleFades(fades, key: t.fadeKey)
             return
         }
         if !touches.values.contains(where: { $0.kind != .nav }) { tip = nil }
@@ -461,12 +473,7 @@ struct SampleEditor: View {
             model.deleteWarp(flag)
             return
         }
-        let dbl: Bool = now.timeIntervalSince(lastTap.t) < 0.35 && abs(p.x - lastTap.x) < 24 && lastTap.flag == flag
-        if !dbl {
-            lastTap = (now, p.x, flag)
-            return
-        }
-        lastTap = (Date.distantPast, 0, -1)
+        guard doubleTap(flag, at: p.x, now: now) else { return }
         if model.editorWarp {
             if flag == EditorTouch.warpStart {
                 model.setWarpDownbeat(nil)
@@ -485,6 +492,12 @@ struct SampleEditor: View {
             let g = geometry(size)
             model.addSlice(at: snapToWarp(g.frac(p.x), g))
         }
+    }
+
+    private func doubleTap(_ flag: Int, at x: CGFloat, now: Date) -> Bool {
+        let matched = lastTap.flag == flag && now.timeIntervalSince(lastTap.t) < 0.35 && abs(x - lastTap.x) < 24
+        lastTap = matched ? (.distantPast, 0, -1) : (now, x, flag)
+        return matched
     }
 
     /// Маркер нарезки ближе 12 pt к метке варпинга — точно на неё.
@@ -621,6 +634,8 @@ struct EditorTouch {
     var x: CGFloat = 0
     /// Номер «метки» START (метки начала ещё нет).
     static let warpStart = -2
+    static let fadeInTap = -3
+    static let fadeOutTap = -4
 
     init(kind: Kind, trimB: Bool = false, idx: Int = -1, p0: CGPoint) {
         self.kind = kind
