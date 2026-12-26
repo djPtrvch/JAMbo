@@ -100,9 +100,7 @@ struct SampleEditor: View {
             AnyView(RecordingPlot(model: model))
         } else if let d = data {
             AnyView(ZStack(alignment: .topLeading) {
-                FrameTimeline(fps: 60, paused: model.headCount == 0) { _ in
-                    if model.editorWarp { warpCanvas(key, d, size) } else { canvas(key, d, size) }
-                }
+                if model.editorWarp { warpCanvas(key, d, size) } else { canvas(key, d, size) }
                 if let f = touches.values.first(where: { $0.kind == .fade }), !model.editorWarp {
                     Text(String(format: "%.0f ms", Double(f.fadeFrames) * 1000 / AudioCore.sampleRate))
                         .font(.system(size: 12, weight: .semibold)).monospacedDigit()
@@ -137,7 +135,6 @@ struct SampleEditor: View {
         let marks: [SliceMark] = model.editorMarks
         let warp: WarpInfo = model.editorWarpInfo
         let notes: [Int] = model.editorMarkNotes
-        let heads = model.playheads(track: model.selectedTrack, key: key)
         let held: Set<Int> = Set(touches.values.compactMap { $0.kind == .slice ? $0.idx : nil })
         let now: Double = Date.timeIntervalSinceReferenceDate
         let refused: Int = model.refusedFlag.until > now ? model.refusedFlag.idx : -1
@@ -145,17 +142,18 @@ struct SampleEditor: View {
         let s = sel
         let fades = previewFades(key, frames: d.frames)
         let v = view
+        let gains = EditorDraw.fadeGains(v, columns: w, fades: fades, frames: d.frames)
         return Canvas { ctx, sz in
             let g = EditorGeometry(size: sz, view: v)
-            let gains = EditorDraw.fadeGains(v, columns: w, fades: fades, frames: d.frames)
             EditorDraw.lanes(ctx, g, lanes, colors, gains: gains)
             EditorDraw.trim(ctx, g, s, colors)
             EditorDraw.fadeCurve(ctx, g, fades, frames: d.frames, colors)
             EditorWarpDraw.ghosts(ctx, g, warp, colors)
             EditorDraw.flags(ctx, g, marks, notes, held, refused, colors)
             EditorDraw.fadeFlags(ctx, g, fades, frames: d.frames, colors)
-            EditorDraw.heads(ctx, g, heads, colors)
-            EditorDraw.scrollbar(ctx, g, colors)
+        }
+        .overlay {
+            playbackOverlay(key, view: v, colors: colors)
         }
     }
 
@@ -163,7 +161,6 @@ struct SampleEditor: View {
         let w: Int = max(1, Int(size.width))
         let wv: WarpView = warpView(d)
         let lanes = warpCache.lanes(d, key: key, width: w, view: view, wv: wv)
-        let heads = model.playheads(track: model.selectedTrack, key: key)
         let hd: EditorTouch? = touches.values.first(where: { $0.kind == .warp || $0.kind == .warpTop })
         let held: Int = hd?.idx ?? (model.warpSel ?? -1)
         let mv: EditorTouch? = touches.values.first(where: { $0.kind == .warpTop && $0.moved })
@@ -178,9 +175,28 @@ struct SampleEditor: View {
             EditorDraw.lanes(ctx, wave, lanes, colors)
             EditorWarpDraw.grid(ctx, g, wv, grid, colors)
             EditorWarpDraw.flags(ctx, g, wv, held, moving, off, colors)
-            EditorWarpDraw.heads(ctx, g, wv, heads, colors)
-            EditorDraw.scrollbar(ctx, g, colors)
         }
+        .overlay {
+            playbackOverlay(key, view: v, warp: wv, colors: colors)
+        }
+    }
+
+    /// Часы воспроизведения обновляют только указатели и верхний слой полосы прокрутки.
+    private func playbackOverlay(_ key: String, view: EditorWindow, warp: WarpView? = nil,
+                                 colors: EditorColors) -> some View {
+        FrameTimeline(fps: 60, paused: model.headCount == 0) { _ in
+            let heads = model.playheads(track: model.selectedTrack, key: key)
+            Canvas { ctx, size in
+                let g = EditorGeometry(size: size, view: view)
+                if let warp {
+                    EditorWarpDraw.heads(ctx, g, warp, heads, colors)
+                } else {
+                    EditorDraw.heads(ctx, g, heads, colors)
+                }
+                EditorDraw.scrollbar(ctx, g, colors)
+            }
+        }
+        .allowsHitTesting(false)
     }
 
     // MARK: — жесты
