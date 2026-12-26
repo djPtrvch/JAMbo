@@ -120,6 +120,7 @@
 | `0.10` | `codex/dio-output-compensation` | `6cef99b4d8eeb3e23d6a61f319efb9bd7a70b2d4` | Историческая выдача 0.10 RC3. 741 Core-тест, Debug iOS ARM64; пользователь подтвердил работу на iPad и утвердил её как общую рабочую базу 22.12.2026. |
 | `0.11` | `codex/shift-save-hold` | `f3652345d7feb9860d6129d0fdfd4b3ff0e39459` | git diff --check и разбор изменённых файлов; Core-тесты, сборка iOS ARM64 и проверка на iPad открыты. |
 | `0.12` | `codex/dio-loudness-calibration` | `34f0e8fb6403976d392edf0065cdad5e4dda8a13` | 744 Core-теста на Linux, разбор Swift 5, DSP-замеры и A/B/C. Сборка iOS ARM64 и проверка на iPad открыты. |
+| `0.13` | `codex/jambo-011-012` | `6d53065f759197eee2f1cbf86562a9d0110e807f` | 747 Core-тестов на Linux (Swift 6.0.3), разбор Swift 5, точный diff обеих правок, Debug iOS ARM64 (Xcode 26.6) и проверка ресурсов прошли. Сборка ожидает принятия, проверка на физическом iPad открыта. https://github.com/djPtrvch/JAMbo/actions/runs/51921650905 |
 
 ## Параллельные ветки
 
