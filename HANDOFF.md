@@ -152,6 +152,7 @@
 | `0.15` | `codex/sampler-live-fades` | `c917679869d2e862234886d16a2195bfd90aec2d` | 751 Core-тест, разбор Swift 5, iOS ARM64 и сверка ресурсов прошли. Стенд фейдов на четырёх ширинах, двунаправленное воспроизведение и предпрослушка Warp прошли. Проверка на iPad открыта. https://github.com/djPtrvch/JAMbo/actions/runs/51952466477 |
 | `0.16` | `codex/sampler-live-fades` | `55415399c4d8fdfc67b7add364c000d8f1d27430` | 23 теста сэмплера, стенд геометрии и амплитуды, разбор Swift 5, iOS ARM64 и ресурсы проверены. Проверка на физическом iPad открыта. [GitHub Actions](https://github.com/djPtrvch/JAMbo/actions/runs/51985501091) |
 | `0.17` | `codex/jambo-master-eq-pads` | `8f08f02610a7d2cce0a1b299fc64f9f3328ffb3c` | 22 Core-теста, стенды ARP и жестов фейдов, разбор Swift 5, iOS ARM64 и ресурсы проверены. Factory 005 0.9.15 опубликована и проверена на стенде. Проверка на физическом iPad и JAMboPAD открыта. [GitHub Actions](https://github.com/djPtrvch/JAMbo/actions/runs/51987711088) |
+| `0.18` | `codex/jambo-master-eq-pads` | `32456bc89f428d0c4f64da29b5052f44a69bfc00` | Разбор Swift 5, 752 Core-теста и стенд переключения EQ прошли. Образ Factory 005 0.9.16 воспроизводится локально. Проверки на iPad и JAMboPAD открыты. GitHub Actions не запускались. |
 
 ## Параллельные ветки
 
