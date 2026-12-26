@@ -221,6 +221,7 @@ extension AppModel {
         midiRun.down.removeAll()
         midiRun.toggles.reset()
         midiRun.pressTap.removeAll()
+        for press in midiRun.pressShift.values { press.holdTask?.cancel() }
         midiRun.pressShift.removeAll()
         midiRun.pagesDown.removeAll()
         midiRun.pageTap = nil
@@ -299,7 +300,7 @@ extension AppModel {
     /// Значение на ручку — как палец: с зажатым шагом p-lock (внутри setKnob), с зажатым LFO/ENV — степень назначения.
     func midiKnob(_ s: Int, _ m: MidiMapping, _ input: MidiInput) {
         // Поворот поглощает нажатие с SHIFT, даже если энкодер работает по GLOBAL.
-        midiRun.pressShift[s]?.gesture.cancel()
+        midiRun.pressShift[s]?.cancel()
         midiRun.pressTap[s] = nil
         // GLOBAL — параметр своего места, что бы ни было на экране.
         if !morph && heldSteps.isEmpty, let place = m.place, !place.matches(midiContext) {
@@ -368,10 +369,12 @@ extension AppModel {
 
     /// Касание ручки с MIDI, как палец (KnobGrid): нажатие — ручка «под пальцем» (тап по LFO/ENV переносит
     /// назначение), двойное нажатие за 0,35 с — двойной тап (снять назначение, снять p-lock, меню дорожки в MIX).
-    /// С SHIFT действие определяется при отпускании. Поворот поглощает нажатие.
+    /// С SHIFT удержание от 1 с сохраняет своё значение по умолчанию во время удержания, короткий тап срабатывает при отпускании.
+    /// Поворот поглощает нажатие.
     private func midiTouch(_ s: Int, _ down: Bool) {
         guard down else {
             if let press = midiRun.pressShift.removeValue(forKey: s) {
+                press.holdTask?.cancel()
                 let previous = midiRun.pressTap[s]
                 midiRun.pressTap[s] = finishKnobShiftPress(s, press, previous: previous)
             }
@@ -383,7 +386,15 @@ extension AppModel {
         let tap = KnobTap(time: ProcessInfo.processInfo.systemUptime, shifted: knobShift)
         if tap.shifted && channel != .mix {
             if midiRun.pressShift[s] == nil {
-                midiRun.pressShift[s] = KnobShiftPress(model: self, slot: s, time: tap.time)
+                var press = KnobShiftPress(model: self, slot: s, time: tap.time)
+                if !isTrigConditionKnob(s) {
+                    press.holdTask = Later.run(1.0) { [weak self] in
+                        guard let self, var p = self.midiRun.pressShift[s] else { return }
+                        _ = self.holdKnobShiftPress(s, &p)
+                        self.midiRun.pressShift[s] = p
+                    }
+                }
+                midiRun.pressShift[s] = press
             }
         } else if let previous = midiRun.pressTap[s], tap.pairs(with: previous) {
             midiRun.pressTap[s] = nil

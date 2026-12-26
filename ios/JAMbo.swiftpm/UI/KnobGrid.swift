@@ -141,7 +141,18 @@ struct KnobGrid: View {
         }
         let tap = KnobTap(time: ProcessInfo.processInfo.systemUptime, shifted: model.knobShift)
         if tap.shifted && model.channel != .mix {
-            turn.shiftPress = KnobShiftPress(model: model, slot: s, time: tap.time)
+            var press = KnobShiftPress(model: model, slot: s, time: tap.time)
+            if !model.isTrigConditionKnob(s) {
+                press.holdTask = Later.run(1.0) {
+                    guard var t = turns[id], var p = t.shiftPress else { return }
+                    if model.holdKnobShiftPress(s, &p) {
+                        t.consumed = true
+                    }
+                    t.shiftPress = p
+                    turns[id] = t
+                }
+            }
+            turn.shiftPress = press
         } else if let previous = lastTap[s], tap.pairs(with: previous) {
             lastTap[s] = nil
             model.performKnobDoubleTap(s)
@@ -191,6 +202,9 @@ struct KnobGrid: View {
         guard var t = turns[id] else { return }
         if t.shiftPress != nil && !t.moved {
             t.updateShiftMovement(p)
+            if t.shiftPress?.gesture.isCancelled == true {
+                t.shiftPress?.holdTask?.cancel()
+            }
             turns[id] = t
         }
         guard !t.consumed else { return }
@@ -239,6 +253,7 @@ struct KnobGrid: View {
 
     private func up(_ id: SpatialEventCollection.Event.ID, at p: CGPoint, cancelled: Bool) {
         guard var turn = turns.removeValue(forKey: id) else { return }
+        turn.shiftPress?.holdTask?.cancel()
         if cancelled {
             lastTap[turn.slot] = nil
         } else {

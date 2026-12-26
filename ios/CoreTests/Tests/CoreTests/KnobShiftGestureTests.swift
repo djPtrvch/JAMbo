@@ -23,6 +23,31 @@ final class KnobShiftGestureTests: XCTestCase {
     func testCancelledPressNeverCommits() {
         var press = KnobShiftGesture(beganAt: 10)
         press.cancel()
+        XCTAssertNil(press.hold(at: 11, canSaveDefault: true))
         XCTAssertNil(press.release(at: 12, canSaveDefault: true))
+    }
+
+    func testHoldSavesOnceAndPreventsTapOnRelease() {
+        var press = KnobShiftGesture(beganAt: 10)
+        XCTAssertNil(press.hold(at: 10.999, canSaveDefault: true))
+        XCTAssertEqual(press.hold(at: 11, canSaveDefault: true), .saveDefault)
+        XCTAssertNil(press.hold(at: 11.5, canSaveDefault: true))
+        press.moved(x: 10, y: 0, tolerance: 4)
+        press.cancel()
+        XCTAssertNil(press.release(at: 12, canSaveDefault: true))
+    }
+
+    func testMovementBeforeHoldPreventsSaveAndTap() {
+        var press = KnobShiftGesture(beganAt: 10)
+        press.moved(x: 4, y: 0, tolerance: 4)
+        XCTAssertTrue(press.isCancelled)
+        XCTAssertNil(press.hold(at: 11, canSaveDefault: true))
+        XCTAssertNil(press.release(at: 11.5, canSaveDefault: true))
+    }
+
+    func testTapOnlyHoldDoesNotSaveAndStillTapsOnRelease() {
+        var press = KnobShiftGesture(beganAt: 10)
+        XCTAssertNil(press.hold(at: 11, canSaveDefault: false))
+        XCTAssertEqual(press.release(at: 11.5, canSaveDefault: false), .tap)
     }
 }
