@@ -4,7 +4,7 @@
 
 | Сведения | Ревизия или версия |
 |---|---|
-| Последняя зарегистрированная выдача | **0.18**, [`32456bc89f428d0c4f64da29b5052f44a69bfc00`](https://github.com/djPtrvch/JAMbo/commit/32456bc89f428d0c4f64da29b5052f44a69bfc00) — восстановлено BT + KNOB BANK для EQ справа. |
+| Последняя зарегистрированная выдача | **0.19**, [`2ea0dab5ae60b9bc040209b8eb3af3ba36f277dc`](https://github.com/djPtrvch/JAMbo/commit/2ea0dab5ae60b9bc040209b8eb3af3ba36f277dc) — оптимизация отрисовки SAMPLER, проверка на iPad открыта. |
 | Рабочая ветка | [integration/jambo-stable](https://github.com/djPtrvch/JAMbo/tree/integration/jambo-stable) |
 | Ревизия общей рабочей базы (0.18) | [`32456bc89f428d0c4f64da29b5052f44a69bfc00`](https://github.com/djPtrvch/JAMbo/commit/32456bc89f428d0c4f64da29b5052f44a69bfc00) — принятая пользователем сборка. |
 | HEAD общей рабочей ветки | [`e3c464e078e4282384d6089087c19c4fcd3d2551`](https://github.com/djPtrvch/JAMbo/commit/e3c464e078e4282384d6089087c19c4fcd3d2551) — исходники 0.18 и описание сочетаний JAMboPAD. Новые задачи начинать с проверенного HEAD `integration/jambo-stable`. |
@@ -165,6 +165,7 @@
 | `0.16` | `codex/sampler-live-fades` | `55415399c4d8fdfc67b7add364c000d8f1d27430` | 23 теста сэмплера, стенд геометрии и амплитуды, разбор Swift 5, iOS ARM64 и ресурсы проверены. Проверка на физическом iPad открыта. [GitHub Actions](https://github.com/djPtrvch/JAMbo/actions/runs/51985501091) |
 | `0.17` | `codex/jambo-master-eq-pads` | `8f08f02610a7d2cce0a1b299fc64f9f3328ffb3c` | 22 Core-теста, стенды ARP и жестов фейдов, разбор Swift 5, iOS ARM64 и ресурсы проверены. Factory 005 0.9.15 опубликована и проверена на стенде. Проверка на физическом iPad и JAMboPAD открыта. [GitHub Actions](https://github.com/djPtrvch/JAMbo/actions/runs/51987711088) |
 | `0.18` | `codex/jambo-master-eq-pads` | `32456bc89f428d0c4f64da29b5052f44a69bfc00` | Разбор Swift 5, 752 Core-теста и стенд переключения EQ прошли. Factory 005 0.9.16 опубликована. Пользователь подтвердил переключение EQ с правого JAMboPAD в JAMbo 0.18 на iPad. |
+| `0.19` | `codex/sampler-waveform-cpu` | `2ea0dab5ae60b9bc040209b8eb3af3ba36f277dc` | Проверен diff. Сборки и тесты пропущены по указанию пользователя. Проверка на iPad и замер CPU открыты. |
 
 ## Параллельные ветки
 
