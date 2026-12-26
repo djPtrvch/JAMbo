@@ -360,7 +360,7 @@ public final class AudioCore: @unchecked Sendable {
         case .playAt(let frame):
             sequencer.start(at: frame, now: sampleTime)
         case .clockOffset(let seconds):
-            sequencer.shiftClock(seconds: seconds, earliestFrame: Double(framesRendered))
+            sequencer.shiftClock(seconds: seconds, earliestFrame: Double(sampleTime))
         case .clockPhase(let step, let frame):
             sequencer.clockPhase(step: step, frame: frame)
         case .tempo(let bpm):

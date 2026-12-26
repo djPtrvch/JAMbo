@@ -378,7 +378,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         try c.write(velocity, "velocity")
         try c.write(record, "record")
         try c.write(sliceMap, "sliceMap")
-        try c.write(delayIntoReverb, "delayIntoReverb")
+        if delayIntoReverb { try c.write(true, "delayIntoReverb") }
         try c.write(scSends, "scSends")
         try c.write(latchFx, "latchFx")
         try c.write(latchMod, "latchMod")
