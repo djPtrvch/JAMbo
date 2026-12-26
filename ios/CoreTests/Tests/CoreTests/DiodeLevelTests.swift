@@ -163,6 +163,33 @@ final class DiodeLevelTests: XCTestCase {
         }
     }
 
+    func testVoiceResetClearsSmoothingOnBothChannels() {
+        let reused = DiodeLadder(slots: 1)
+        let fresh = DiodeLadder(slots: 1)
+        let dry = Array(oscillator(1).prefix(512))
+        for right in [false, true] {
+            var previous = dry
+            previous.withUnsafeMutableBufferPointer {
+                reused.run(0, $0.baseAddress!, $0.count, right: right, hz0: 760, hz1: 760, q0: 18.7, q1: 18.7,
+                           sr: sr, mix: 1, mixStep: 0)
+            }
+        }
+        reused.reset(0)
+        for right in [false, true] {
+            var expected = dry
+            var actual = dry
+            expected.withUnsafeMutableBufferPointer {
+                fresh.run(0, $0.baseAddress!, $0.count, right: right, hz0: 6000, hz1: 6000, q0: 0.7, q1: 0.7,
+                          sr: sr, mix: 1, mixStep: 0)
+            }
+            actual.withUnsafeMutableBufferPointer {
+                reused.run(0, $0.baseAddress!, $0.count, right: right, hz0: 6000, hz1: 6000, q0: 0.7, q1: 0.7,
+                           sr: sr, mix: 1, mixStep: 0)
+            }
+            XCTAssertEqual(actual, expected)
+        }
+    }
+
     func testResonantPeaksAndSimultaneousModulationAtVoiceLevel() {
         let report = ProcessInfo.processInfo.environment["JAMBO_DIO_LEVELS"] == "1"
         let samplesPerBlock = 24

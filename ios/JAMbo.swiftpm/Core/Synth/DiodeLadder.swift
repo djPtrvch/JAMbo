@@ -18,6 +18,7 @@ final class DiodeLadder {
         var cap2 = 0.0, cap3 = 0.0, cap4 = 0.0
         var inputCaps = SIMD4<Double>(repeating: 0)
         var feedbackCaps = SIMD4<Double>(repeating: 0)
+        var makeup = 0.0
     }
 
     private let state: UnsafeMutablePointer<Channel>
@@ -76,6 +77,14 @@ final class DiodeLadder {
         let cutoffScale = sr / (Double.pi * 1.681792830507429)
         let drive = 0.7
         let outputGain = 1.06 * 1.2 / drive
+        // Плавно добавляем усиление (~2,5 мс) и быстрее его снимаем (~0,15 мс),
+        // чтобы при открытии среза не задерживать большой выходной множитель.
+        let makeupRise = 1 / (1 + 0.0025 * sr)
+        let makeupFall = 1 / (1 + 0.00015 * sr)
+        var makeup = channel.pointee.makeup
+        if makeup == 0 {
+            makeup = Self.outputMakeup(cutoff: cutoffScale * g, resonance: resonance)
+        }
         var w = Double(mix)
         let dw = Double(mixStep)
         var i = 0
@@ -135,9 +144,10 @@ final class DiodeLadder {
             cap4 += step4 * (out3 - cap4)
             inputCaps += capStep * (dry - inputCaps)
             feedbackCaps += capStep * (out4 - feedbackCaps)
-            // Непрерывная кривая от Cutoff и Resonance, интерполируемых по
-            // отсчётам. Узел компенсации не участвует в обратной связи.
-            let makeup = Self.outputMakeup(cutoff: cutoffScale * g, resonance: resonance)
+            // Двигаем выходное усиление за интерполируемыми параметрами.
+            let target = Self.outputMakeup(cutoff: cutoffScale * g, resonance: resonance)
+            let change = target - makeup
+            makeup += change * (change > 0 ? makeupRise : makeupFall)
             var wet = (outputGain * makeup) * out3
             // Мягкое колено только для пиков выше 0,85 FS при глубокой модуляции.
             // Вне петли, с единичным наклоном в точке входа и потолком 0,99 FS.
@@ -156,6 +166,6 @@ final class DiodeLadder {
                                   s3: abs(s3) > floor ? s3 : 0, s4: abs(s4) > floor ? s4 : 0,
                                   cap2: abs(cap2) > floor ? cap2 : 0, cap3: abs(cap3) > floor ? cap3 : 0,
                                   cap4: abs(cap4) > floor ? cap4 : 0, inputCaps: inputCaps,
-                                  feedbackCaps: feedbackCaps)
+                                  feedbackCaps: feedbackCaps, makeup: makeup)
     }
 }
