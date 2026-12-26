@@ -114,7 +114,12 @@ struct SampleEditor: View {
                 }
             }
             .rectangularHitArea()
-            .gesture(fingers(d, size)))
+            .gesture(fingers(d, size))
+            .overlay {
+                if !model.editorWarp {
+                    SampleFadeHandles(model: model, geometry: EditorGeometry(size: size, view: view), frames: d.frames)
+                }
+            })
         } else {
             AnyView(Text(model.channel != .track ? "Select a track to edit its sample." : "No sample on this track — LOAD a file or REC.")
                 .font(.system(size: 13)).foregroundStyle(theme.dim)
@@ -570,5 +575,60 @@ struct EditorGeometry {
     func frac(_ x: CGFloat) -> Double {
         let f: Double = view.a + Double(x / max(1, size.width)) * view.span
         return min(1, max(0, f))
+    }
+}
+
+
+/// Угловые ручки применяют ровно одну правку при отпускании пальца.
+private struct SampleFadeHandles: View {
+    let model: AppModel
+    let geometry: EditorGeometry
+    let frames: Int
+    @GestureState private var left: CGFloat = 0
+    @GestureState private var right: CGFloat = 0
+
+    var body: some View {
+        let start = geometry.x(0)
+        let end = geometry.x(1)
+        ZStack(alignment: .topLeading) {
+            if start >= -1 { handle(start, fromStart: true, delta: left, state: $left) }
+            if end <= geometry.size.width + 1 { handle(end, fromStart: false, delta: right, state: $right) }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func handle(_ edge: CGFloat, fromStart: Bool, delta: CGFloat, state: GestureState<CGFloat>) -> some View {
+        let inward: CGFloat = fromStart ? 1 : -1
+        let x = edge + delta * inward
+        let label = fromStart ? "Fade In" : "Fade Out"
+        return ZStack {
+            Path { path in
+                path.move(to: CGPoint(x: edge, y: 38))
+                path.addQuadCurve(to: CGPoint(x: x, y: 8),
+                                  control: CGPoint(x: edge + (x - edge) * 0.65, y: 9))
+            }
+            .stroke(theme.accent, lineWidth: 1)
+            .opacity(delta > 0 ? 1 : 0)
+            .allowsHitTesting(false)
+            Image(systemName: "triangle.fill")
+                .rotationEffect(.degrees(fromStart ? 90 : -90))
+                .font(.system(size: 9))
+                .foregroundStyle(theme.accent)
+                .frame(width: 30, height: 32)
+                .contentShape(Rectangle())
+                .position(x: min(geometry.size.width - 15, max(15, x)), y: 15)
+                .accessibilityLabel(label)
+                .accessibilityAction { model.fadeSample(min(0.5, 240 / Double(frames)), fromStart: fromStart) }
+                .gesture(DragGesture(minimumDistance: 2)
+                    .updating(state) { value, current, _ in
+                        current = max(0, min(geometry.size.width / 2, value.translation.width * inward))
+                    }
+                    .onEnded { value in
+                        let width = max(1, geometry.size.width)
+                        let distance = max(0, min(width / 2, value.translation.width * inward))
+                        let fraction = Double(distance / width) * geometry.view.span
+                        model.fadeSample(fraction, fromStart: fromStart)
+                    })
+        }
     }
 }

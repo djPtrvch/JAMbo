@@ -508,6 +508,23 @@ public enum EqMidiParam: String, Codable, Hashable, Sendable {
         if case .step(let delta) = input, let n = choices(tracks) {
             return mapping.clamp(current + (delta * 128).rounded() / Double(n - 1))
         }
+        if case .step(let delta) = input {
+            let step = (delta * 128).rounded() * 0.1
+            switch self {
+            case .freq:
+                let ratio = EqSpec.freqMax / EqSpec.freqMin
+                let hz = max(EqSpec.freqMin, EqSpec.freqMin * pow(ratio, current) + step)
+                return mapping.clamp(log(hz / EqSpec.freqMin) / log(ratio))
+            case .gain: return mapping.clamp(current + step / (2 * EqSpec.gainMax))
+            case .q:
+                let ratio = EqSpec.qMax / EqSpec.qMin
+                let q = max(EqSpec.qMin, EqSpec.qMin * pow(ratio, current) + step)
+                return mapping.clamp(log(q / EqSpec.qMin) / log(ratio))
+            case .threshold: return mapping.clamp(current + step / -EqSpec.dynThrMin)
+            case .range: return mapping.clamp(current + step / (2 * EqSpec.dynRangeMax))
+            default: break
+            }
+        }
         return input.knobValue(mapping, cur: current)
     }
 

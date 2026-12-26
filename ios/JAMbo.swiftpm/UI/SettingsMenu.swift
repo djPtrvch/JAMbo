@@ -97,12 +97,22 @@ struct EngineSettings: View {
             .note("ON: the sound keeps playing when JAMbo is in the background or the screen is locked. OFF: the sound stops."),
             .toggle("MULTICORE", m.settings.multicore) { m.setMulticore($0) },
             .view(poolLine),
+            .label("FX ROUTING"),
+            .choices([fxRoutingChoice(false), fxRoutingChoice(true)]),
             .note("ON: synth tracks are shared between several CPU cores — more tracks and voices before the sound breaks up. OFF: one core."),
         ])
     }
 }
 
 extension EngineSettings {
+    private func fxRoutingChoice(_ serial: Bool) -> MenuChoice {
+        MenuChoice(title: serial ? "Delay → Reverb" : "Parallel",
+                   current: model.settings.delayIntoReverb == serial) {
+            model.updateSettings { $0.delayIntoReverb = serial }
+            model.publishAudio()
+        }
+    }
+
     /// Состояние MULTICORE (раз в 0,5 с).
     var poolLine: AnyView {
         let m: AppModel = model
@@ -267,6 +277,12 @@ enum MonitorSettingsRows {
 /// мастера (48, 32, 16 dB); KNOB GROUPS IN COLUMNS — группы ручек столбцами (16.11);
 /// FX ANIMATION — картинки FX в окне сэмпла.
 enum AppearanceSettings {
+    private struct KeyboardSetting: View {
+        @AppStorage("dialogKeyboard") private var embedded = true
+        var body: some View {
+            FormRows(rows: [.toggle("BUILT-IN KEYBOARD", embedded) { embedded = $0 }])
+        }
+    }
     static func view(_ model: AppModel) -> some View {
         let m: AppModel = model
         let themes: [MenuChoice] = Appearance.allCases.map { (a: Appearance) -> MenuChoice in
@@ -275,7 +291,9 @@ enum AppearanceSettings {
         let scales: [MenuChoice] = AppSettings.displayScales.map { (d: Int) -> MenuChoice in
             MenuChoice(title: "\(d) dB", current: m.settings.displayScale == d) { m.updateSettings { $0.displayScale = d } }
         }
-        return FormRows(rows: [
+        return VStack(spacing: 0) {
+            KeyboardSetting()
+            FormRows(rows: [
             .label("THEME"),
             .choices(themes),
             .note("SYSTEM follows the iPad setting."),
@@ -291,6 +309,7 @@ enum AppearanceSettings {
             .toggle("FX ANIMATION", m.settings.fxPictures) { m.setFxPictures($0) },
             .note("While an FX knob is turned, the sample window shows a picture of the effect."),
         ])
+        }
     }
 }
 

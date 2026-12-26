@@ -82,6 +82,19 @@ final class SequencerTests: XCTestCase {
         XCTAssertEqual(trigs(r.out).first, 48000 - 5400)
     }
 
+    func testClockOffsetRetimesAPlayingSequence() {
+        let core = AudioCore()
+        core.publish(project { p in
+            for s in 0..<16 { p.tracks[0].pages[0][s].on = true }
+        })
+        core.events.push(.play(true))
+        XCTAssertEqual(trigs(run(core, frames: 2000, block: 128).out), [0])
+        core.events.push(.clockOffset(seconds: 0.025))
+        XCTAssertEqual(trigs(run(core, frames: 6000, block: 128).out), [7200])
+        core.events.push(.clockOffset(seconds: -0.2))
+        XCTAssertEqual(trigs(run(core, frames: 6010, block: 128).out), [8000, 14000])
+    }
+
     func testMetronomeClickStartsOnBeat() {
         let core = AudioCore()
         core.publish(Project())

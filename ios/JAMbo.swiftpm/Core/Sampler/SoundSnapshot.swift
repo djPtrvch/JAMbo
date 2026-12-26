@@ -75,6 +75,7 @@ public struct SoundData {
     public static let maxSlices = 8192
 
     public var trackCount: Int = 0
+    public var delayIntoReverb = false
     /// Переход MIX: у дорожек нового проекта свои id, но на месте t играет то же (клип PREV старой дорожки t) —
     /// голоса не гаснут, а переходят к новым id по месту.
     public var rebind: Bool = false
@@ -262,7 +263,7 @@ public final class SoundSnapshot: @unchecked Sendable {
     /// неизвестно). keepAlt — ячейка второго звука прошлого снимка (id дорожки → ячейка): если дорожка играет её, клип
     /// остаётся на втором звуке (без переключения звука посреди игры).
     public init(_ project: Project, samples: [String: SampleData], map: SliceMap, octave: Int = 3, octaves: [Int] = [],
-                tables: [String: WtTable] = [:], scSends: SidechainSends = SidechainSends(),
+                tables: [String: WtTable] = [:], scSends: SidechainSends = SidechainSends(), delayIntoReverb: Bool = false,
                 levelRelative: Bool = true, stretchBeat: Bool = false, slots: UnsafeMutablePointer<Int>? = nil, master: [Double]? = nil,
                 extra: [String] = [], next: [Int] = [], keepAlt: [Int: Int] = [:], rebind: Bool = false,
                 refB: Bool = false) {
@@ -379,6 +380,7 @@ public final class SoundSnapshot: @unchecked Sendable {
         }
         SoundSnapshot.fillClipFx(d, project, tracks)
         d.scAmount.initialize(repeating: 0, count: tracks2)
+        d.delayIntoReverb = delayIntoReverb
         d.scSend[0] = scSends.rev ? 1 : 0
         d.scSend[1] = scSends.dly ? 1 : 0
         d.scSend[2] = scSends.drv ? 1 : 0

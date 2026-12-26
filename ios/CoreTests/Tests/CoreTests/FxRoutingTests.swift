@@ -54,6 +54,24 @@ final class FxRoutingTests: XCTestCase {
         XCTAssertGreaterThan(tail(["delay": 100]), 1e-3, "повторы дилея (1/8 при 120 BPM — 0,25 с)")
     }
 
+    func testDelayFeedsReverbWithNoDirectReverbSend() {
+        func output(serial: Bool) -> [Float] {
+            let core = AudioCore(master: false)
+            core.publish(project(sends: ["delay": 100]), samples: ["k": burst()], delayIntoReverb: serial)
+            core.events.push(.noteOn(track: 0, note: 48, id: 1, velocity: 1))
+            return render(core, frames: 30000).l
+        }
+        let parallel = output(serial: false)
+        let serial = output(serial: true)
+        let wet = zip(serial, parallel).map { $0 - $1 }
+        XCTAssertLessThan(rms(wet[0..<10000]), 1e-6)
+        XCTAssertGreaterThan(rms(wet[16000..<30000]), 1e-4)
+        var settings = AppSettings()
+        XCTAssertFalse(settings.delayIntoReverb)
+        settings.delayIntoReverb = true
+        XCTAssertTrue(AppSettings.decode(settings.encode()).delayIntoReverb)
+    }
+
     /// Посылы — после громкости и mute: заглушённая дорожка в эффекты не посылает.
     func testMutedTrackDoesNotSend() {
         let core = AudioCore(master: false)

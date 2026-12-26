@@ -22,7 +22,12 @@ extension AppModel {
 
     /// Бутерброд → SYNC (S13e).
     func setSync(_ change: (inout SyncSettings) -> Void) {
+        let previousOffset = settings.sync.midiOffset
         updateSettings { s in change(&s.sync) }
+        if settings.sync.midiOffset != previousOffset {
+            tickClockFollow()
+            tickMidiClock()
+        }
     }
 
     /// Условия сейчас: открыта ли сетка паттернов, какую страницу показывает сетка ручек.
@@ -51,10 +56,6 @@ extension AppModel {
         // A KEYS pad tags its next note edge. Identical notes from the
         // programmable layers still go through their MIDI mappings.
         let padKey = midiRun.padKeys.removeValue(forKey: source)
-        if (on || msg.kind == .noteOff) && padKey == src && ms.isOn(JamboPad().name) {
-            midiNote(msg, source: source)
-            return
-        }
         let port = midiPortName(source, inputs: true, none: "")
         let pad = JamboPad()
         let fromPad = isJamboPadInput(source, port: port)
@@ -71,6 +72,11 @@ extension AppModel {
             return
         }
         if msg.kind == .noteOff && midiRun.noteInputs.contains(key) {
+            midiNote(msg, source: source)
+            return
+        }
+        if fromPad && !midiRun.padBluetoothInputs.isEmpty { return }
+        if (on || msg.kind == .noteOff) && padKey == src && ms.isOn(pad.name) {
             midiNote(msg, source: source)
             return
         }
@@ -120,6 +126,11 @@ extension AppModel {
             if case .button(let name) = m.target, !midiContinuous(m.target) {
                 traceMidi(port, src, msg.data2, name)
                 let down = buttonPress(name)
+                if eqView, padEnabled, padInputSide(source) == JamboPad.sideRight,
+                   let page = MidiButtons.number(name, prefix: "PAGE "), (1...8).contains(page) {
+                    if down { selectPadEqBand(page - 1) }
+                    return
+                }
                 if MidiButtons.fxModPage(name) != nil && m.control == .latch {
                     midiLatch(name, down)
                     return
@@ -337,7 +348,14 @@ extension AppModel {
 
     private func applyMidiKnob(_ s: Int, _ m: MidiMapping, _ input: MidiInput) {
         let cur = knobStart(s)
-        let norm = input.knobValue(m, cur: cur)
+        let norm: Double
+        if case .step(let delta) = input, let p = param(s),
+           p.id == "sat.drive" || p.id == "cmp.threshold" {
+            let value = masterValue(p) + (delta * 128).rounded() * 0.1
+            norm = m.clamp(p.toNorm(value))
+        } else {
+            norm = input.knobValue(m, cur: cur)
+        }
         if case .value = input, let id = param(s)?.id, id == Params.width.id || id == "pan" {
             if id == Params.width.id || midiRun.widthPickup[m.src] != nil {
                 let tolerance = abs(m.max - m.min) * 2 / 127

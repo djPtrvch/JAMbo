@@ -95,7 +95,7 @@ extension AppModel {
         }
         audio.core.publish(project, samples: store.samples, map: settings.sliceMap, octave: octave, octaves: octaves,
                            tables: tables,
-                           scSends: settings.scSends,
+                           scSends: settings.scSends, delayIntoReverb: settings.delayIntoReverb,
                            levelRelative: settings.levelRelative, stretchBeat: settings.stretchBeat,
                            master: mixMaster,
                            extra: libPreviewKey.map { [$0] } ?? [], next: next, rebind: rebindNext,
@@ -439,6 +439,11 @@ extension AppModel {
         applyEdit({ SampleEdit.cut($0, a, b) }, carry: { t, old, new in
             t.carryCut(old, new, frames: frames, i0, i1, detectedBpm: det)
         })
+    }
+
+    func fadeSample(_ fraction: Double, fromStart: Bool) {
+        guard fraction > 0 else { return }
+        applySameLength { SampleEdit.fade($0, fraction: fraction, fromStart: fromStart) }
     }
 
     func normalizeSample() {

@@ -62,6 +62,7 @@ public final class FxRack: RenderJobs {
     public var pool: RenderPool?
     private let jobTracks: UnsafeMutablePointer<Int>
     private var jobN: Int = 0
+    private var delayIntoReverb = false
     private var jobBpm: Double = 120
     private var trackCount: Int = 0
 
@@ -146,6 +147,7 @@ public final class FxRack: RenderJobs {
     /// назначены (и на общие, как прежде).
     public func begin(_ d: SoundData, lockMask: UnsafePointer<UInt32>, lockVal: UnsafePointer<Float>, mod: ModEngine? = nil,
                       frame: Int64 = 0) {
+        delayIntoReverb = d.delayIntoReverb
         let c = Params.fxCount
         var p = 0
         while p < c {
@@ -285,25 +287,6 @@ public final class FxRack: RenderJobs {
         let isFed: Bool = fed[t] != 0
         let b: Int = t * 3
         let i0: Int = t * 3 * mf
-        // Reverb.
-        let rL: UnsafePointer<Float>? = isFed ? UnsafePointer(inL + i0) : nil
-        let rR: UnsafePointer<Float>? = isFed ? UnsafePointer(inR + i0) : nil
-        let revIn: Float = isFed ? peak(inL + i0, inR + i0, n) : 0
-        if idle[b] != 0 && revIn > lvl {
-            idle[b] = 0
-            revQuiet[t] = 0
-        }
-        if idle[b] == 0 {
-            reverb[t].process(inL: rL, inR: rR, outL: xl, outR: xr, frames: n, size: Float(lv[FxRack.revSize]),
-                              decay: Float(lv[FxRack.revDecay]), tone: Float(lv[FxRack.revTone]),
-                              lowcut: Float(lv[FxRack.revHpf]), predelay: Float(lv[FxRack.revPredelay]))
-            add(n, 1, xl, xr, ol, or)
-            revQuiet[t] = revIn <= lvl && peak(xl, xr, n) <= lvl ? revQuiet[t] + n : 0
-            if Double(revQuiet[t]) >= FxRack.revIdleSec * sr {
-                idle[b] = 1
-                reverb[t].sleep()
-            }
-        }
         // Delay.
         let dL: UnsafePointer<Float>? = isFed ? UnsafePointer(inL + i0 + mf) : nil
         let dR: UnsafePointer<Float>? = isFed ? UnsafePointer(inR + i0 + mf) : nil
@@ -312,7 +295,8 @@ public final class FxRack: RenderJobs {
             idle[b + 1] = 0
             dlyQuiet[t] = 0
         }
-        if idle[b + 1] == 0 {
+        let delayRendered = idle[b + 1] == 0
+        if delayRendered {
             let di = Swift.max(0, Swift.min(delayDivs - 1, Int(lv[FxRack.dlyTime].rounded())))
             // Dly Sync выключен — время в мс (10…2000 по экспоненте, как Params.dlyFreeMs).
             let synced: Bool = lv[FxRack.dlySync] >= 0.5
@@ -327,6 +311,34 @@ public final class FxRack: RenderJobs {
             if Double(dlyQuiet[t]) >= dlyIdleSec * sr {
                 idle[b + 1] = 1
                 delay[t].sleep()
+            }
+        }
+        // Reverb.
+        let routed = delayIntoReverb && delayRendered
+        if routed {
+            if !isFed {
+                (inL + i0).update(repeating: 0, count: n)
+                (inR + i0).update(repeating: 0, count: n)
+            }
+            add(n, 1, xl, xr, inL + i0, inR + i0)
+        }
+        let hasReverbInput = isFed || routed
+        let rL: UnsafePointer<Float>? = hasReverbInput ? UnsafePointer(inL + i0) : nil
+        let rR: UnsafePointer<Float>? = hasReverbInput ? UnsafePointer(inR + i0) : nil
+        let revIn: Float = hasReverbInput ? peak(inL + i0, inR + i0, n) : 0
+        if idle[b] != 0 && revIn > lvl {
+            idle[b] = 0
+            revQuiet[t] = 0
+        }
+        if idle[b] == 0 {
+            reverb[t].process(inL: rL, inR: rR, outL: xl, outR: xr, frames: n, size: Float(lv[FxRack.revSize]),
+                              decay: Float(lv[FxRack.revDecay]), tone: Float(lv[FxRack.revTone]),
+                              lowcut: Float(lv[FxRack.revHpf]), predelay: Float(lv[FxRack.revPredelay]))
+            add(n, 1, xl, xr, ol, or)
+            revQuiet[t] = revIn <= lvl && peak(xl, xr, n) <= lvl ? revQuiet[t] + n : 0
+            if Double(revQuiet[t]) >= FxRack.revIdleSec * sr {
+                idle[b] = 1
+                reverb[t].sleep()
             }
         }
         // Drive.

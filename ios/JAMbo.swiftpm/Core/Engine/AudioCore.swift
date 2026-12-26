@@ -110,7 +110,7 @@ public final class AudioCore: @unchecked Sendable {
 
     public func publish(_ project: Project, samples: [String: SampleData] = [:], map: SliceMap = .chromatic, octave: Int = 3,
                         octaves: [Int] = [],
-                        tables: [String: WtTable] = [:], scSends: SidechainSends = SidechainSends(),
+                        tables: [String: WtTable] = [:], scSends: SidechainSends = SidechainSends(), delayIntoReverb: Bool = false,
                         levelRelative: Bool = true, stretchBeat: Bool = false,
                         master: [Double]? = nil, extra: [String] = [], next: [Int] = [], rebind: Bool = false, refB: Bool = false) {
         releaseRetired()
@@ -120,7 +120,7 @@ public final class AudioCore: @unchecked Sendable {
             if !snapshots.push(snap) { snap.release() }
         }
         let made = SoundSnapshot(project, samples: samples, map: map, octave: octave, octaves: octaves, tables: tables,
-                                 scSends: scSends, levelRelative: levelRelative,
+                                 scSends: scSends, delayIntoReverb: delayIntoReverb, levelRelative: levelRelative,
                                  stretchBeat: stretchBeat,
                                  slots: sequencer.launcher.slot, master: master, extra: extra,
                                  next: next, keepAlt: altKeep, rebind: rebind, refB: refB)
@@ -359,6 +359,8 @@ public final class AudioCore: @unchecked Sendable {
             if !on { fx.flush() }
         case .playAt(let frame):
             sequencer.start(at: frame, now: sampleTime)
+        case .clockOffset(let seconds):
+            sequencer.shiftClock(seconds: seconds, earliestFrame: Double(framesRendered))
         case .clockPhase(let step, let frame):
             sequencer.clockPhase(step: step, frame: frame)
         case .tempo(let bpm):

@@ -1106,6 +1106,10 @@ final class AppModel {
             rememberTrackPage()
             finishTrackRename()
         }
+        if c == .master && channel != .master {
+            closeMasterWindow()
+            tonalBalance.showScope = true
+        }
         channel = c
         heldSteps.removeAll()
         viewPage = min(viewPage, seq.pages.count - 1)

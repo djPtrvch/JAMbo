@@ -1,7 +1,7 @@
 import Foundation
 
 // Тип фильтра голоса (9.11, решение пользователя): ручка Filter — частота на всём ходу (Fmt.filterHz), SHIFT + тап
-// по ней — тип. У синтов — LP → HP → BP → DIO, у SUB — LP → LAD → BP → DIO; у сэмплера — LP → HP → BP. По умолчанию — LP.
+// по ней — тип. У синтов — LP → HP → BP → DIO, у SUB — LP → LAD → DIO → BP; у сэмплера — LP → HP → BP. По умолчанию — LP.
 // Значение звука дорожки (скрытое, Params.filterTypeId) и пресета, с пресет-локом; без p-lock шага, без LFO/ENV.
 
 public enum FilterType {
@@ -33,7 +33,7 @@ public enum FilterType {
     public static func next(_ type: Int, sound: String, back: Bool = false) -> Int {
         let engine = SynthKey.engine(sound)
         let order: [Int]
-        if engine == Jambo.sub { order = [lp, ladder, bp, diode] }
+        if engine == Jambo.sub { order = [lp, ladder, diode, bp] }
         else if engine != nil { order = [lp, hp, bp, diode] }
         else { order = [lp, hp, bp] }
         let cur: Int = effective(type, sound: sound)

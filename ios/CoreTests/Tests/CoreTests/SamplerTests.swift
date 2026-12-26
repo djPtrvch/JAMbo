@@ -35,6 +35,21 @@ final class SamplerTests: XCTestCase {
 
     private let center: Float = Float(cos(Double.pi / 4))
 
+    func testSampleFadeKeepsSourceAndBothChannels() {
+        let source = SampleData(left: Array(repeating: 1, count: 100), right: Array(repeating: -0.5, count: 100))
+        let input = SampleEdit.fade(source, fraction: 0.1, fromStart: true)
+        let both = SampleEdit.fade(input, fraction: 0.2, fromStart: false)
+        XCTAssertEqual(both.frames, 100)
+        XCTAssertEqual(both.left[0], 0)
+        XCTAssertEqual(both.right[99], 0)
+        XCTAssertEqual(both.left[50], 1)
+        XCTAssertEqual(both.right[50], -0.5)
+        XCTAssertLessThan(both.left[1], both.left[5])
+        XCTAssertGreaterThan(both.left[90], both.left[98])
+        XCTAssertEqual(source.left[0], 1)
+        XCTAssertEqual(source.right[99], -0.5)
+    }
+
     func testOneStepNoteAttackAndDecay() {
         let core = AudioCore(master: false)
         var p = project()

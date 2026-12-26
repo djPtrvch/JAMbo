@@ -27,6 +27,8 @@ struct LibraryBrowser: View {
     /// Левый край строки заголовка («root»).
     @State private var headerX: CGFloat = 0
 
+    @AppStorage("dialogKeyboard") private var embedded = true
+
     var body: some View {
         // Содержимое — AnyView: цепочка модификаторов ниже оборачивает маленький тип (S14, память сборки).
         AnyView(libMain)
@@ -125,15 +127,26 @@ struct LibraryBrowser: View {
     private var saveBar: some View {
         horizontalStack(spacing: Layout.gap) {
             Text("NAME").font(.system(size: 9)).foregroundStyle(theme.dim).padding(.leading, 6)
-            TextField("Name", text: $name)
-                .font(.system(size: 14, weight: .semibold)).foregroundStyle(theme.text)
-                .textInputAutocapitalization(.never).autocorrectionDisabled()
-                .padding(.horizontal, 10).flexibleFrame(maxHeight: .infinity)
-                .background(theme.panel, in: RoundedRectangle(cornerRadius: 8))
-                .onSubmit { save() }
-                .onChange(of: name) { old, new in
-                    if new.count > Library.nameLimit && new.count > old.count { name = old }
+            if embedded {
+                Button { ask(.saveAs, name) } label: {
+                    Text(name.isEmpty ? "Name" : name)
+                        .lineLimit(1)
+                        .padding(.horizontal, 10)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                        .background(theme.panel, in: RoundedRectangle(cornerRadius: 8))
                 }
+                .buttonStyle(.plain)
+            } else {
+                TextField("Name", text: $name)
+                    .font(.system(size: 14, weight: .semibold)).foregroundStyle(theme.text)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .padding(.horizontal, 10).flexibleFrame(maxHeight: .infinity)
+                    .background(theme.panel, in: RoundedRectangle(cornerRadius: 8))
+                    .onSubmit { save() }
+                    .onChange(of: name) { old, new in
+                        if new.count > Library.nameLimit && new.count > old.count { name = old }
+                    }
+            }
             // По ширине ARRANGE верхней панели, жирным.
             ToolButton(title: "SAVE HERE", width: buttonW(model.topFrames.arrange, 130), bold: true) { save() }
         }

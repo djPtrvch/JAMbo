@@ -230,6 +230,7 @@ struct MidiRuntime {
     var down: Set<String> = []
     var noteInputs: Set<MidiButtonInput> = []
     var heldInputs: [MidiButtonInput: String] = [:]
+    var padEqLights: [UInt8] = []
     var padBluetoothInputs: Set<Int32> = []
     var padKeys: [Int32: MidiSource] = [:]
     var padShortcutMode: UInt8?
@@ -270,6 +271,9 @@ struct MidiRuntime {
     /// MIDI-клок (S13e): SEND — планировщик; RECEIVE — входящий клок, шаг последней поправки фазы, игра на
     /// прошлом кадре (старт своей кнопкой — шаг 0 на ближайшем тике).
     var clockPlan = ClockPlan()
+    var clockSentOffset: Double = 0
+    var clockPending: [ClockPlan.Event] = []
+    var clockFollowOffset: Double?
     var follower = ClockFollower()
     /// Вход, с которого пришёл последний тик клока (RECEIVE; при одновременной отдаче клок на это устройство не уходит).
     var clockSource: Int32 = 0

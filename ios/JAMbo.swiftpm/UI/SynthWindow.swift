@@ -15,12 +15,23 @@ struct SynthInfo: View {
         let key: String = model.track.table
         let own: Bool = WavetableKey.parseUser(key) != nil
         var table: String? = engine == Jambo.wtable ? (own ? model.tableName(key) : SoundTitle.capitalized(model.tableName(key))) : nil
-        if engine == Jambo.granular { table = model.sampleName(model.track.grain) }
+        if engine == Jambo.granular, !model.track.grain.isEmpty { table = model.sampleName(model.track.grain) }
+        let engineName = e?.name ?? ""
+        if table?.caseInsensitiveCompare(engineName) == .orderedSame ||
+            (engine == Jambo.wtable && table?.caseInsensitiveCompare("Wavetable") == .orderedSame) {
+            table = nil
+        }
         // Звук дорожки — пресет (загружен или сохранён): его имя через тире, как detail.
         let isTrack: Bool = SynthKey.engine(model.track.sample) == engine
-        let preset: String? = isTrack ? model.track.presetName : nil
+        let preset = isTrack ? model.track.presetName : nil
+        let shownPreset = preset.flatMap { name -> String? in
+            if name.caseInsensitiveCompare(engineName) == .orderedSame ||
+                table?.caseInsensitiveCompare(name) == .orderedSame ||
+                (engine == Jambo.wtable && name.caseInsensitiveCompare("Wavetable") == .orderedSame) { return nil }
+            return name
+        }
         return verticalStack(alignment: .leading, spacing: 4) {
-            SoundTitle(main: e?.name ?? "", detail: table, preset: preset)
+            SoundTitle(main: engineName, detail: table, preset: shownPreset)
                 .padding(.top, 6)
             verticalStack(alignment: .leading, spacing: 8) {
                 // Поле иконки 64×64 — по центру своего места (сдвиг на 3 pt вниз — по проверке на iPad).

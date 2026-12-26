@@ -51,6 +51,7 @@ public struct SettingsMore: Equatable, Sendable {
     var velocity: Bool = false
     var record: RecordSettings = RecordSettings()
     var sliceMap: SliceMap = .chromatic
+    var delayIntoReverb = false
     var scSends: SidechainSends = SidechainSends()
     var latchFx: Bool = false
     var latchMod: Bool = false
@@ -115,6 +116,11 @@ public struct AppSettings: Codable, Equatable, Sendable {
         set { more[0].sliceMap = newValue }
     }
     /// SETTINGS → SIDECHAIN: посылы Reverb, Delay, Drive приглушаются огибающей.
+    public var delayIntoReverb: Bool {
+        get { more[0].delayIntoReverb }
+        set { more[0].delayIntoReverb = newValue }
+    }
+
     public var scSends: SidechainSends {
         get { return more[0].scSends }
         _modify { yield &more[0].scSends }
@@ -323,6 +329,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         velocity = c.value("velocity", false)
         record = c.value("record", RecordSettings())
         sliceMap = c.value("sliceMap", .chromatic)
+        delayIntoReverb = c.value("delayIntoReverb", false)
         scSends = c.value("scSends", SidechainSends())
         latchFx = c.value("latchFx", false)
         latchMod = c.value("latchMod", false)
@@ -371,6 +378,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         try c.write(velocity, "velocity")
         try c.write(record, "record")
         try c.write(sliceMap, "sliceMap")
+        try c.write(delayIntoReverb, "delayIntoReverb")
         try c.write(scSends, "scSends")
         try c.write(latchFx, "latchFx")
         try c.write(latchMod, "latchMod")

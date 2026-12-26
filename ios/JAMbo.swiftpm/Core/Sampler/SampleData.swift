@@ -62,6 +62,21 @@ public enum SampleEdit {
     /// TRIM: оставить отрезок a…b (доли длины).
     // Правки — прямо по буферам, циклы while без вызовов функций (отладочная сборка Playgrounds не оптимизирует).
 
+    /// Сглаживание края S-кривой. Источник остаётся доступен для UNDO.
+    public static func fade(_ source: SampleData, fraction: Double, fromStart: Bool) -> SampleData {
+        let out = trim(source, 0, 1)
+        guard fraction.isFinite, fraction > 0 else { return out }
+        let count = min(source.frames, max(2, Int((min(1, fraction) * Double(source.frames)).rounded())))
+        guard count > 1 else { return out }
+        for i in 0..<count {
+            let index = fromStart ? i : source.frames - 1 - i
+            let gain = Biquad.mix(Float(i) / Float(count - 1))
+            out.left[index] *= gain
+            if out.channels == 2 { out.right[index] *= gain }
+        }
+        return out
+    }
+
     public static func trim(_ s: SampleData, _ a: Double, _ b: Double) -> SampleData {
         let (i0, i1) = trimRange(s.frames, a, b)
         let out = SampleData(frames: i1 - i0, stereo: s.channels == 2)

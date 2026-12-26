@@ -40,6 +40,7 @@ extension AppModel {
             releasePadChannels(except: [])
         }
         updatePadShortcuts(force: fresh)
+        updatePadEqLights(enabled: padOn && eqView, force: fresh)
         if padOn {
             let page = padPage
             let pageChanged = page != midiRun.padPage
@@ -138,6 +139,34 @@ extension AppModel {
         midi.sendSysEx(JamboPad.header + [JamboPad.bluetoothShortcut, mode], to: controllerOutputs(pad))
     }
 
+    private func updatePadEqLights(enabled: Bool, force: Bool) {
+        var lights: [UInt8] = []
+        if enabled {
+            let eq = eqTarget
+            lights = (0..<8).map { k in
+                guard let band = eq.band(k) else { return 0 }
+                return k == eqBand ? 2 : (eq.on && band.on ? 1 : 0)
+            }
+        }
+        guard force || lights != midiRun.padEqLights else { return }
+        midiRun.padEqLights = lights
+        midi.sendSysEx(JamboPad.header + [JamboPad.eqPads] + (enabled ? lights : [127]),
+                       to: padOutputs(JamboPad.sideRight))
+    }
+
+    func padInputSide(_ source: Int32) -> Int? {
+        midiRun.padInputSide[source] ?? midi.inputs.first(where: { $0.id == source }).flatMap { JamboPad.side(name: $0.name) }
+    }
+
+    func selectPadEqBand(_ k: Int) {
+        guard eqView, (0..<8).contains(k), eqTarget.band(k) != nil else { return }
+        eqMenu = nil
+        eqMsMenu = nil
+        eqDynMenu = nil
+        eqBand = k
+        if eqListenBand >= 0 { stopEqListen() }
+    }
+
     private func consumePadBluetooth() {
         // The left release and the right gesture may arrive in either order.
         let pad = JamboPad()
@@ -171,9 +200,21 @@ extension AppModel {
             case .padPatterns:
                 consumePadBluetooth()
                 togglePatterns()
+            case .padArp:
+                guard padInputSide(source) == JamboPad.sideLeft else { return }
+                consumePadBluetooth()
+                toggleArp()
+            case .padEqBand(let band):
+                guard padInputSide(source) == JamboPad.sideRight else { return }
+                selectPadEqBand(band)
             case .padEqualizer:
+                consumePadBluetooth()
                 toggleEqView()
             case .padChannel(let master, let mode, let down, let button):
+                if down && !midiRun.padBluetoothInputs.isEmpty {
+                    consumePadBluetooth()
+                    return
+                }
                 let target: Channel = master ? .master : .mix
                 switch mode {
                 case .select:
@@ -211,6 +252,7 @@ extension AppModel {
         for (id, outputSide) in midiRun.padSide where outputSide == side { midiRun.padSoloResetOutputs.remove(id) }
         midiLearn.pads[side] = out
         updateJacks()
+        updatePadEqLights(enabled: eqView && settings.midi.isOn(JamboPad().name), force: true)
     }
 
     /// Разъёмы пэдов с DIN_OUT → выходы пэда (MidiHost шлёт туда ноты дорожек).

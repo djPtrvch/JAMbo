@@ -53,7 +53,7 @@ final class DiodeLadderTests: XCTestCase {
     func testProjectPresetAndEngineRouting() throws {
         for engine in Jambo.drum...Jambo.granular {
             let key = SynthKey.key(engine)
-            XCTAssertEqual(FilterType.next(FilterType.bp, sound: key), FilterType.diode)
+            XCTAssertEqual(FilterType.next(FilterType.bp, sound: key), engine == Jambo.sub ? FilterType.lp : FilterType.diode)
         }
         let k = Params.filterTypeId
         var p = Project()
@@ -69,26 +69,44 @@ final class DiodeLadderTests: XCTestCase {
     }
 
     func testFilterSwitchCrossfadesOnHeldNote() {
-        var project = Project()
-        project.tracks[0].setSynth(Jambo.sub)
-        project.tracks[0].params["filter"] = 54
-        project.tracks[0].params["reso"] = 80
-        let core = AudioCore(master: false)
-        core.installSynth()
-        core.publish(project)
-        core.events.push(.noteOn(track: 0, note: 48, id: 1, velocity: 1))
-        var l = [Float](repeating: 0, count: 256), r = l
-        var last: Float = 0
-        for type in [FilterType.lp, FilterType.diode, FilterType.ladder, FilterType.diode, FilterType.bp] {
-            project.tracks[0].params[Params.filterTypeId] = Double(type)
-            core.publish(project)
-            for block in 0..<30 {
-                core.render(frames: 256, left: &l, right: &r)
-                if block == 0 && type != FilterType.lp { XCTAssertLessThan(abs(l[0] - last), 0.07) }
-                XCTAssertTrue(l.allSatisfy { $0.isFinite && abs($0) < 4 })
-                last = l[255]
+        let cycle = [FilterType.lp, FilterType.ladder, FilterType.diode, FilterType.bp]
+        let sequence = cycle + [cycle[0]] + cycle.reversed()
+        var worst: Float = 0
+        for cutoff in [27.0, 54, 82] {
+            for resonance in [0.0, 80, 100] {
+                for blockSize in [64, 256] {
+                    var project = Project()
+                    project.tracks[0].setSynth(Jambo.sub)
+                    project.tracks[0].params["filter"] = cutoff
+                    project.tracks[0].params["reso"] = resonance
+                    let core = AudioCore(master: false)
+                    core.installSynth()
+                    core.publish(project)
+                    core.events.push(.noteOn(track: 0, note: 48, id: 1, velocity: 1))
+                    var left = [Float](repeating: 0, count: blockSize), right = left
+                    var previous: (Float, Float) = (0, 0)
+                    var peak: Float = 0
+                    for (i, type) in (sequence + sequence).enumerated() {
+                        project.tracks[0].params[Params.filterTypeId] = Double(type)
+                        core.publish(project)
+                        let blocks = i < sequence.count ? 4096 / blockSize : 1
+                        for block in 0..<blocks {
+                            core.render(frames: blockSize, left: &left, right: &right)
+                            if block == 0 && i > 0 {
+                                let jump = max(abs(left[0] - previous.0), abs(right[0] - previous.1))
+                                worst = max(worst, jump)
+                                XCTAssertLessThan(jump, 0.07, "Cutoff \(cutoff), Reso \(resonance), block \(blockSize), switch \(i)")
+                            }
+                            XCTAssertTrue(left.allSatisfy { $0.isFinite && abs($0) < 4 })
+                            XCTAssertTrue(right.allSatisfy { $0.isFinite && abs($0) < 4 })
+                            peak = max(peak, left.map(abs).max() ?? 0)
+                            previous = (left[blockSize - 1], right[blockSize - 1])
+                        }
+                    }
+                    XCTAssertGreaterThan(peak, 0.0001)
+                }
             }
         }
-        XCTAssertGreaterThan(l.map(abs).max()!, 0.0001)
+        print("SUB filter switch: maximum boundary delta \(worst) FS")
     }
 }

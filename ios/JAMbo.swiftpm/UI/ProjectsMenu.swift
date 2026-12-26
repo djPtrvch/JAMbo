@@ -284,6 +284,7 @@ private struct ProjectNamePanel: View {
     let new: (() -> Void)?
     let cancel: () -> Void
     let confirm: () -> Void
+    @AppStorage("dialogKeyboard") private var embedded = true
     @FocusState private var editing: Bool
 
     var body: some View {
@@ -293,7 +294,7 @@ private struct ProjectNamePanel: View {
                 .flexibleFrame(maxWidth: .infinity)
                 .overlay(alignment: .trailing) {
                     if let new {
-                        Button("New", action: new)
+                        Button("Random", action: new)
                             .font(Self.nameFont)
                             .padding(.horizontal, 7)
                             .fixedFrame(height: 44)
@@ -301,15 +302,19 @@ private struct ProjectNamePanel: View {
                             .buttonStyle(.plain)
                     }
                 }
-            TextField("Project name", text: $text)
-                .font(Self.nameFont)
-                .textFieldStyle(.plain)
-                .padding(.horizontal, 13)
-                .fixedFrame(height: 44)
-                .background(Color(uiColor: .secondarySystemFill), in: Capsule())
-                .focused($editing)
-                .submitLabel(.done)
-                .onSubmit { confirm() }
+            if embedded {
+                DialogKeyboard(text: $text)
+            } else {
+                TextField("Project name", text: $text)
+                    .font(Self.nameFont)
+                    .textFieldStyle(.plain)
+                    .padding(.horizontal, 13)
+                    .fixedFrame(height: 44)
+                    .background(Color(uiColor: .secondarySystemFill), in: Capsule())
+                    .focused($editing)
+                    .submitLabel(.done)
+                    .onSubmit { confirm() }
+            }
             horizontalStack(spacing: 8) {
                 action("Cancel", run: cancel)
                     .keyboardShortcut(.cancelAction)
@@ -319,12 +324,13 @@ private struct ProjectNamePanel: View {
         .padding(.horizontal, 14)
         .padding(.top, 22)
         .padding(.bottom, 14)
-        .flexibleFrame(maxWidth: 310)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 29))
+        .flexibleFrame(maxWidth: embedded ? 400 : 310)
+        .background(embedded ? AnyShapeStyle(Color(white: 0.10)) : AnyShapeStyle(.regularMaterial), in: RoundedRectangle(cornerRadius: 29))
+        .preferredColorScheme(embedded ? .dark : nil)
         .padding(.horizontal, 16)
         .flexibleFrame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black.opacity(0.35).ignoresSafeArea())
-        .onAppear { editing = true }
+        .onAppear { editing = !embedded }
     }
 
     private func action(_ title: String, run: @escaping () -> Void) -> some View {

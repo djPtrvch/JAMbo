@@ -286,10 +286,10 @@ struct EqBar: View {
         let b: EqBand? = model.selectedBand
         let phones: Bool = model.phonesShown
         switch i {
-        case 0: return AnyView(typeField(b))
-        case 1: return AnyView(numericField(.freq, b))
-        case 2: return AnyView(numericField(.gain, b))
-        case 3: return AnyView(numericField(.q, b))
+        case 0: return AnyView(numericField(.freq, b))
+        case 1: return AnyView(numericField(.gain, b))
+        case 2: return AnyView(numericField(.q, b))
+        case 3: return AnyView(typeField(b))
         // У коррекции наушников вместо M/S, DYN и LISTEN — блок коррекции: PHONE CURVE и CORRECT CURVE, CORRECTION, LEVEL.
         case 4: return phones ? AnyView(CurveSwitch(model: model)) : AnyView(msField(b))
         case 5: return phones ? MonitorBar.field(model, 1) : AnyView(dynField(b))
@@ -382,7 +382,7 @@ struct EqBar: View {
         case .freq:
             midiParam = .freq
             label = "FREQ"
-            value = b.map { EqFormat.hz($0.freq) } ?? "—"
+            value = b.map { String(format: "%.1f Hz", $0.freq) } ?? "—"
             enabled = b != nil
             px = 2
         case .gain:

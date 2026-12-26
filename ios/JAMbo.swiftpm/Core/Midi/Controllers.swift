@@ -30,6 +30,8 @@ public enum ControllerEvent: Equatable, Sendable {
     case muteMode(Bool)
     case padBluetooth(Bool)
     case padPatterns
+    case padArp
+    case padEqBand(Int)
     case padEqualizer
     case padChannel(master: Bool, mode: JamboPad.ChannelMode, down: Bool, button: UInt8)
     case padTempo(Int)
@@ -93,6 +95,7 @@ public struct JamboPad: MidiController {
     public static let rootEvent: UInt8 = 0x65
     public static let scaleEvent: UInt8 = 0x67
     public static let bluetoothShortcut: UInt8 = 0x15
+    public static let eqPads: UInt8 = 0x16
     public static let bluetoothShortcutEvent: UInt8 = 0x6C
     public enum ChannelMode: UInt8, Sendable { case momentary, toggle, select }
 
@@ -246,6 +249,8 @@ public struct JamboPad: MidiController {
             case 0, 1: return .padBluetooth(v == 1)
             case 2: return .padPatterns
             case 3: return .padEqualizer
+            case 4: return .padArp
+            case 8...15: return .padEqBand(v - 8)
             case 32...63, 65...96: return .padTempo(v - 64)
             default: return nil
             }

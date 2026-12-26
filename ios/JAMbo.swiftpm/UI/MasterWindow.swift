@@ -23,7 +23,7 @@ struct MasterWindowView: View {
         .onChange(of: model.masterInput) { _, t in
             if let t = t { text = initialText(t) }
         }
-        .inputAlert(inputTitle, shown: inputShown, text: $text) { enter() }
+        .inputAlert(inputTitle, shown: inputShown, text: $text, keyboard: inputKeyboard) { enter() }
         .modifier(NameClashAlert(clash: $clash, overwrite: { k in
             model.saveMasterPreset(module, name: text, over: k)
         }, again: { c in
@@ -31,6 +31,11 @@ struct MasterWindowView: View {
             let t: MasterInputTarget = c.renaming.map { MasterInputTarget.rename($0) } ?? MasterInputTarget.save
             model.masterInput = t
         }))
+    }
+
+    private var inputKeyboard: UIKeyboardType {
+        if case .param = model.masterInput { return .numbersAndPunctuation }
+        return .default
     }
 
     private var display: AnyView {

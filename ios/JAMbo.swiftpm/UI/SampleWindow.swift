@@ -62,7 +62,7 @@ struct SampleWindow: View {
         let data: SampleData? = model.sample(key)
         let _ = model.samplesVersion
         return verticalStack(alignment: .leading, spacing: 4) {
-            SoundTitle(main: key.isEmpty ? "No sample" : model.sampleName(key), detail: nil)
+            SoundTitle(main: "Sample", detail: key.isEmpty ? "No sample" : model.sampleName(key))
                 .padding(.top, 6)
             // Три одинаковых промежутка (над волной, между волной и нотой, под нотой): волна ровно посередине
             // между заголовком и нотой.

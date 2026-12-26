@@ -167,14 +167,21 @@ public final class Sequencer {
         set(playing: true, at: Swift.max(frame, earliest))
     }
 
+    /// Сдвиг фазы при ручной правке OFFSET. Шаг, который уже должен был начаться, звучит сразу.
+    public func shiftClock(seconds: Double, earliestFrame: Double) {
+        guard playing else { return }
+        let next = stepFrame(tick)
+        tempo.shift(max(seconds, (earliestFrame - next) / sampleRate))
+    }
+
     /// Ведомый по MIDI-клоку: следующий шаг step должен звучать в кадре frame — фаза сдвигается на 25 % ошибки
-    /// (ошибка больше шага — пропуск).
+    /// с ограничением поправки при большой ошибке.
     public func clockPhase(step: Int, frame: Double) {
         guard playing && step == tick else { return }
         let err: Double = stepFrame(step) - frame
         let len: Double = 60 / tempo.tempo / TempoGrid.stepsPerBeat * sampleRate
-        if abs(err) >= len { return }
-        tempo.shift(-err * 0.25 / sampleRate)
+        let correction = min(len, max(-len, -err)) * 0.25
+        tempo.shift(correction / sampleRate)
     }
 
     /// Тап по ячейке во время игры (без игры клип ставит сам интерфейс — снимком проекта).

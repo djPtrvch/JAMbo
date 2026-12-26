@@ -13,6 +13,7 @@ extension AppModel {
         let s: SyncSettings = settings.sync
         guard s.clock && s.send && midi.started else {
             if midiRun.clockPlan.last != nil { midiRun.clockPlan.reset() }
+            midiRun.clockPending.removeAll()
             return
         }
         let clock = HostClock()
@@ -25,14 +26,27 @@ extension AppModel {
         let r = midiRun.clockPlan.update(now: now, bpm: bpm, play: clockGrid(), startStop: s.midiStartStop,
                                          lookahead: ahead)
         let dsts: [Int32] = clockDestinations(s)
-        if r.flush { midi.flush(dsts) }
-        if r.events.isEmpty { return }
-        var out: [(at: UInt64, word: UInt32)] = []
-        for e in r.events {
-            let word: UInt32 = MidiMessage.ump(status: e.kind.status, 0, 0)
-            out.append((at: clock.ticks(seconds: e.time + offset), word: word))
+        let oldOffset = midiRun.clockSentOffset
+        midiRun.clockPending.removeAll { $0.time + oldOffset <= now }
+        var events = r.events
+        if r.flush || oldOffset != offset {
+            midi.flush(dsts)
+            if !r.flush {
+                // Сохраняем ещё не отправленные команды транспорта при перепланировании тиков.
+                events.insert(contentsOf: midiRun.clockPending, at: 0)
+            }
+            midiRun.clockPending.removeAll(keepingCapacity: true)
         }
-        midi.sendTimed(out, to: dsts)
+        midiRun.clockSentOffset = offset
+        var out: [(at: UInt64, word: UInt32)] = []
+        for e in events {
+            let time = e.time + offset
+            if time < now && oldOffset != offset && e.kind == .tick { continue }
+            let word: UInt32 = MidiMessage.ump(status: e.kind.status, 0, 0)
+            out.append((at: clock.ticks(seconds: max(now, time)), word: word))
+            if time > now { midiRun.clockPending.append(e) }
+        }
+        if !out.isEmpty { midi.sendTimed(out, to: dsts) }
     }
 
     /// Выходы клока: CLOCK OUTPUTS (пусто — все); при приёме — без устройства, с которого клок пришёл (по имени).
@@ -91,6 +105,7 @@ extension AppModel {
             midiRun.follower.started(at: t)
             midiRun.clockWasPlaying = true
             midiRun.clockRefStep = -1
+            midiRun.clockFollowOffset = Double(s.midiOffset) / 1000
             startPlay(atFrame: frameHeard(at: t + Double(s.midiOffset) / 1000))
         case .stop:
             if playing { togglePlay() }
@@ -103,6 +118,7 @@ extension AppModel {
         let s: SyncSettings = settings.sync
         let f: ClockFollower = midiRun.follower
         guard s.clock && s.receive else {
+            midiRun.clockFollowOffset = nil
             // Звук шёл по точному темпу клока — вернуть темп проекта.
             if f.last > 0 {
                 midiRun.follower.lose()
@@ -123,6 +139,7 @@ extension AppModel {
         defer { if grid != nil || !playing { midiRun.clockWasPlaying = playing } }
         guard let g = grid, f.alive(now: now) else {
             midiRun.clockRefStep = -1
+            midiRun.clockFollowOffset = nil
             return
         }
         // После перезапуска звука сетка — прежняя, пока колбэк не пошёл снова: привязывать по ней нельзя.
@@ -133,6 +150,14 @@ extension AppModel {
             midiRun.clockAudioRestarts = audio.restarts
             let t0: Double = g.time - Double(g.step) * g.stepDur
             midiRun.follower.started(at: t0 - offset)
+            midiRun.clockFollowOffset = offset
+        }
+        let previous = midiRun.clockFollowOffset
+        midiRun.clockFollowOffset = offset
+        if let previous, previous != offset {
+            audio.core.events.push(.clockOffset(seconds: offset - previous))
+            midiRun.clockRefStep = g.step
+            return
         }
         if g.step == midiRun.clockRefStep { return }
         guard let t = midiRun.follower.stepTime(g.step) else { return }

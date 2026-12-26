@@ -9,6 +9,11 @@ final class MidiTests: XCTestCase {
         XCTAssertEqual(pad.event(prefix + [1]), .padBluetooth(true))
         XCTAssertEqual(pad.event(prefix + [2]), .padPatterns)
         XCTAssertEqual(pad.event(prefix + [3]), .padEqualizer)
+        XCTAssertEqual(pad.event(prefix + [4]), .padArp)
+        for band in 0..<8 {
+            XCTAssertEqual(pad.event(prefix + [UInt8(8 + band)]), .padEqBand(band))
+        }
+        XCTAssertNil(pad.event(prefix + [16]))
         let channel = JamboPad.header + [0x6F]
         XCTAssertEqual(pad.event(channel + [0, 0, 1, 3]), .padChannel(master: false, mode: .momentary, down: true, button: 3))
         XCTAssertEqual(pad.event(channel + [0, 0, 0, 3]), .padChannel(master: false, mode: .momentary, down: false, button: 3))
