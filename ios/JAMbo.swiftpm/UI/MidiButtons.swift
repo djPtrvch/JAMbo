@@ -340,8 +340,6 @@ extension AppModel {
                     t.changePages { $0.append(contentsOf: copy) }
                 }
             }
-            viewPage = count
-            spanView = false
             return
         }
         midiRun.pageTap = MidiPageTap(row: row, selection: selection, context: context, count: count, at: at)
@@ -349,8 +347,7 @@ extension AppModel {
             guard let self, self.midiRun.pageTap?.at == at else { return }
             self.midiRun.pageTap = nil
             if context == PagePreviewContext(self.padPage) && self.seq.pages.count == count {
-                self.addPage()
-                self.spanView = false
+                self.addPage(openForEditing: false)
             }
         }
     }

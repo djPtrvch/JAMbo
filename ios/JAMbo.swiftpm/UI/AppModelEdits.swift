@@ -387,10 +387,10 @@ extension AppModel {
 
     // MARK: — страницы
 
-    func addPage() {
+    func addPage(openForEditing: Bool = true) {
         guard seq.pages.count < Params.maxPages else { return }
         editSeq { t in t.addPage() }
-        viewPage = seq.pages.count - 1
+        if openForEditing { viewPage = seq.pages.count - 1 }
     }
 
     /// Тап по миниатюре: эта страница играет и открыта в секвенсоре.
