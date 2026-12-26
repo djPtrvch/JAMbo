@@ -8,7 +8,7 @@
 | Рабочая ветка | [integration/jambo-stable](https://github.com/djPtrvch/JAMbo/tree/integration/jambo-stable) |
 | Ревизия общей рабочей базы (0.18) | [`32456bc89f428d0c4f64da29b5052f44a69bfc00`](https://github.com/djPtrvch/JAMbo/commit/32456bc89f428d0c4f64da29b5052f44a69bfc00) — принятая пользователем сборка. |
 | HEAD общей рабочей ветки | [`e3c464e078e4282384d6089087c19c4fcd3d2551`](https://github.com/djPtrvch/JAMbo/commit/e3c464e078e4282384d6089087c19c4fcd3d2551) — исходники 0.18 и описание сочетаний JAMboPAD. Новые задачи начинать с проверенного HEAD `integration/jambo-stable`. |
-| Неинтегрированные изменения | Все изменения выпуска 0.18 вошли в общую рабочую ветку. |
+| Неинтегрированные изменения | Все изменения выпуска 0.18 вошли в общую рабочую ветку. Оптимизация отрисовки SAMPLER ожидает проверки на iPad ([`2ea0dab5`](https://github.com/djPtrvch/JAMbo/commit/2ea0dab5ae60b9bc040209b8eb3af3ba36f277dc)). |
 | Предыдущая подтверждённая на iPad ревизия Tonal Balance (0.9) | [`f951d1d7bd1f7e8e56d49998ffaa1cea6290b6ac`](https://github.com/djPtrvch/JAMbo/commit/f951d1d7bd1f7e8e56d49998ffaa1cea6290b6ac). Пользователь подтвердил работу 0.9 и оставил Tonal Balance без изменений для дальнейшей оценки в обычных сессиях. |
 | Последняя подтверждённая на iPad ревизия приложения (0.18) | [`32456bc89f428d0c4f64da29b5052f44a69bfc00`](https://github.com/djPtrvch/JAMbo/commit/32456bc89f428d0c4f64da29b5052f44a69bfc00) — переключение EQ сочетанием BT + KNOB BANK на правом JAMboPAD с Factory 005 0.9.16. |
 | Совместимая прошивка JAMboPAD для 0.4 | Factory 005 **0.9.13**, [ревизия прошивки `046aeca`](https://github.com/djPtrvch/SMC-Pad-Controller/commit/046aeca59d9051692794532d2ea793dbff977d12), [программатор](https://djptrvch.github.io/SMC-Pad-Controller/sincoota-005-buttons/) |
@@ -24,6 +24,11 @@
 - На Linux со Swift 6.0.3 прошли все 723 Core-теста, включая MIDI, контроллеры и уровни DIO.
 - Xcode собрал Debug для iOS ARM64 и проверил ресурсы приложения. В Swift 5 прошёл разбор исходников, стенд MIDI подтвердил копирование нот, длины и параметр-локов, работу пустого источника и одиночный тап. [GitHub Actions](https://github.com/djPtrvch/JAMbo/actions/runs/50679041089)
 - Проверки на физическом iPad для объединённой ревизии открыты. Нужны проверка Bluetooth и USB MIDI с JAMboPAD, копирование шага и прослушивание DIO с разными уровнями Resonance.
+
+## Оптимизация отрисовки SAMPLER
+
+- Ветка [`codex/sampler-waveform-cpu`](https://github.com/djPtrvch/JAMbo/tree/codex/sampler-waveform-cpu), ревизия [`2ea0dab5ae60b9bc040209b8eb3af3ba36f277dc`](https://github.com/djPtrvch/JAMbo/commit/2ea0dab5ae60b9bc040209b8eb3af3ba36f277dc), поверх общей базы 0.18. Указатели воспроизведения в NORMAL и WARP отрисовываются отдельным слоем. Форма волны и огибающая обновляются при изменении параметров редактора, включая перетаскивание маркеров фейда.
+- Просмотрена разница исходников. Сборки и тесты по указанию пользователя пропущены. Замер CPU и проверка жестов на iPad открыты.
 
 ## Восстановление BT + KNOB BANK справа — 0.18
 
