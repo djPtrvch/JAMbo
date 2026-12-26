@@ -35,19 +35,55 @@ final class SamplerTests: XCTestCase {
 
     private let center: Float = Float(cos(Double.pi / 4))
 
-    func testSampleFadeKeepsSourceAndBothChannels() {
-        let source = SampleData(left: Array(repeating: 1, count: 100), right: Array(repeating: -0.5, count: 100))
-        let input = SampleEdit.fade(source, fraction: 0.1, fromStart: true)
-        let both = SampleEdit.fade(input, fraction: 0.2, fromStart: false)
-        XCTAssertEqual(both.frames, 100)
-        XCTAssertEqual(both.left[0], 0)
-        XCTAssertEqual(both.right[99], 0)
-        XCTAssertEqual(both.left[50], 1)
-        XCTAssertEqual(both.right[50], -0.5)
-        XCTAssertLessThan(both.left[1], both.left[5])
-        XCTAssertGreaterThan(both.left[90], both.left[98])
+    func testSampleFadesRoundTripAndPlaybackKeepSource() throws {
+        let frames = 4800
+        let key = "k"
+        let source = SampleData(left: Array(repeating: 1, count: frames),
+                                right: Array(repeating: -0.5, count: frames))
+        var p = project(key)
+        let neutral = try JSONEncoder().encode(p)
+        XCTAssertTrue(try JSONDecoder().decode(Project.self, from: neutral).sampleFades.isEmpty)
+        p.sampleFades[key] = SampleFades(fadeIn: 960, fadeOut: 1440)
+        let restored = try JSONDecoder().decode(Project.self, from: JSONEncoder().encode(p))
+        XCTAssertEqual(restored.sampleFades, p.sampleFades)
+
+        func preview(_ project: Project) -> (l: [Float], r: [Float]) {
+            let core = AudioCore(master: false)
+            core.publish(project, samples: [key: source])
+            core.events.push(.preview(hash: SoundKey.hash(key), a: 0, b: 1))
+            return render(core, frames: frames)
+        }
+        let edited = preview(restored)
+        p.sampleFades[key] = nil
+        let dry = preview(p)
+        for i in [0, 480, 1200, 4079] {
+            let gain = restored.sampleFades[key]!.gain(at: Double(i), frames: frames)
+            XCTAssertEqual(edited.l[i], dry.l[i] * gain, accuracy: 0.0001)
+            XCTAssertEqual(edited.r[i], dry.r[i] * gain, accuracy: 0.0001)
+        }
+        XCTAssertEqual(restored.sampleFades[key]!.gain(at: 480, frames: frames), 0.5, accuracy: 0.001)
+        XCTAssertGreaterThan(dry.l[480], edited.l[480])
         XCTAssertEqual(source.left[0], 1)
-        XCTAssertEqual(source.right[99], -0.5)
+        XCTAssertEqual(source.right[frames - 1], -0.5)
+    }
+
+    func testSampleFadeIsSmoothedWhenPlayingVoiceAdoptsSnapshot() {
+        let core = AudioCore(master: false)
+        let source = dc(48000)
+        var p = project()
+        core.publish(p, samples: ["k": source])
+        core.events.push(.noteOn(track: 0, note: 48, id: 1, velocity: 1))
+        let before = render(core, frames: 4800).l
+        p.sampleFades["k"] = SampleFades(fadeIn: 24000)
+        core.publish(p, samples: ["k": source])
+        let changed = render(core, frames: 2400).l
+        XCTAssertEqual(changed[0], before.last!, accuracy: 0.001)
+        XCTAssertLessThan(abs(changed.last!), abs(before.last!) * 0.3)
+        p.sampleFades["k"] = nil
+        core.publish(p, samples: ["k": source])
+        let restored = render(core, frames: 2400).l
+        XCTAssertEqual(restored[0], changed.last!, accuracy: 0.001)
+        XCTAssertEqual(restored.last!, before.last!, accuracy: 0.001)
     }
 
     func testOneStepNoteAttackAndDecay() {

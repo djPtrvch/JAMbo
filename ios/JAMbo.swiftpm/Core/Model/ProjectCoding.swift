@@ -223,6 +223,7 @@ extension Project {
         arrEndStop = c.value("arrEndStop", false)
         plusCopy = c.value("plusCopy", false)
         files = c.value("files", [String: String]())
+        sampleFades = c.value("sampleFades", [String: SampleFades]())
         roots = c.value("roots", [String: Int]())
         rowLoop = c.value("rowLoop", true)
         arrowSwitch = c.value("arrowSwitch", false)
@@ -256,6 +257,7 @@ extension Project {
         try c.write(arrEndStop, "arrEndStop")
         try c.write(plusCopy, "plusCopy")
         try c.write(files, "files")
+        if !sampleFades.isEmpty { try c.write(sampleFades, "sampleFades") }
         try c.write(roots, "roots")
         try c.write(rowLoop, "rowLoop")
         try c.write(arrowSwitch, "arrowSwitch")

@@ -400,6 +400,10 @@ extension AppModel {
                 self.edit { p in
                     p.files[newKey] = name
                     if let r = root { p.roots[newKey] = r }
+                    if let fades = p.sampleFades[key] {
+                        let adjusted = fades.limited(to: out.frames)
+                        if !adjusted.isEmpty && p.sampleFades[newKey] == nil { p.sampleFades[newKey] = adjusted }
+                    }
                     carry?(&p.tracks[i], key, newKey)
                     p.tracks[i].replaceSample(key, newKey)
                 }
@@ -441,9 +445,11 @@ extension AppModel {
         })
     }
 
-    func fadeSample(_ fraction: Double, fromStart: Bool) {
-        guard fraction > 0 else { return }
-        applySameLength { SampleEdit.fade($0, fraction: fraction, fromStart: fromStart) }
+    func setSampleFades(_ value: SampleFades, key: String) {
+        guard key == editorKey, let data = sample(key) else { return }
+        let fades = value.limited(to: data.frames)
+        guard fades != (project.sampleFades[key] ?? SampleFades()) else { return }
+        edit { $0.sampleFades[key] = fades.isEmpty ? nil : fades }
     }
 
     func normalizeSample() {

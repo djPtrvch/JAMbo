@@ -120,6 +120,7 @@ extension Project {
         }
         // Имена сэмплов и их ноты — из other, если своих нет.
         for (key, name) in other.files where files[key] == nil { files[key] = name }
+        for (key, fades) in other.sampleFades where sampleFades[key] == nil { sampleFades[key] = fades }
         for (key, note) in other.roots where roots[key] == nil { roots[key] = note }
         fillRows()
         return n

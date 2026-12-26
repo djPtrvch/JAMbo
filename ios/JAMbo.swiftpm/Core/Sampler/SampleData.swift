@@ -57,25 +57,67 @@ public final class SampleData: @unchecked Sendable {
     }
 }
 
+/// Длины фейдов в кадрах исходного файла, общие для ссылок на этот сэмпл в проекте.
+public struct SampleFades: Codable, Equatable, Sendable {
+    public var fadeIn: Int
+    public var fadeOut: Int
+
+    public init(fadeIn: Int = 0, fadeOut: Int = 0) {
+        self.fadeIn = fadeIn
+        self.fadeOut = fadeOut
+    }
+
+    public var isEmpty: Bool { fadeIn == 0 && fadeOut == 0 }
+
+    public func limited(to frames: Int) -> SampleFades {
+        let end = max(0, frames - 1)
+        return SampleFades(fadeIn: min(end, max(0, fadeIn)), fadeOut: min(end, max(0, fadeOut)))
+    }
+
+    /// Отсчёт в координатах файла: одинаково для слайса, реверса и WARP.
+    @inline(__always)
+    public func gain(at position: Double, frames: Int) -> Float {
+        var gain: Float = 1
+        if fadeIn > 0 && position < Double(fadeIn) {
+            gain = Biquad.mix(Float(max(0, position) / Double(fadeIn)))
+        }
+        let remaining = Double(frames - 1) - position
+        if fadeOut > 0 && remaining < Double(fadeOut) {
+            gain *= Biquad.mix(Float(max(0, remaining) / Double(fadeOut)))
+        }
+        return gain
+    }
+}
+
+/// Мягко подхватывает правку фейда уже звучащим голосом.
+struct SampleFadeMix {
+    var fades = SampleFades()
+    private var correction: Float = 0
+    var enabled: Bool { !fades.isEmpty || correction != 0 }
+
+    mutating func update(_ next: SampleFades, position: Double, frames: Int) {
+        guard next != fades else { return }
+        let before = max(0, min(1, fades.gain(at: position, frames: frames) + correction))
+        fades = next
+        correction = before - next.gain(at: position, frames: frames)
+    }
+
+    @inline(__always)
+    mutating func gain(at position: Double, frames: Int) -> Float {
+        let value = fades.gain(at: position, frames: frames)
+        if correction == 0 { return value }
+        let gain = max(0, min(1, value + correction))
+        // Постоянная времени ~5 мс при 48 кГц.
+        correction *= 0.995842
+        if abs(correction) < 1e-5 { correction = 0 }
+        return gain
+    }
+}
+
 /// Правки сэмпла в редакторе (TRIM, NORMALIZE, MONO) и данные для рисования.
 public enum SampleEdit {
     /// TRIM: оставить отрезок a…b (доли длины).
     // Правки — прямо по буферам, циклы while без вызовов функций (отладочная сборка Playgrounds не оптимизирует).
-
-    /// Сглаживание края S-кривой. Источник остаётся доступен для UNDO.
-    public static func fade(_ source: SampleData, fraction: Double, fromStart: Bool) -> SampleData {
-        let out = trim(source, 0, 1)
-        guard fraction.isFinite, fraction > 0 else { return out }
-        let count = min(source.frames, max(2, Int((min(1, fraction) * Double(source.frames)).rounded())))
-        guard count > 1 else { return out }
-        for i in 0..<count {
-            let index = fromStart ? i : source.frames - 1 - i
-            let gain = Biquad.mix(Float(i) / Float(count - 1))
-            out.left[index] *= gain
-            if out.channels == 2 { out.right[index] *= gain }
-        }
-        return out
-    }
 
     public static func trim(_ s: SampleData, _ a: Double, _ b: Double) -> SampleData {
         let (i0, i1) = trimRange(s.frames, a, b)

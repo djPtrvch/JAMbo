@@ -103,6 +103,15 @@ struct SampleEditor: View {
                 FrameTimeline(fps: 60, paused: model.headCount == 0) { _ in
                     if model.editorWarp { warpCanvas(key, d, size) } else { canvas(key, d, size) }
                 }
+                if let f = touches.values.first(where: { $0.kind == .fade }), !model.editorWarp {
+                    Text(String(format: "%.0f ms", Double(f.fadeFrames) * 1000 / AudioCore.sampleRate))
+                        .font(.system(size: 12, weight: .semibold)).monospacedDigit()
+                        .foregroundStyle(theme.text)
+                        .padding(6)
+                        .background(theme.bg.opacity(0.9), in: RoundedRectangle(cornerRadius: 6))
+                        .position(x: min(size.width - 35, max(35, f.x)), y: SampleEditor.top + 17)
+                        .allowsHitTesting(false)
+                }
                 if let t = tip {
                     Text(t.text).font(.system(size: 12, weight: .semibold)).monospacedDigit()
                         .multilineTextAlignment(.center)
@@ -114,12 +123,7 @@ struct SampleEditor: View {
                 }
             }
             .rectangularHitArea()
-            .gesture(fingers(d, size))
-            .overlay {
-                if !model.editorWarp {
-                    SampleFadeHandles(model: model, geometry: EditorGeometry(size: size, view: view), frames: d.frames)
-                }
-            })
+            .gesture(fingers(d, size)))
         } else {
             AnyView(Text(model.channel != .track ? "Select a track to edit its sample." : "No sample on this track — LOAD a file or REC.")
                 .font(.system(size: 13)).foregroundStyle(theme.dim)
@@ -139,13 +143,16 @@ struct SampleEditor: View {
         let refused: Int = model.refusedFlag.until > now ? model.refusedFlag.idx : -1
         let colors = EditorColors(theme: theme)
         let s = sel
+        let fades = previewFades(key, frames: d.frames)
         let v = view
         return Canvas { ctx, sz in
             let g = EditorGeometry(size: sz, view: v)
             EditorDraw.lanes(ctx, g, lanes, colors)
             EditorDraw.trim(ctx, g, s, colors)
+            EditorDraw.fadeCurve(ctx, g, fades, frames: d.frames, colors)
             EditorWarpDraw.ghosts(ctx, g, warp, colors)
             EditorDraw.flags(ctx, g, marks, notes, held, refused, colors)
+            EditorDraw.fadeFlags(ctx, g, fades, frames: d.frames, colors)
             EditorDraw.heads(ctx, g, heads, colors)
             EditorDraw.scrollbar(ctx, g, colors)
         }
@@ -202,10 +209,41 @@ struct SampleEditor: View {
         return EditorGeometry(size: size, view: view)
     }
 
+    private func previewFades(_ key: String, frames: Int) -> SampleFades {
+        var fades = (model.project.sampleFades[key] ?? SampleFades()).limited(to: frames)
+        if let draft = touches.values.first(where: { $0.kind == .fade && $0.fadeKey == key }) {
+            if draft.trimB { fades.fadeOut = draft.fadeFrames } else { fades.fadeIn = draft.fadeFrames }
+        }
+        return fades
+    }
+
+    private func fadeAt(_ p: CGPoint, _ g: EditorGeometry, _ d: SampleData) -> Bool? {
+        guard p.y >= 0, p.y < SampleEditor.top else { return nil }
+        // При наложении нота доступна в верхней половине флажка, фейд — в нижней.
+        if p.y < Self.flagY + Self.flagH / 2 && flagAt(p, g) >= 0 { return nil }
+        let fades = previewFades(model.editorKey, frames: d.frames)
+        let points = EditorDraw.fadePoints(g, fades, frames: d.frames)
+        let hits = points.filter { abs(p.x - $0.x) <= 20 }
+        return hits.min { abs($0.x - p.x) < abs($1.x - p.x) }?.out
+    }
+
     private func down(_ id: SpatialEventCollection.Event.ID, _ p: CGPoint, _ d: SampleData, _ size: CGSize) {
         let g = geometry(size)
         // Идёт масштаб или прокрутка (палец на поле): второй палец флажки и метки не берёт (7.11).
         let navigating: Bool = touches.values.contains(where: { $0.kind == .nav })
+        if touches.values.contains(where: { $0.kind == .fade }) { return }
+        if !model.editorWarp, !navigating, let out = fadeAt(p, g, d) {
+            let key = model.editorKey
+            let fades = previewFades(key, frames: d.frames)
+            var t = EditorTouch(kind: .fade, trimB: out, p0: p)
+            t.fadeKey = key
+            t.fadeFrames = out ? fades.fadeOut : fades.fadeIn
+            t.b0 = Double(t.fadeFrames)
+            t.span0 = view.span
+            t.x = p.x
+            touches[id] = t
+            return
+        }
         if model.editorWarp {
             // Верхний флажок: место метки в сэмпле.
             let top: Int = p.y < SampleEditor.top && !navigating ? warpTopHit(p, g, d) : -1
@@ -259,6 +297,15 @@ struct SampleEditor: View {
         let g = geometry(size)
         let dur: Double = d.duration
         switch t.kind {
+        case .fade:
+            guard t.moved || abs(p.x - t.p0.x) >= 2 else { return }
+            t.moved = true
+            let direction: Double = t.trimB ? -1 : 1
+            let delta = direction * Double(p.x - t.p0.x) / Double(max(1, size.width)) * t.span0
+            let last = max(0, d.frames - 1)
+            let frames = min(Double(last), max(0, t.b0 + delta * Double(last)))
+            t.fadeFrames = Int(frames.rounded())
+            t.x = p.x
         case .trim:
             // Между маркерами обрезки — не меньше 64 отсчётов.
             let gap: Double = min(0.5, 64 / Double(d.frames))
@@ -356,7 +403,20 @@ struct SampleEditor: View {
     }
 
     private func up(_ id: SpatialEventCollection.Event.ID, _ p: CGPoint, _ size: CGSize, cancelled: Bool) {
+        if !cancelled, let draft = touches[id], draft.kind == .fade,
+           draft.fadeKey == model.editorKey, let data = model.sample(draft.fadeKey) {
+            move(id, p, data, size)
+        }
         guard let t = touches.removeValue(forKey: id) else { return }
+        if t.kind == .fade {
+            if !cancelled, let d = model.sample(t.fadeKey), model.editorKey == t.fadeKey {
+                var fades = previewFades(t.fadeKey, frames: d.frames)
+                if t.trimB { fades.fadeOut = t.fadeFrames } else { fades.fadeIn = t.fadeFrames }
+                model.setSampleFades(fades, key: t.fadeKey)
+            }
+            lastTap = (.distantPast, 0, -1)
+            return
+        }
         if !touches.values.contains(where: { $0.kind != .nav }) { tip = nil }
         if t.kind == .warpTop {
             // Отпустили: метка — на место под линией, доля — к ближайшей линии GRID.
@@ -536,7 +596,7 @@ struct EditorWindow: Equatable {
 }
 
 struct EditorTouch {
-    enum Kind { case trim, slice, warp, warpTop, nav }
+    enum Kind { case trim, slice, warp, warpTop, fade, nav }
     let downAt: Date = Date()
     let kind: Kind
     var trimB: Bool = false
@@ -551,6 +611,8 @@ struct EditorTouch {
     /// WARP: доля метки в начале перетаскивания; взяли саму метку (флажок, линию), а не выделенную из полосы.
     var b0: Double = 0
     var onMark: Bool = false
+    var fadeKey = ""
+    var fadeFrames = 0
     /// WARP, верхний флажок: где сейчас линия метки (x на экране); f0 — сдвиг пальца от линии.
     var x: CGFloat = 0
     /// Номер «метки» START (метки начала ещё нет).
@@ -575,60 +637,5 @@ struct EditorGeometry {
     func frac(_ x: CGFloat) -> Double {
         let f: Double = view.a + Double(x / max(1, size.width)) * view.span
         return min(1, max(0, f))
-    }
-}
-
-
-/// Угловые ручки применяют ровно одну правку при отпускании пальца.
-private struct SampleFadeHandles: View {
-    let model: AppModel
-    let geometry: EditorGeometry
-    let frames: Int
-    @GestureState private var left: CGFloat = 0
-    @GestureState private var right: CGFloat = 0
-
-    var body: some View {
-        let start = geometry.x(0)
-        let end = geometry.x(1)
-        ZStack(alignment: .topLeading) {
-            if start >= -1 { handle(start, fromStart: true, delta: left, state: $left) }
-            if end <= geometry.size.width + 1 { handle(end, fromStart: false, delta: right, state: $right) }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }
-
-    private func handle(_ edge: CGFloat, fromStart: Bool, delta: CGFloat, state: GestureState<CGFloat>) -> some View {
-        let inward: CGFloat = fromStart ? 1 : -1
-        let x = edge + delta * inward
-        let label = fromStart ? "Fade In" : "Fade Out"
-        return ZStack {
-            Path { path in
-                path.move(to: CGPoint(x: edge, y: 38))
-                path.addQuadCurve(to: CGPoint(x: x, y: 8),
-                                  control: CGPoint(x: edge + (x - edge) * 0.65, y: 9))
-            }
-            .stroke(theme.accent, lineWidth: 1)
-            .opacity(delta > 0 ? 1 : 0)
-            .allowsHitTesting(false)
-            Image(systemName: "triangle.fill")
-                .rotationEffect(.degrees(fromStart ? 90 : -90))
-                .font(.system(size: 9))
-                .foregroundStyle(theme.accent)
-                .frame(width: 30, height: 32)
-                .contentShape(Rectangle())
-                .position(x: min(geometry.size.width - 15, max(15, x)), y: 15)
-                .accessibilityLabel(label)
-                .accessibilityAction { model.fadeSample(min(0.5, 240 / Double(frames)), fromStart: fromStart) }
-                .gesture(DragGesture(minimumDistance: 2)
-                    .updating(state) { value, current, _ in
-                        current = max(0, min(geometry.size.width / 2, value.translation.width * inward))
-                    }
-                    .onEnded { value in
-                        let width = max(1, geometry.size.width)
-                        let distance = max(0, min(width / 2, value.translation.width * inward))
-                        let fraction = Double(distance / width) * geometry.view.span
-                        model.fadeSample(fraction, fromStart: fromStart)
-                    })
-        }
     }
 }

@@ -100,6 +100,8 @@ extension Sampler {
         note[v] = n
         srcL[v] = d.eLeft[e]
         srcR[v] = d.eRight[e]
+        srcFades[v] = SampleFadeMix()
+        srcFades[v].fades = d.eFades[e]
         srcFrames[v] = d.eFrames[e]
         stereo[v] = d.eChannels[e] == 2 ? 1 : 0
         start[v] = frame
@@ -270,12 +272,20 @@ extension Sampler {
                 }
                 track[v] = t2
             }
-            if let l = srcL[v], !d.holds(l) { fade(v, at: now, tau: 0.0015) }
+            if let l = srcL[v] {
+                let entry = d.bufferEntry(l)
+                if entry >= 0 { srcFades[v].update(d.eFades[entry], position: pos[v], frames: srcFrames[v]) }
+                else { fade(v, at: now, tau: 0.0015) }
+            }
         }
         if let o = old, !d.rebind { moveSynthNotes(o, d, now) }
         // Предпрослушка ▶ держит указатели прошлого снимка: сэмпла в новом нет — гаснет (~40 мс, прошлый снимок
         // живёт ещё 0,5 с), иначе после выгрузки сэмпла колбэк читал бы освобождённую память.
-        if let l = pvL, !d.holds(l) { pvStop = true }
+        if let l = pvL {
+            let entry = d.bufferEntry(l)
+            if entry >= 0 { pvFades.update(d.eFades[entry], position: pvPos, frames: pvFrames) }
+            else { pvStop = true }
+        }
         synth?.adopt(d, now: now)
         guard let o = old else { return }
         let n = Swift.min(d.trackCount, o.trackCount)

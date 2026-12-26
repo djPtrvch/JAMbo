@@ -11,6 +11,9 @@ extension Sampler {
         let f = Double(d.eFrames[e])
         pvL = d.eLeft[e]
         pvR = d.eRight[e]
+        pvFades = SampleFadeMix()
+        pvFades.fades = d.eFades[e]
+        pvFrames = d.eFrames[e]
         pvStereo = d.eChannels[e] == 2
         pvPos = Swift.max(0, Swift.min(1, a)) * f
         pvEnd = Swift.max(0, Swift.min(1, b)) * f
@@ -39,7 +42,8 @@ extension Sampler {
             }
             let j = Int(pvPos)
             let remain = Float((pvEnd - pvPos) / (0.004 * sr))
-            let g = pvGain * Swift.min(1, remain)
+            var g = pvGain * Swift.min(1, remain)
+            if pvFades.enabled { g *= pvFades.gain(at: pvPos, frames: pvFrames) }
             let xl = l[j]
             let xr = pvStereo ? r[j] : xl
             left[i] += xl * g

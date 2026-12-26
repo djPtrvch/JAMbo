@@ -458,6 +458,7 @@ public struct ProjectMore: Equatable, Sendable {
     public var plusCopy: Bool = false
     /// Имена сэмплов (ключ по содержимому → имя файла) и определённая высота (MIDI-нота, только для индикации).
     public var files: [String: String] = [:]
+    public var sampleFades: [String: SampleFades] = [:]
     public var roots: [String: Int] = [:]
     /// LOOP ROW: играющая строка повторяется бесконечно (по умолчанию включена).
     public var rowLoop: Bool = true
@@ -567,6 +568,10 @@ public struct Project: Codable, Equatable, Sendable {
     public var files: [String: String] {
         get { return moreBox[0].files }
         set { moreBox[0].files = newValue }
+    }
+    public var sampleFades: [String: SampleFades] {
+        get { return moreBox[0].sampleFades }
+        set { moreBox[0].sampleFades = newValue }
     }
     public var roots: [String: Int] {
         get { return moreBox[0].roots }

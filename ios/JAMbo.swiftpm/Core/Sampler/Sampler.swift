@@ -42,6 +42,7 @@ public final class Sampler: RenderJobs {
     let serial = UnsafeMutablePointer<Int>.allocate(capacity: slots)
     let srcL = UnsafeMutablePointer<UnsafeMutablePointer<Float>?>.allocate(capacity: slots)
     let srcR = UnsafeMutablePointer<UnsafeMutablePointer<Float>?>.allocate(capacity: slots)
+    let srcFades = UnsafeMutablePointer<SampleFadeMix>.allocate(capacity: slots)
     let srcFrames = UnsafeMutablePointer<Int>.allocate(capacity: slots)
     let stereo = UnsafeMutablePointer<UInt8>.allocate(capacity: slots)
     let start = UnsafeMutablePointer<Int64>.allocate(capacity: slots)
@@ -152,6 +153,8 @@ public final class Sampler: RenderJobs {
     // Предпрослушка (▶ редактора): сэмпл в исходной высоте сразу на выход.
     var pvL: UnsafeMutablePointer<Float>?
     var pvR: UnsafeMutablePointer<Float>?
+    var pvFades = SampleFadeMix()
+    var pvFrames = 0
     var pvPos: Double = 0
     var pvEnd: Double = 0
     var pvGain: Float = 0
@@ -184,6 +187,7 @@ public final class Sampler: RenderJobs {
         serial.initialize(repeating: 0, count: s)
         srcL.initialize(repeating: nil, count: s)
         srcR.initialize(repeating: nil, count: s)
+        srcFades.initialize(repeating: SampleFadeMix(), count: s)
         srcFrames.initialize(repeating: 0, count: s)
         stereo.initialize(repeating: 0, count: s)
         start.initialize(repeating: 0, count: s)
@@ -253,6 +257,7 @@ public final class Sampler: RenderJobs {
         for p in [decayK, env, fadeK, fadeG, level, pan, width, widthPhase, z, fdip, lockVal, busL, busR, outL, outR, volCur, gateCur, scratch] as [UnsafeMutablePointer<Float>] {
             p.deallocate()
         }
+        srcFades.deallocate()
         srcL.deallocate()
         onsetAt.deallocate()
         srcR.deallocate()
@@ -384,6 +389,8 @@ public final class Sampler: RenderJobs {
         let sub = 32
         let ks: Double = 1 - exp(-Double(sub) / (0.01 * sr))
         let kf: Double = 1 - exp(-Double(sub) / (0.015 * sr))
+        let sampleFades = srcFades + v
+        let hasSampleFades = sampleFades.pointee.enabled
         let frames = srcFrames[v]
         let st = stereo[v] != 0
         let widthT = VoiceParam.widthGain(val(VoiceParam.width))
@@ -477,7 +484,8 @@ public final class Sampler: RenderJobs {
                 let remain: Double = rt > 1e-9 ? (endPos[v] - pos[v]) / rt
                     : (rt < -1e-9 ? (pos[v] - beginPos[v]) / -rt : 1e12)
                 let eg = Float(Swift.min(1, remain / edge[v]))
-                let g: Float = e * eg * lv * fadeG[v]
+                var g: Float = e * eg * lv * fadeG[v]
+                if hasSampleFades { g *= sampleFades.pointee.gain(at: pos[v], frames: frames) }
                 var a: Float = (ts ? tsL[j] : Sampler.cubic(l, frames, pos[v])) * g
                 var b: Float = st ? (ts ? tsR[j] : Sampler.cubic(r, frames, pos[v])) * g : 0
                 // Фильтр (прямая форма I).

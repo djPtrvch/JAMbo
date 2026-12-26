@@ -327,6 +327,72 @@ enum EditorDraw {
         }
     }
 
+    /// Координаты треугольников в полосе слайсов; отступ сохраняет скруглённые края.
+    static func fadePoints(_ g: EditorGeometry, _ fades: SampleFades, frames: Int) -> [(x: CGFloat, out: Bool)] {
+        let last = Double(max(1, frames - 1))
+        let inX = g.x(Double(fades.fadeIn) / last)
+        let outX = g.x(1 - Double(fades.fadeOut) / last)
+        let inset: CGFloat = 11
+        var points: [(x: CGFloat, out: Bool)] = []
+        if inX >= -1 && inX <= g.size.width + 1 { points.append((inX, false)) }
+        if outX >= -1 && outX <= g.size.width + 1 { points.append((outX, true)) }
+        if points.count == 2 && abs(inX - outX) < 20 && g.size.width >= 2 * (inset + 10) {
+            let center = max(inset + 10, min(g.size.width - inset - 10, (inX + outX) / 2))
+            return [(center - 10, false), (center + 10, true)]
+        }
+        return points.map { (max(inset, min(g.size.width - inset, $0.x)), $0.out) }
+    }
+
+    static func fadeFlags(_ ctx: GraphicsContext, _ g: EditorGeometry, _ fades: SampleFades, frames: Int, _ c: EditorColors) {
+        let y = SampleEditor.flagY
+        let h = SampleEditor.top - 2 - y
+        let last = Double(max(1, frames - 1))
+        for point in fadePoints(g, fades, frames: frames) {
+            let direction: CGFloat = point.out ? -1 : 1
+            let length = point.out ? fades.fadeOut : fades.fadeIn
+            if length > 0 {
+                let fraction = Double(length) / last
+                let end = g.x(point.out ? 1 - fraction : fraction)
+                var connector = Path()
+                connector.move(to: CGPoint(x: end, y: SampleEditor.top))
+                connector.addLine(to: CGPoint(x: point.x, y: y + h))
+                ctx.stroke(connector, with: .color(c.accent.opacity(0.85)), lineWidth: 1)
+            }
+            var triangle = Path()
+            triangle.move(to: CGPoint(x: point.x - 8 * direction, y: y))
+            triangle.addLine(to: CGPoint(x: point.x - 8 * direction, y: y + h))
+            triangle.addLine(to: CGPoint(x: point.x + 8 * direction, y: y + h / 2))
+            triangle.closeSubpath()
+            ctx.fill(triangle, with: .color(c.accent))
+        }
+    }
+
+    static func fadeCurve(_ ctx: GraphicsContext, _ g: EditorGeometry, _ fades: SampleFades, frames: Int, _ c: EditorColors) {
+        guard !fades.isEmpty else { return }
+        let last = Double(max(1, frames - 1))
+        let top = SampleEditor.top
+        let bottom = g.size.height - 5
+        var wave = ctx
+        wave.clip(to: Path(CGRect(x: 0, y: top, width: g.size.width, height: max(0, bottom - top))))
+        for out in [false, true] {
+            let length = Double(out ? fades.fadeOut : fades.fadeIn) / last
+            guard length > 0 else { continue }
+            let start = g.x(out ? 1 : 0)
+            let end = g.x(out ? 1 - length : length)
+            let dx = end - start
+            var curve = Path()
+            curve.move(to: CGPoint(x: start, y: bottom))
+            curve.addCurve(to: CGPoint(x: end, y: top),
+                           control1: CGPoint(x: start + dx / 3, y: bottom),
+                           control2: CGPoint(x: end - dx / 3, y: top))
+            var shade = curve
+            shade.addLine(to: CGPoint(x: start, y: top))
+            shade.closeSubpath()
+            wave.fill(shade, with: .color(c.bg.opacity(0.35)))
+            wave.stroke(curve, with: .color(c.accent.opacity(0.85)), lineWidth: 1)
+        }
+    }
+
     /// Маркеры нарезки: линия и флажок-пятиугольник острием вниз с нотой; тянут или держат — жёлтый, отказ — красный.
     static func flags(_ ctx: GraphicsContext, _ g: EditorGeometry, _ marks: [SliceMark], _ notes: [Int], _ held: Set<Int>,
                       _ refused: Int, _ c: EditorColors) {

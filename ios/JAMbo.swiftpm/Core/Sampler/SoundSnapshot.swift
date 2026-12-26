@@ -110,6 +110,7 @@ public struct SoundData {
     public var eLeft: UnsafeMutablePointer<UnsafeMutablePointer<Float>?>
     public var eRight: UnsafeMutablePointer<UnsafeMutablePointer<Float>?>
     public var eFrames: UnsafeMutablePointer<Int>
+    public var eFades: UnsafeMutablePointer<SampleFades>
     public var eChannels: UnsafeMutablePointer<Int32>
     public var eSliceStart: UnsafeMutablePointer<Int32>
     public var eSliceCount: UnsafeMutablePointer<Int32>
@@ -230,16 +231,16 @@ public struct SoundData {
         return -1
     }
 
-    /// Есть ли в снимке буфер data (голос, который его читает, может звучать дальше).
+    /// Индекс буфера в новом снимке; используется звучащими голосами и предпрослушкой.
     @inline(__always)
-    public func holds(_ data: UnsafeMutablePointer<Float>) -> Bool {
+    func bufferEntry(_ data: UnsafeMutablePointer<Float>) -> Int {
         let n = entryTotal
         var k = 0
         while k < n {
-            if eLeft[k] == data { return true }
+            if eLeft[k] == data { return k }
             k += 1
         }
-        return false
+        return -1
     }
 }
 
@@ -286,7 +287,8 @@ public final class SoundSnapshot: @unchecked Sendable {
             midiOut: .allocate(capacity: tracks), sound: .allocate(capacity: tracks2),
             entryStart: .allocate(capacity: tracks2), entryCount: .allocate(capacity: tracks2),
             eHash: .allocate(capacity: entries), eLeft: .allocate(capacity: entries), eRight: .allocate(capacity: entries),
-            eFrames: .allocate(capacity: entries), eChannels: .allocate(capacity: entries),
+            eFrames: .allocate(capacity: entries), eFades: .allocate(capacity: entries),
+            eChannels: .allocate(capacity: entries),
             eSliceStart: .allocate(capacity: entries), eSliceCount: .allocate(capacity: entries),
             eBpm: .allocate(capacity: entries), eOnsets: .allocate(capacity: entries),
             eOnsetCount: .allocate(capacity: entries),
@@ -400,6 +402,7 @@ public final class SoundSnapshot: @unchecked Sendable {
         d.eLeft.initialize(repeating: nil, count: entries)
         d.eRight.initialize(repeating: nil, count: entries)
         d.eFrames.initialize(repeating: 0, count: entries)
+        d.eFades.initialize(repeating: SampleFades(), count: entries)
         d.eChannels.initialize(repeating: 1, count: entries)
         d.eSliceStart.initialize(repeating: 0, count: entries)
         d.eSliceCount.initialize(repeating: 0, count: entries)
@@ -496,6 +499,7 @@ public final class SoundSnapshot: @unchecked Sendable {
                 d.eRight[e] = s.right
                 d.eFrames[e] = s.frames
                 d.eChannels[e] = Int32(s.channels)
+                d.eFades[e] = (project.sampleFades[key] ?? SampleFades()).limited(to: s.frames)
                 // Темп файла — только у дорожки в TSTR (определяется один раз на сэмпл).
                 // С метками варпинга — и у дорожки в PTCH (▶ WARP играет в Rate Stretch).
                 let wi: WarpInfo? = snd.warps?[key]
@@ -536,6 +540,7 @@ public final class SoundSnapshot: @unchecked Sendable {
             d.eRight[e] = s.right
             d.eFrames[e] = s.frames
             d.eChannels[e] = Int32(s.channels)
+            d.eFades[e] = (project.sampleFades[key] ?? SampleFades()).limited(to: s.frames)
             d.eSliceStart[e] = Int32(sl)
             d.eSliceCount[e] = 0
             e += 1
@@ -578,6 +583,7 @@ public final class SoundSnapshot: @unchecked Sendable {
         data.eLeft.deallocate()
         data.eRight.deallocate()
         data.eFrames.deallocate()
+        data.eFades.deallocate()
         data.eChannels.deallocate()
         data.eSliceStart.deallocate()
         data.eSliceCount.deallocate()
