@@ -68,6 +68,17 @@ final class DiodeLevelTests: XCTestCase {
         }
     }
 
+    func testWideOpenSquareKeepsLimiterHeadroom() {
+        // Максимальные пики на статической сетке были у нижних нот квадрата.
+        for note in [24.0, 36.0] {
+            let signal = oscillator(1, note: note)
+            for resonance in [0.0, 0.1] {
+                let peak = levels(outputs(signal, hz: 20_000, q: 0.7 + 18 * resonance)[2]).peak
+                XCTAssertLessThan(peak, 0.85)
+            }
+        }
+    }
+
     func testResonanceStillReducesBassAtVoiceLevel() {
         let signal = oscillator(1)
         let quietResonance = levels(outputs(signal, hz: 8000, q: 0.7)[2]).rms
@@ -80,14 +91,14 @@ final class DiodeLevelTests: XCTestCase {
     func testSmallSignalMatchesStinchcombeTransfer() {
         // Независимый расчёт полной H(s) из diode2, s = j·2fs·tan(πf/fs).
         // Эталон RC2 включает предел устойчивости петли и базовый выходной gain.
-        // Отдельно задан ожидаемый подъём, в том числе на 110 и 1050 Гц при том же Cutoff.
-        let cases: [(cutoff: Double, resonance: Double, tone: Double, rc2DB: Double, makeupDB: Double)] = [
-            (20, 1, 7, -32.7785, 0.6012), (125, 0, 30, -16.1062, 0), (125, 1, 30, -25.6478, 2.6085),
-            (975.15, 0, 7, -20.7452, 0), (975.15, 1, 7, -13.4598, 5.9718),
-            (975.15, 0, 110, -3.5032, 0), (975.15, 0.9, 110, -22.4441, 5.6780),
-            (975.15, 1, 110, -24.0883, 5.9718), (975.15, 1, 1050, 2.2051, 5.9718),
-            (2500, 1, 2600, 5.5043, 6.7800), (20000, 1, 17000, -20.0736, 7.3903),
-            (20000, 0, 17000, -14.0535, 0)
+        // Убираем общую выходную поправку перед сравнением с моделью.
+        let cases: [(cutoff: Double, resonance: Double, tone: Double, rc2DB: Double)] = [
+            (20, 1, 7, -32.7785), (125, 0, 30, -16.1062), (125, 1, 30, -25.6478),
+            (975.15, 0, 7, -20.7452), (975.15, 1, 7, -13.4598),
+            (975.15, 0, 110, -3.5032), (975.15, 0.9, 110, -22.4441),
+            (975.15, 1, 110, -24.0883), (975.15, 1, 1050, 2.2051),
+            (2500, 1, 2600, 5.5043), (20000, 1, 17000, -20.0736),
+            (20000, 0, 17000, -14.0535)
         ]
         let length = Int(sr)
         let amplitude = 1e-6
@@ -107,7 +118,27 @@ final class DiodeLevelTests: XCTestCase {
                 imaginary -= Double(sample) * sin(phase)
             }
             let measured = 20 * log10(2 * hypot(real, imaginary) / (sr * amplitude))
-            XCTAssertEqual(measured, item.rc2DB + item.makeupDB, accuracy: 0.025, "\(item)")
+            let prewarped = sr * tan(.pi * item.cutoff / sr) / (.pi * pow(2, 0.25))
+            let makeup = DiodeLadder.outputMakeup(cutoff: prewarped, resonance: item.resonance * item.resonance)
+            XCTAssertEqual(measured - 20 * log10(makeup), item.rc2DB, accuracy: 0.025, "\(item)")
+        }
+    }
+
+    func testOutputMakeupAtCutoffAndResonanceExtremes() {
+        let closed = 17.0  // Примерно 20 Гц на шкале приложения.
+        let mid = 400.0
+        let open = 40_000.0
+        for resonance in [0.0, 0.25, 1] {
+            XCTAssertLessThanOrEqual(DiodeLadder.outputMakeup(cutoff: closed, resonance: resonance), 1)
+        }
+        let midGain = DiodeLadder.outputMakeup(cutoff: mid, resonance: 0)
+        XCTAssertGreaterThan(midGain, 2)
+        XCTAssertLessThan(DiodeLadder.outputMakeup(cutoff: open, resonance: 0), 1)
+        for cutoff in [closed, mid, open] {
+            let nearMax = DiodeLadder.outputMakeup(cutoff: cutoff, resonance: 0.99)
+            let maxGain = DiodeLadder.outputMakeup(cutoff: cutoff, resonance: 1)
+            XCTAssertGreaterThanOrEqual(maxGain, nearMax)
+            XCTAssertLessThan(maxGain - nearMax, 0.001)
         }
     }
 
@@ -129,6 +160,33 @@ final class DiodeLevelTests: XCTestCase {
                            sr: sr, mix: 1, mixStep: 0)
             }
             XCTAssertTrue(silence.allSatisfy { $0 == 0 })
+        }
+    }
+
+    func testVoiceResetClearsSmoothingOnBothChannels() {
+        let reused = DiodeLadder(slots: 1)
+        let fresh = DiodeLadder(slots: 1)
+        let dry = Array(oscillator(1).prefix(512))
+        for right in [false, true] {
+            var previous = dry
+            previous.withUnsafeMutableBufferPointer {
+                reused.run(0, $0.baseAddress!, $0.count, right: right, hz0: 760, hz1: 760, q0: 18.7, q1: 18.7,
+                           sr: sr, mix: 1, mixStep: 0)
+            }
+        }
+        reused.reset(0)
+        for right in [false, true] {
+            var expected = dry
+            var actual = dry
+            expected.withUnsafeMutableBufferPointer {
+                fresh.run(0, $0.baseAddress!, $0.count, right: right, hz0: 6000, hz1: 6000, q0: 0.7, q1: 0.7,
+                          sr: sr, mix: 1, mixStep: 0)
+            }
+            actual.withUnsafeMutableBufferPointer {
+                reused.run(0, $0.baseAddress!, $0.count, right: right, hz0: 6000, hz1: 6000, q0: 0.7, q1: 0.7,
+                           sr: sr, mix: 1, mixStep: 0)
+            }
+            XCTAssertEqual(actual, expected)
         }
     }
 

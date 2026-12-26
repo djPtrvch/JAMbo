@@ -18,6 +18,7 @@ final class DiodeLadder {
         var cap2 = 0.0, cap3 = 0.0, cap4 = 0.0
         var inputCaps = SIMD4<Double>(repeating: 0)
         var feedbackCaps = SIMD4<Double>(repeating: 0)
+        var makeup = 0.0
     }
 
     private let state: UnsafeMutablePointer<Channel>
@@ -31,6 +32,16 @@ final class DiodeLadder {
 
     func reset(_ voice: Int) {
         (state + voice * 2).update(repeating: Channel(), count: 2)
+    }
+
+    // Относительно выходного каскада RC2. Частота — предыскажённая частота
+    // прототипа; Resonance — квадрат нормализованного положения ручки.
+    @inline(__always)
+    static func outputMakeup(cutoff: Double, resonance: Double) -> Double {
+        let c2 = cutoff * cutoff
+        let cutoffGain = 2.15 * 722_500 * c2 / ((c2 + 10_000) * (c2 + 722_500))
+        let resonanceGain = (2.95 * c2 / (c2 + 62_500)) * resonance * (2 - resonance)
+        return 0.83 + cutoffGain + resonanceGain
     }
 
     func run(_ voice: Int, _ buf: UnsafeMutablePointer<Float>, _ count: Int, right: Bool = false,
@@ -66,6 +77,14 @@ final class DiodeLadder {
         let cutoffScale = sr / (Double.pi * 1.681792830507429)
         let drive = 0.7
         let outputGain = 1.06 * 1.2 / drive
+        // Плавно добавляем усиление (~2,5 мс) и быстрее его снимаем (~0,15 мс),
+        // чтобы при открытии среза не задерживать большой выходной множитель.
+        let makeupRise = 1 / (1 + 0.0025 * sr)
+        let makeupFall = 1 / (1 + 0.00015 * sr)
+        var makeup = channel.pointee.makeup
+        if makeup == 0 {
+            makeup = Self.outputMakeup(cutoff: cutoffScale * g, resonance: resonance)
+        }
         var w = Double(mix)
         let dw = Double(mixStep)
         var i = 0
@@ -125,12 +144,10 @@ final class DiodeLadder {
             cap4 += step4 * (out3 - cap4)
             inputCaps += capStep * (dry - inputCaps)
             feedbackCaps += capStep * (out4 - feedbackCaps)
-            // Компенсация использует уже сглаженные Cutoff и Resonance. При
-            // закрытом фильтре подъём мал, при большом Resonance выход на плато плавный.
-            let cutoff = cutoffScale * g
-            let cutoffWeight = cutoff / (cutoff + 300)
-            let resonanceWeight = resonance * (1.8 - 0.8 * resonance)
-            let makeup = 1 + 1.35 * cutoffWeight * resonanceWeight
+            // Двигаем выходное усиление за интерполируемыми параметрами.
+            let target = Self.outputMakeup(cutoff: cutoffScale * g, resonance: resonance)
+            let change = target - makeup
+            makeup += change * (change > 0 ? makeupRise : makeupFall)
             var wet = (outputGain * makeup) * out3
             // Мягкое колено только для пиков выше 0,85 FS при глубокой модуляции.
             // Вне петли, с единичным наклоном в точке входа и потолком 0,99 FS.
@@ -149,6 +166,6 @@ final class DiodeLadder {
                                   s3: abs(s3) > floor ? s3 : 0, s4: abs(s4) > floor ? s4 : 0,
                                   cap2: abs(cap2) > floor ? cap2 : 0, cap3: abs(cap3) > floor ? cap3 : 0,
                                   cap4: abs(cap4) > floor ? cap4 : 0, inputCaps: inputCaps,
-                                  feedbackCaps: feedbackCaps)
+                                  feedbackCaps: feedbackCaps, makeup: makeup)
     }
 }
