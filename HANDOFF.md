@@ -4,11 +4,11 @@
 
 | Сведения | Ревизия или версия |
 |---|---|
-| Последняя зарегистрированная выдача | **0.17**, [`8f08f02610a7d2cce0a1b299fc64f9f3328ffb3c`](https://github.com/djPtrvch/JAMbo/commit/8f08f02610a7d2cce0a1b299fc64f9f3328ffb3c) — управление EQ мастера и ARP с JAMboPAD, сброс фейда двойным тапом. |
+| Последняя зарегистрированная выдача | **0.18**, [`32456bc89f428d0c4f64da29b5052f44a69bfc00`](https://github.com/djPtrvch/JAMbo/commit/32456bc89f428d0c4f64da29b5052f44a69bfc00) — восстановлено BT + KNOB BANK для EQ справа. |
 | Рабочая ветка | [integration/jambo-stable](https://github.com/djPtrvch/JAMbo/tree/integration/jambo-stable) |
 | Ревизия общей рабочей базы (0.13) | [`6d53065f759197eee2f1cbf86562a9d0110e807f`](https://github.com/djPtrvch/JAMbo/commit/6d53065f759197eee2f1cbf86562a9d0110e807f) — принятая пользователем сборка с Shift + SAVE и калибровкой DIO. |
 | HEAD общей рабочей ветки | [`6d53065f759197eee2f1cbf86562a9d0110e807f`](https://github.com/djPtrvch/JAMbo/commit/6d53065f759197eee2f1cbf86562a9d0110e807f) — исходники 0.13 и профильная документация. Новые задачи начинать с проверенного HEAD `integration/jambo-stable`. |
-| Неинтегрированные изменения | Кандидат **0.17** [`8f08f02610a7d2cce0a1b299fc64f9f3328ffb3c`](https://github.com/djPtrvch/JAMbo/commit/8f08f02610a7d2cce0a1b299fc64f9f3328ffb3c) продолжает 0.16. Общая база — 0.13. |
+| Неинтегрированные изменения | Кандидат **0.18** [`32456bc89f428d0c4f64da29b5052f44a69bfc00`](https://github.com/djPtrvch/JAMbo/commit/32456bc89f428d0c4f64da29b5052f44a69bfc00) поверх 0.17. Парная прошивка Factory 005 0.9.16 собрана локально. В конфигураторе опубликована 0.9.15. Общая база — 0.13. |
 | Предыдущая подтверждённая на iPad ревизия Tonal Balance (0.9) | [`f951d1d7bd1f7e8e56d49998ffaa1cea6290b6ac`](https://github.com/djPtrvch/JAMbo/commit/f951d1d7bd1f7e8e56d49998ffaa1cea6290b6ac). Пользователь подтвердил работу 0.9 и оставил Tonal Balance без изменений для дальнейшей оценки в обычных сессиях. |
 | Последняя подтверждённая на iPad ревизия приложения (0.10 RC3) | [`6cef99b4d8eeb3e23d6a61f319efb9bd7a70b2d4`](https://github.com/djPtrvch/JAMbo/commit/6cef99b4d8eeb3e23d6a61f319efb9bd7a70b2d4) в [`codex/dio-output-compensation`](https://github.com/djPtrvch/JAMbo/tree/codex/dio-output-compensation). Пользователь подтвердил работу кандидата, затем 22.12.2026 утвердил его как общую рабочую базу. Дальнейшая калибровка описана в разделе 0.12 ниже. |
 | Совместимая прошивка JAMboPAD для 0.4 | Factory 005 **0.9.13**, [ревизия прошивки `046aeca`](https://github.com/djPtrvch/SMC-Pad-Controller/commit/046aeca59d9051692794532d2ea793dbff977d12), [программатор](https://djptrvch.github.io/SMC-Pad-Controller/sincoota-005-buttons/) |
@@ -24,6 +24,12 @@
 - На Linux со Swift 6.0.3 прошли все 723 Core-теста, включая MIDI, контроллеры и уровни DIO.
 - Xcode собрал Debug для iOS ARM64 и проверил ресурсы приложения. В Swift 5 прошёл разбор исходников, стенд MIDI подтвердил копирование нот, длины и параметр-локов, работу пустого источника и одиночный тап. [GitHub Actions](https://github.com/djPtrvch/JAMbo/actions/runs/50679041089)
 - Проверки на физическом iPad для объединённой ревизии открыты. Нужны проверка Bluetooth и USB MIDI с JAMboPAD, копирование шага и прослушивание DIO с разными уровнями Resonance.
+
+## Восстановление BT + KNOB BANK справа — 0.18
+
+- Кандидат [`32456bc89f428d0c4f64da29b5052f44a69bfc00`](https://github.com/djPtrvch/JAMbo/commit/32456bc89f428d0c4f64da29b5052f44a69bfc00) в [`codex/jambo-master-eq-pads`](https://github.com/djPtrvch/JAMbo/tree/codex/jambo-master-eq-pads) поверх 0.17. Сочетание BT + KNOB BANK на правом блоке снова переключает EQ. Одиночный KNOB BANK сохраняет UNDO. Удержание BT на левом блоке при нажатии правого KNOB BANK подавляет обычное действие кнопки.
+- Factory 005 0.9.16 [`0d16c7571443dd9bcac2749a030c733c00bae057`](https://github.com/djPtrvch/SMC-Pad-Controller/commit/0d16c7571443dd9bcac2749a030c733c00bae057). Прошли тесты стенда Bluetooth и EQ с ASan/UBSan. Повторная локальная сборка совпала с первым образом. Размер 148 408 из 148 416 байт. [Конфигуратор](https://djptrvch.github.io/SMC-Pad-Controller/sincoota-005-buttons/) по-прежнему предлагает 0.9.15.
+- Разбор Swift 5, Core-тесты и стенд переключения EQ прошли. Проверки на физическом iPad и JAMboPAD открыты. GitHub Actions не запускались.
 
 ## EQ мастера, сочетания JAMboPAD и сброс фейдов — 0.17
 
