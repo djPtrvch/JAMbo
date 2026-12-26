@@ -122,7 +122,7 @@ final class ProjectFileTests: XCTestCase {
         }
         check(Project(), ["version", "bpm", "scale", "root", "fx", "fxAssigns", "master", "satBypass", "cmpBypass",
             "clipBypass", "limBypass", "outVol", "masterEq", "tracks", "chanSeqs", "scenes",
-            "rows", "arrStart", "arrEndStop", "plusCopy", "files", "roots", "rowLoop",
+            "rows", "arrStart", "arrEndStop", "plusCopy", "files", "sampleFades", "roots", "rowLoop",
             "arrowSwitch", "prevRow", "notice", "arrange", "gridHideSteps"])
         check(Track(index: 0), ["id", "name", "sample", "params", "clips", "slot", "open", "mute", "solo", "stopped", "folder",
             "slices", "vol", "trim", "table", "grain", "assigns", "morphOrig", "morphOrigAssign",
