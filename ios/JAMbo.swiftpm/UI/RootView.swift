@@ -270,7 +270,7 @@ struct RootView: View {
         if model.patternView { return AnyView(PatternGrid(model: model, layout: layout)) }
         if model.eqView { return AnyView(WithMeter(model: model) { EqView(model: model, layout: layout) }) }
         if model.channel == .master, let m = model.masterWin {
-            // Окно модуля мастера — на месте центра (как EQ), справа измеритель; вне MST скрыто, но не закрыто (17.11).
+            // Окно модуля мастера — на месте центра (как EQ), справа измеритель.
             return AnyView(WithMeter(model: model) { MasterWindowView(model: model, module: m) })
         }
         if model.editorOpen {

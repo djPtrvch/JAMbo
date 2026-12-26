@@ -25,9 +25,10 @@ struct SynthInfo: View {
         let isTrack: Bool = SynthKey.engine(model.track.sample) == engine
         let preset = isTrack ? model.track.presetName : nil
         let shownPreset = preset.flatMap { name -> String? in
-            if name.caseInsensitiveCompare(engineName) == .orderedSame ||
+            if (engine == Jambo.wtable || engine == Jambo.granular) &&
+                (name.caseInsensitiveCompare(engineName) == .orderedSame ||
                 table?.caseInsensitiveCompare(name) == .orderedSame ||
-                (engine == Jambo.wtable && name.caseInsensitiveCompare("Wavetable") == .orderedSame) { return nil }
+                (engine == Jambo.wtable && name.caseInsensitiveCompare("Wavetable") == .orderedSame)) { return nil }
             return name
         }
         return verticalStack(alignment: .leading, spacing: 4) {
@@ -73,11 +74,12 @@ struct SoundTitle: View {
     let detail: String?
     /// Имя пресета синта (после detail, тоже через тире, цветом текста).
     var preset: String? = nil
+    var detailColor: Color? = nil
 
     var body: some View {
         var t: Text = Text(main.uppercased()).foregroundStyle(theme.accentText)
         if let d = detail, !d.isEmpty {
-            t = t + Text(" — " + d).foregroundStyle(theme.text)
+            t = t + Text(" — " + d).foregroundStyle(detailColor ?? theme.text)
         }
         if let p = preset, !p.isEmpty {
             t = t + Text(" — " + p).foregroundStyle(theme.text)

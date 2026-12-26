@@ -1119,8 +1119,7 @@ final class AppModel {
             midiRun.assignmentPickup.removeAll()
             midiRun.feedbackHold.removeAll()
         }
-        // Выход из MST окно модуля мастера не закрывает (17.11): оно скрыто и снова видно при MST; закрывает его
-        // двойной тап по MST. Всплывающие меню и ввод окна закрываются.
+        // Всплывающие меню и ввод закрываются при выходе из MST.
         if c != .master { hideMasterPopups() }
     }
 

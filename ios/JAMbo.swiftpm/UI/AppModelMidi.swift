@@ -75,7 +75,7 @@ extension AppModel {
             midiNote(msg, source: source)
             return
         }
-        if fromPad && !midiRun.padBluetoothInputs.isEmpty { return }
+        if fromPad && !midiRun.padBluetoothInputs.isEmpty && (on || (isCc && msg.data2 != 0)) { return }
         if (on || msg.kind == .noteOff) && padKey == src && ms.isOn(pad.name) {
             midiNote(msg, source: source)
             return

@@ -97,9 +97,9 @@ struct EngineSettings: View {
             .note("ON: the sound keeps playing when JAMbo is in the background or the screen is locked. OFF: the sound stops."),
             .toggle("MULTICORE", m.settings.multicore) { m.setMulticore($0) },
             .view(poolLine),
+            .note("ON: synth tracks are shared between several CPU cores — more tracks and voices before the sound breaks up. OFF: one core."),
             .label("FX ROUTING"),
             .choices([fxRoutingChoice(false), fxRoutingChoice(true)]),
-            .note("ON: synth tracks are shared between several CPU cores — more tracks and voices before the sound breaks up. OFF: one core."),
         ])
     }
 }
@@ -280,7 +280,20 @@ enum AppearanceSettings {
     private struct KeyboardSetting: View {
         @AppStorage("dialogKeyboard") private var embedded = true
         var body: some View {
-            FormRows(rows: [.toggle("BUILT-IN KEYBOARD", embedded) { embedded = $0 }])
+            Button { embedded.toggle() } label: {
+                HStack {
+                    Text("BUILT-IN KEYBOARD").font(.system(size: 13, weight: .bold))
+                    Spacer()
+                    Image(systemName: embedded ? "checkmark.square.fill" : "square")
+                        .foregroundStyle(embedded ? theme.accent : theme.dim)
+                }
+                .foregroundStyle(theme.text)
+                .padding(.horizontal, 4)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(embedded ? "On" : "Off")
         }
     }
     static func view(_ model: AppModel) -> some View {
@@ -294,21 +307,21 @@ enum AppearanceSettings {
         return VStack(spacing: 0) {
             KeyboardSetting()
             FormRows(rows: [
-            .label("THEME"),
-            .choices(themes),
-            .note("SYSTEM follows the iPad setting."),
-            .label("MASTER FX DISPLAY SCALE"),
-            .choices(scales),
-            .note("Zoom of the level displays in the master effect windows (COMP, CLIP, LIM): from 0 dBFS down to −48, −32 or −16 dB."),
-            .toggle("KNOB GROUPS IN COLUMNS", m.settings.knobColumns) { v in m.updateSettings { $0.knobColumns = v } },
-            .note("OFF: each row of the 4×4 knob grid is one group (sound, envelope and filter, sends, mix). ON: each column is one group, as before. Locks, LFO assignments, automation and MIDI stay with their knobs."),
-            .toggle("PATTERN INSTRUMENT NAMES", m.settings.importedPatternLabels) { v in
-                m.updateSettings { $0.importedPatternLabels = v }
-            },
-            .note("Show instrument names for MIX transitions and clips imported from other projects."),
-            .toggle("FX ANIMATION", m.settings.fxPictures) { m.setFxPictures($0) },
-            .note("While an FX knob is turned, the sample window shows a picture of the effect."),
-        ])
+                .label("THEME"),
+                .choices(themes),
+                .note("SYSTEM follows the iPad setting."),
+                .label("MASTER FX DISPLAY SCALE"),
+                .choices(scales),
+                .note("Zoom of the level displays in the master effect windows (COMP, CLIP, LIM): from 0 dBFS down to −48, −32 or −16 dB."),
+                .toggle("KNOB GROUPS IN COLUMNS", m.settings.knobColumns) { v in m.updateSettings { $0.knobColumns = v } },
+                .note("OFF: each row of the 4×4 knob grid is one group (sound, envelope and filter, sends, mix). ON: each column is one group, as before. Locks, LFO assignments, automation and MIDI stay with their knobs."),
+                .toggle("PATTERN INSTRUMENT NAMES", m.settings.importedPatternLabels) { v in
+                    m.updateSettings { $0.importedPatternLabels = v }
+                },
+                .note("Show instrument names for MIX transitions and clips imported from other projects."),
+                .toggle("FX ANIMATION", m.settings.fxPictures) { m.setFxPictures($0) },
+                .note("While an FX knob is turned, the sample window shows a picture of the effect."),
+            ])
         }
     }
 }

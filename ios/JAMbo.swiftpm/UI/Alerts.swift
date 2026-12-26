@@ -113,7 +113,7 @@ struct DialogKeyboard: View {
     }
 
     private var rows: [[String]] {
-        if numeric { return [Array("12345").map(String.init), Array("67890").map(String.init), ["-", ".", "⌫"]] }
+        if numeric { return [Array("12345").map(String.init), Array("67890").map(String.init), ["-", ".", "k", "⌫"]] }
         if symbols { return [Array("1234567890").map(String.init), Array("-_.,+()@#").map(String.init), ["ABC", "Space", "⌫"]] }
         let letters = ["qwertyuiop", "asdfghjkl", "zxcvbnm"]
         return letters.map { Array(uppercase ? $0.uppercased() : $0).map(String.init) }

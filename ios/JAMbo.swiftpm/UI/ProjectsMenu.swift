@@ -326,7 +326,7 @@ private struct ProjectNamePanel: View {
         .padding(.bottom, 14)
         .flexibleFrame(maxWidth: embedded ? 400 : 310)
         .background(embedded ? AnyShapeStyle(Color(white: 0.10)) : AnyShapeStyle(.regularMaterial), in: RoundedRectangle(cornerRadius: 29))
-        .preferredColorScheme(embedded ? .dark : nil)
+        .foregroundStyle(embedded ? Color.white : Color.primary)
         .padding(.horizontal, 16)
         .flexibleFrame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black.opacity(0.35).ignoresSafeArea())
@@ -339,7 +339,7 @@ private struct ProjectNamePanel: View {
                 .font(.system(size: 17, weight: .medium))
                 .flexibleFrame(maxWidth: .infinity)
                 .fixedFrame(height: 44)
-                .background(Color(uiColor: .secondarySystemFill), in: Capsule())
+                .background(embedded ? Color(white: 0.22) : Color(uiColor: .secondarySystemFill), in: Capsule())
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)

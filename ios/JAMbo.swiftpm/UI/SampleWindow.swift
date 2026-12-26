@@ -55,14 +55,13 @@ struct SampleWindow: View {
         }
     }
 
-    /// Как окно синта: заголовок — только имя сэмпла (жёлтым), на месте иконки — форма волны, под ней строки
-    /// «подпись · значение» (нота); подписи внизу окна нет.
+    /// Заголовок — движок и имя сэмпла. Под формой волны показана нота.
     private var sampleView: some View {
         let key: String = model.shownSound
         let data: SampleData? = model.sample(key)
         let _ = model.samplesVersion
         return verticalStack(alignment: .leading, spacing: 4) {
-            SoundTitle(main: "Sample", detail: key.isEmpty ? "No sample" : model.sampleName(key))
+            SoundTitle(main: "Sample", detail: model.sampleName(key), detailColor: .white)
                 .padding(.top, 6)
             // Три одинаковых промежутка (над волной, между волной и нотой, под нотой): волна ровно посередине
             // между заголовком и нотой.
