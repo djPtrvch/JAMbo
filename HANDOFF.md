@@ -28,6 +28,13 @@
 - Прошёл 741 Core-тест со Swift 6.0.3 на Linux. Xcode 26.6 собрал Debug для iOS ARM64 и проверил ресурсы. Пользователь подтвердил, что кандидат работает на iPad. Отдельных результатов по MIDI TOUCH и замера CPU на iPad в подтверждении нет. [GitHub Actions](https://github.com/djPtrvch/JAMbo/actions/runs/50838846799)
 - RC3 первоначально выдан как кандидат, 22.12.2026 утверждён пользователем как общая рабочая база. Код приложения соответствует указанному SHA, HEAD дополнительно включает документы.
 
+## Калибровка выхода DIO — кандидат
+
+- Ветка [codex/dio-loudness-calibration](https://github.com/djPtrvch/JAMbo/tree/codex/dio-loudness-calibration), ревизия [`34f0e8fb6403976d392edf0065cdad5e4dda8a13`](https://github.com/djPtrvch/JAMbo/commit/34f0e8fb6403976d392edf0065cdad5e4dda8a13). База — `integration/jambo-stable` на `89b9c019` (0.10 RC3).
+- Выход DIO использует базовое усиление, подъём по Cutoff и отдельный подъём по Resonance с учётом Cutoff. Компенсация вне петли, сглаживание около 2,5 мс при подъёме и 0,15 мс при снижении. Колено 0,85 FS. Изменения приложения ограничены выходом DIO.
+- Статика, 1760 условий при 48 кГц — пик −1,53 dBFS до колена, 0 срабатываний. В усиленном sweep Cutoff/Resonance срабатывания сократились с 1900 до 278 отсчётов из 1 128 600, пик после колена −0,72 dBFS. В A/B/C разница с LP составила 3,0 LU на пиле и 4,3 LU на басовом паттерне. С LAD в паттерне — 0,9 LU.
+- На Linux со Swift 6.0.3 прошли 744 Core-теста. Медианное время CPU на блоках 24 и 128 отсчётов сопоставимо с RC3. Проверки сборки iOS, прослушивания и CPU на iPad открыты. Кандидат ожидает проверки перед интеграцией.
+
 ## Shift + SAVE во время удержания — проверка на iPad
 
 - Ветка [codex/shift-save-hold](https://github.com/djPtrvch/JAMbo/tree/codex/shift-save-hold), ревизия приложения [`f3652345d7feb9860d6129d0fdfd4b3ff0e39459`](https://github.com/djPtrvch/JAMbo/commit/f3652345d7feb9860d6129d0fdfd4b3ff0e39459). База — HEAD `integration/jambo-stable` (`89b9c0198bab23bc23fbf7b9c0079389688e1a3e`).
